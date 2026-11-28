@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyData, invoice, plan } from './__fixtures__/seed'
 import {
+  bankGap,
   invoiceTotals,
   setInvoiceOther,
   setInvoicePaid,
@@ -25,6 +26,32 @@ const data = emptyData({
     { invoiceId: 'invoice', amount: cents(800) },
     { invoiceId: 'other', amount: cents(9999) },
   ],
+})
+
+describe('diferença para o total do banco', () => {
+  // Launched here: 100 + 20 + 12 + 8 = 140 (see invoiceTotals below).
+  const launched = invoice()
+
+  it('sem total do banco, ou batendo, não tem diferença', () => {
+    expect(bankGap(launched, data)).toBeNull()
+    expect(bankGap({ ...launched, bankTotal: cents(14000) }, data)).toBeNull()
+  })
+
+  it('lançado a mais: mostra quanto passa', () => {
+    expect(bankGap({ ...launched, bankTotal: cents(13000) }, data)).toBe(1000)
+  })
+
+  it('lançado a menos: falta, a não ser que o resto seja da outra pessoa', () => {
+    const bank = { ...launched, bankTotal: cents(15000) }
+    expect(bankGap(bank, data)).toBe(-1000)
+    expect(
+      bankGap(bank, {
+        ...data,
+        otherPerson: 'Pai',
+        otherBankUntil: month('2099-01'),
+      }),
+    ).toBeNull()
+  })
 })
 
 describe('composição, congelamento e pagamentos', () => {

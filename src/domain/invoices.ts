@@ -121,6 +121,22 @@ export function invoiceTotals(invoice: Invoice, context: InvoiceContext) {
   }
 }
 
+/**
+ * How far what was launched in an invoice is from the bank's total. Above it,
+ * something is counted twice or belongs to another month; below it, something
+ * is missing, unless the other person keeps the rest of this invoice (then
+ * what was not launched is theirs). Null without a bank total or when it
+ * matches.
+ */
+export function bankGap(invoice: Invoice, context: InvoiceContext) {
+  const bank = invoice.bankTotal
+  if (bank == null) return null
+  const gap = invoiceTotals(invoice, context).calculatedTotal - bank
+  if (gap === 0 || (gap < 0 && bankFillsOther(invoice.month, context)))
+    return null
+  return cents(gap)
+}
+
 export function setInvoiceOther(invoice: Invoice, otherAmount: Cents): Invoice {
   return { ...invoice, otherAmount: nonNegative(otherAmount), estimated: false }
 }

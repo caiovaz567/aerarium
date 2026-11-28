@@ -126,7 +126,7 @@ describe('Cartões, uma tela só', () => {
       within(strip).getByRole('button', { name: /^Nubank Teste/ }),
     ).toHaveAttribute('aria-pressed', 'true')
     expect(hero()).toBe(
-      'Nubank TesteEditarFatura de setembro · a pagarR$ 442,92Marcar fatura como pagaColoca o dia de fechamento e o de vencimento em Editar pra ver o vencimento e o melhor dia pra comprar.',
+      'Nubank TesteEditarFatura de setembro · a pagarR$ 442,92Marcar fatura como pagaVer fatura completaColoca o dia de fechamento e o de vencimento em Editar pra ver o vencimento e o melhor dia pra comprar.',
     )
     // Purchases first (newest on top), then what comes every month.
     expect(feed()).toBe(
@@ -356,7 +356,7 @@ describe('Cartões, uma tela só', () => {
       ],
     })
     expect(hero()).toBe(
-      'Nubank Testefinal 5580EditarFatura de setembro · a pagarR$ 442,92vence 25 out · faltam 40 diasMarcar fatura como pagaLimite livre R$ 3.750,00 de R$ 5.000,00Próxima fatura25 novMelhor dia pra comprardia 3',
+      'Nubank Testefinal 5580EditarFatura de setembro · a pagarR$ 442,92vence 25 out · faltam 40 diasMarcar fatura como pagaVer fatura completaLimite livre R$ 3.750,00 de R$ 5.000,00Próxima fatura25 novMelhor dia pra comprardia 3',
     )
   })
 

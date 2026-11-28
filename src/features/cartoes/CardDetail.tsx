@@ -4,7 +4,7 @@ import type { Card, ExpenseRow, Finance, PlanRow } from '../../data/finance'
 import { chargedIn } from '../../domain/cardDates'
 import { partPerson, type CardPart } from '../../domain/chartSeries'
 import { installmentStatus } from '../../domain/installments'
-import { bankFillsOther } from '../../domain/invoices'
+import { bankFillsOther, bankGap } from '../../domain/invoices'
 import { cents, formatMoney, sumMoney } from '../../domain/money'
 import {
   monthLabel,
@@ -31,6 +31,7 @@ import {
 import { useEditor } from '../editar/editorContext'
 import { visibleNote } from '../meses/monthView'
 import { CardChartBlock } from './CardChartBlock'
+import { InvoiceStatementModal } from './InvoiceStatementModal'
 
 type List = 'tudo' | 'compras' | 'parcelas' | 'assinaturas'
 
@@ -68,8 +69,11 @@ export function CardDetail({
   const editor = useEditor()
   const [list, setList] = useState<List>('tudo')
   const [typingBank, setTypingBank] = useState(false)
+  const [statement, setStatement] = useState(false)
 
   const view = cardInvoiceView(card, finance, month, today())
+  // Launched against the bank's total: above it, something is wrong.
+  const gap = view.invoice ? bankGap(view.invoice, finance) : null
   const other = finance.otherPerson ?? null
   const categoryOf = (id: string | null | undefined) =>
     finance.categories.find((item) => item.id === id) ?? null
@@ -414,6 +418,13 @@ export function CardDetail({
               ))}
             </div>
           )}
+          {view.invoice && gap !== null && (
+            <p className="bank-gap" role="status">
+              {gap > 0
+                ? `O lançado passa do banco em ${formatMoney(gap)}.`
+                : `Faltam ${formatMoney(cents(-gap))} pra bater com o banco.`}
+            </p>
+          )}
           {view.invoice && (
             <Button
               variant={view.invoice.paid ? 'tertiary' : 'secondary'}
@@ -424,6 +435,23 @@ export function CardDetail({
                 ? 'Fatura paga · desmarcar'
                 : 'Marcar fatura como paga'}
             </Button>
+          )}
+          {view.invoice && (
+            <button
+              type="button"
+              className="link-button statement-link"
+              onClick={() => setStatement(true)}
+            >
+              Ver fatura completa
+            </button>
+          )}
+          {statement && view.invoice && (
+            <InvoiceStatementModal
+              card={card}
+              invoice={view.invoice}
+              finance={finance}
+              onClose={() => setStatement(false)}
+            />
           )}
           {view.limit && (
             <div className="card-hero-limit" aria-label="Limite">
