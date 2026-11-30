@@ -31,7 +31,7 @@ const KINDS: readonly [LaunchKind, string][] = [
   ['gasto', 'Gasto'],
   ['parcelado', 'Parcelado'],
   ['entrada', 'Entrada'],
-  ['debito', 'Débito'],
+  ['debito', 'Débito auto'],
 ]
 const EXAMPLE: Record<LaunchKind, string> = {
   gasto: 'Ex.: Uber',

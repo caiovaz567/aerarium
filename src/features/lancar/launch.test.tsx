@@ -382,7 +382,7 @@ describe('modal Lançar', () => {
   it('Débito automático: valor, banco e dia; fica a pagar até o dia', async () => {
     renderApp('/meses/2026-09')
     const dialog = open()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Débito' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Débito auto' }))
     fireEvent.change(within(dialog).getByLabelText('Valor'), {
       target: { value: '67,61' },
     })
