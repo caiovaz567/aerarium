@@ -27,6 +27,21 @@ export function paidIncome(
   }
 }
 
+/** "Pai pagou" one card: what is left of their part of that invoice. */
+export function cardPaidIncome(
+  finance: Finance,
+  month: Month,
+  amount: Cents,
+  invoice: { readonly id: string; readonly cardName: string },
+  person?: { readonly id: string; readonly name: string },
+): IncomeRow {
+  return {
+    ...paidIncome(finance, month, amount, person),
+    description: `${person?.name ?? finance.otherPerson} pagou ${invoice.cardName}`,
+    invoiceId: invoice.id,
+  }
+}
+
 /** What the other person sent back this month (to undo "Pai pagou"). */
 export const paidBack = (
   finance: Finance,

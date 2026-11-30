@@ -29,6 +29,23 @@ describe('criação de mês', () => {
   ])('avança %s para %s', (input, expected) =>
     expect(advanceCounter(input)).toBe(expected),
   )
+  it('débito automático continua no mês novo, do mesmo banco', () => {
+    const data = seedData()
+    const first = data.bills.find((item) => item.month === options.previous)
+    const bills = data.bills.map((item) =>
+      item === first
+        ? { ...item, autoDebitDay: 10, paidFrom: 'santander' }
+        : item,
+    )
+    const draft = newMonthDraft(options, { ...data, bills })
+    expect(draft.bills[0]).toMatchObject({
+      autoDebitDay: 10,
+      paidFrom: 'santander',
+      paid: false,
+    })
+    expect(draft.bills[1]).not.toHaveProperty('autoDebitDay')
+  })
+
   it('copia valores, limpa pagamentos e cria uma estimativa por cartão sem gastos antigos', () => {
     const data = seedData()
     const before = structuredClone(data)

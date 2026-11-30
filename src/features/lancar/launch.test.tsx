@@ -379,6 +379,49 @@ describe('modal Lançar', () => {
     return screen.getByRole('dialog', { name: 'Lançar' })
   }
 
+  it('Débito automático: valor, banco e dia; fica a pagar até o dia', async () => {
+    renderApp('/meses/2026-09')
+    const dialog = open()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Débito' }))
+    fireEvent.change(within(dialog).getByLabelText('Valor'), {
+      target: { value: '67,61' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Descrição'), {
+      target: { value: 'Seguro de vida' },
+    })
+    expect(
+      within(dialog).queryByRole('radio', { name: 'Nubank Teste' }),
+    ).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lançar' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Escolhe de qual banco sai o débito.',
+    )
+    fireEvent.change(within(dialog).getByLabelText('Outro banco'), {
+      target: { value: 'santander' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Dia do débito'), {
+      target: { value: '20' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lançar' }))
+    await settle()
+    expect(spaced(document.querySelector('.app-toast')?.textContent)).toContain(
+      'Débito automático de R$ 67,61 todo dia 20, a partir de Setembro',
+    )
+    await waitFor(() =>
+      expect(writes()[0]).toMatchObject({
+        table: 'bills',
+        op: 'insert',
+        payload: expect.objectContaining({
+          description: 'Seguro de vida',
+          amount: '67.61',
+          paid: false,
+          paid_from: 'santander',
+          auto_debit_day: 20,
+        }),
+      }),
+    )
+  })
+
   it('Uber de R$ 12 no cartão, com Desfazer', async () => {
     renderApp('/meses/2026-09')
     const dialog = open()

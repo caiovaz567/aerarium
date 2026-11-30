@@ -447,9 +447,9 @@ describe('Criar e excluir mês', () => {
     await waitFor(() =>
       expect(writes().map((call) => `${call.table}:${call.op}`)).toEqual([
         'months:insert',
-        'incomes:insert',
         'bills:insert',
         'invoices:insert',
+        'incomes:insert',
       ]),
     )
   })
@@ -482,10 +482,10 @@ describe('Criar e excluir mês', () => {
       expect(writes().map((call) => `${call.table}:${call.op}`)).toEqual([
         'months:delete',
         'months:insert',
-        'incomes:insert',
         'bills:insert',
         'invoices:insert',
         'invoice_expenses:insert',
+        'incomes:insert',
       ]),
     )
   })
@@ -503,12 +503,12 @@ describe('Criar e excluir mês', () => {
     await settle()
     expect(writes().map((call) => `${call.table}:${call.op}`)).toEqual([
       'months:insert',
-      'incomes:insert',
       'bills:insert',
       'invoices:insert',
+      'incomes:insert',
     ])
     // The carried rest is September's available.
-    expect(writes()[1]).toMatchObject({
+    expect(writes().find((call) => call.table === 'incomes')).toMatchObject({
       payload: expect.arrayContaining([
         expect.objectContaining({ description: 'Sobrou do mês passado' }),
       ]),
@@ -774,7 +774,7 @@ describe('Pai usa os cartões', () => {
     expect(
       within(byType)
         .getAllByRole('button')
-        .slice(1)
+        .slice(2)
         .map((row) => text(row.textContent)),
     ).toEqual([
       'Posto20/09 15:13 · Nubank TesteR$ 50,00',

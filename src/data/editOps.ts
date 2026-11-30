@@ -42,6 +42,7 @@ const cardRecord = (card: Card) => ({
   due_day: card.dueDay ?? null,
   bank: card.bank ?? null,
   sort_order: card.sortOrder,
+  auto_debit: card.autoDebit ?? false,
 })
 
 /** Everything deleting a card takes with it, to undo it. */

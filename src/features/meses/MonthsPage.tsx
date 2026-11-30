@@ -311,6 +311,16 @@ export function MonthsPage() {
       },
     })
   }
+  // Unmarks one card of the person: what came back for that invoice goes.
+  const cardUnpaid = (incomes: readonly IncomeRow[]) => {
+    for (const income of incomes) run(ops.removeIncome(income))
+    toast('Desmarcado', {
+      label: 'Desfazer',
+      onClick: () => {
+        for (const income of incomes) run(ops.restoreIncome(income))
+      },
+    })
+  }
   const personLooked = finance.people?.find((item) => item.id === profile)
   const undoPersonPaid = (person: { id: string; name: string }) => {
     const back = paidBack(finance, selected, person.id)
@@ -470,6 +480,7 @@ export function MonthsPage() {
               onOpen={openOutflow}
               onPaid={personPaid}
               onUndo={() => undoPersonPaid(personLooked)}
+              onCardUnpaid={forecast ? undefined : cardUnpaid}
             />
             {!forecast && (
               <PersonOptions finance={finance} person={personLooked} />
@@ -485,6 +496,7 @@ export function MonthsPage() {
               onOpen={openOutflow}
               onPaid={otherPaid}
               onUndo={undoPaid}
+              onCardUnpaid={forecast ? undefined : cardUnpaid}
             />
             {!forecast && <PersonOptions finance={finance} />}
           </>

@@ -24,6 +24,8 @@ export interface Card {
   /** Bank for the logo; null = guessed from the name, 'none' = no logo. */
   readonly bank?: string | null
   readonly sortOrder: number
+  /** The bank debits the invoice by itself on the due date. */
+  readonly autoDebit?: boolean
 }
 export interface MonthEntry {
   readonly id: string
@@ -172,16 +174,19 @@ export async function loadFinance(): Promise<Finance> {
     settings,
     people,
   ] = await Promise.all([
-    select('cards', 'id,name,color,closing_day,due_day,bank,sort_order'),
+    select(
+      'cards',
+      'id,name,color,closing_day,due_day,bank,sort_order,auto_debit',
+    ),
     select('categories', 'id,name,color,icon,sort_order'),
     select('months', 'id,ref'),
     select(
       'incomes',
-      'id,month_id,description,amount::text,kind,sort_order,person_id',
+      'id,month_id,description,amount::text,kind,sort_order,person_id,invoice_id',
     ),
     select(
       'bills',
-      'id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from',
+      'id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from,auto_debit_day',
     ),
     select(
       'invoices',
@@ -231,6 +236,7 @@ export async function loadFinance(): Promise<Finance> {
         dueDay: (row.due_day as number | null) ?? null,
         bank: (row.bank as string | null) ?? null,
         sortOrder: Number(row.sort_order),
+        autoDebit: Boolean(row.auto_debit),
       }))
       .sort(
         (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
@@ -256,6 +262,7 @@ export async function loadFinance(): Promise<Finance> {
         amount: money(row.amount),
         kind: row.kind as IncomeRow['kind'],
         personId: (row.person_id as string | null) ?? null,
+        invoiceId: (row.invoice_id as string | null) ?? null,
         sortOrder: Number(row.sort_order),
       }))
       .sort((a, b) => a.sortOrder - b.sortOrder),
@@ -272,6 +279,7 @@ export async function loadFinance(): Promise<Finance> {
         categoryId: category(row.category_id),
         occurredAt: instant(row.occurred_at),
         paidFrom: row.paid_from ? text(row.paid_from) : null,
+        autoDebitDay: (row.auto_debit_day as number | null) ?? null,
       }))
       .sort((a, b) => a.sortOrder - b.sortOrder),
     invoices: invoices.map((row) => ({

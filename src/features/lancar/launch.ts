@@ -20,7 +20,7 @@ import {
 import { createMonths, launchUntil, monthsUntil } from '../meses/forecast'
 import { archiveSplit, openFrom } from '../meses/monthView'
 
-export type LaunchKind = 'gasto' | 'parcelado' | 'entrada'
+export type LaunchKind = 'gasto' | 'parcelado' | 'entrada' | 'debito'
 /** A card id, or NO_CARD for Pix, boleto ou dinheiro. */
 export const NO_CARD = 'none'
 
@@ -157,6 +157,8 @@ export interface LaunchInput {
   readonly forOther?: boolean
   /** A card purchase or a plan of someone in the owner's list. */
   readonly personId?: string | null
+  /** Débito: the day it is paid by itself, every month. */
+  readonly autoDebitDay?: number | null
   /** A Pix, boleto or cash bill: the bank it came from, or 'cash'. */
   readonly paidFrom?: string | null
 }
@@ -171,6 +173,7 @@ const DEFAULT_TEXT: Record<LaunchKind, string> = {
   gasto: 'Gasto',
   parcelado: 'Compra parcelada',
   entrada: 'Entrada',
+  debito: 'Débito automático',
 }
 
 /** What one launch writes, how to undo it, and the toast text. */
@@ -264,25 +267,31 @@ export function buildLaunch(
     )
   }
 
-  if (!card) {
+  if (!card || input.kind === 'debito') {
+    // An automatic debit is a bill paid by itself on its day, every month.
+    const debit = input.kind === 'debito'
+    const paid = !debit && input.paid
     const bill = {
       id: newId(),
       monthId,
       month: input.month,
       description,
       amount: input.amount,
-      paid: input.paid,
-      paidOn: input.paid ? day : null,
+      paid,
+      paidOn: paid ? day : null,
       sortOrder: inMonth([...finance.bills, ...(created?.bills ?? [])]),
       categoryId: input.categoryId ?? null,
-      occurredAt,
+      occurredAt: debit ? null : occurredAt,
       paidFrom: input.paidFrom ?? null,
+      autoDebitDay: debit ? (input.autoDebitDay ?? null) : null,
     }
     return finish(
       (snapshot) => ({ ...snapshot, bills: [...snapshot.bills, bill] }),
       ops.restoreBill(bill),
       ops.removeBill(bill),
-      `${formatMoney(input.amount)} lançado em ${where}${input.paid ? ', já como pago' : ', a pagar'}`,
+      debit
+        ? `Débito automático de ${formatMoney(input.amount)} todo dia ${input.autoDebitDay}, a partir de ${where}`
+        : `${formatMoney(input.amount)} lançado em ${where}${paid ? ', já como pago' : ', a pagar'}`,
     )
   }
 

@@ -6,7 +6,7 @@ import { BANKS, cardBank, NO_BANK } from '../../domain/banks'
 import { autoColor, CARD_PALETTE } from '../../domain/cardColor'
 import { BankLogo } from '../../ui/BankLogo'
 import { CardArt } from '../../ui/CardArt'
-import { ArmedButton, TextField } from '../../ui/controls'
+import { ArmedButton, CheckField, TextField } from '../../ui/controls'
 import { Modal } from '../../ui/Modal'
 import { useToast } from '../../ui/toastContext'
 
@@ -31,6 +31,7 @@ export function CardModal({
   const [color, setColor] = useState<string | null>(card?.color ?? null)
   const [closing, setClosing] = useState(String(card?.closingDay ?? ''))
   const [due, setDue] = useState(String(card?.dueDay ?? ''))
+  const [autoDebit, setAutoDebit] = useState(card?.autoDebit ?? false)
   // null: follows the name until the person picks one.
   const [bankChoice, setBankChoice] = useState(card?.bank ?? null)
   const shownBank = cardBank({ name, bank: bankChoice }) ?? NO_BANK
@@ -54,6 +55,8 @@ export function CardModal({
     const dueDay = due ? Number(due) : null
     if (dueDay !== null && !(dueDay >= 1 && dueDay <= 31))
       return setError('O dia de vencimento precisa ser de 1 a 31.')
+    if (autoDebit && dueDay === null)
+      return setError('Pro débito automático, coloca o dia de vencimento.')
     const next: Card = {
       id: card?.id ?? crypto.randomUUID(),
       name: trimmed,
@@ -61,6 +64,7 @@ export function CardModal({
       closingDay: day,
       dueDay,
       bank: bankChoice,
+      autoDebit,
       sortOrder:
         card?.sortOrder ??
         Math.max(0, ...finance.cards.map((item) => item.sortOrder)) + 1,
@@ -174,6 +178,12 @@ export function CardModal({
             }
           />
         </div>
+        <CheckField
+          label="Fatura em débito automático"
+          hint="No dia do vencimento, a fatura fica paga sozinha."
+          checked={autoDebit}
+          onChange={setAutoDebit}
+        />
         <p className="form-error" role="alert">
           {error}
         </p>

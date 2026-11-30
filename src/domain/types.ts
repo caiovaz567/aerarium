@@ -73,6 +73,8 @@ export interface Income {
   readonly kind: 'normal' | 'carryover' | 'from_other'
   /** Money sent back by someone in the owner's list, not the other person. */
   readonly personId?: string | null
+  /** Money sent back for one invoice ("Pai pagou" card by card). */
+  readonly invoiceId?: string | null
   readonly sortOrder: number
 }
 
@@ -84,6 +86,10 @@ export interface Bill {
   readonly paidOn: ISODate | null
   readonly sortOrder: number
   readonly categoryId?: string | null
+  /** Where it is paid from: a bank key or 'cash'. */
+  readonly paidFrom?: string | null
+  /** Automatic debit: the day it is paid by itself (null when off). */
+  readonly autoDebitDay?: number | null
 }
 
 export interface InvoiceContext {

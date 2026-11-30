@@ -18,6 +18,7 @@ export function PaidFromField({
   cards,
   value,
   onChange,
+  label = 'Saiu de (opcional)',
 }: {
   readonly cards: readonly {
     readonly name: string
@@ -25,6 +26,7 @@ export function PaidFromField({
   }[]
   readonly value: string | null
   readonly onChange: (value: string | null) => void
+  readonly label?: string
 }) {
   const otherId = useId()
   const shown = paidFromBanks(cards, value)
@@ -32,7 +34,7 @@ export function PaidFromField({
   const pick = (key: string) => onChange(value === key ? null : key)
   return (
     <fieldset className="field paid-from">
-      <legend>Saiu de (opcional)</legend>
+      <legend>{label}</legend>
       <div className="paid-from-chips">
         {shown.map((key) => (
           <button

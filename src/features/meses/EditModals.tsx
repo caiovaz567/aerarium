@@ -126,6 +126,7 @@ export function BillModal({
     categoryId: string | null
     occurredAt: string | null
     paidFrom: string | null
+    autoDebitDay: number | null
   }) => void
   readonly onDelete: () => void
   /** For "Saiu de": the banks of these cards come first. */
@@ -142,6 +143,9 @@ export function BillModal({
   const [value, setValue] = useState(formatMoneyInput(bill.amount))
   const [paid, setPaid] = useState(bill.paid)
   const [categoryId, setCategoryId] = useState(bill.categoryId ?? null)
+  const [auto, setAuto] = useState(Boolean(bill.autoDebitDay))
+  const [autoDay, setAutoDay] = useState(String(bill.autoDebitDay ?? ''))
+  const autoDayId = useId()
   const [error, setError] = useState('')
   return (
     <FormModal
@@ -153,6 +157,9 @@ export function BillModal({
         if (!description.trim()) return setError('Escreve uma descrição.')
         const read = readMoney(value)
         if ('error' in read) return setError(read.error)
+        const day = Number(autoDay)
+        if (auto && !(day >= 1 && day <= 31))
+          return setError('O dia do débito precisa ser de 1 a 31.')
         let occurredAt: string | null = null
         if (when)
           try {
@@ -167,6 +174,7 @@ export function BillModal({
           categoryId,
           occurredAt,
           paidFrom,
+          autoDebitDay: auto ? day : null,
         })
       }}
     >
@@ -179,6 +187,27 @@ export function BillModal({
       <MoneyField label="Valor (R$)" value={value} onChange={setValue} />
       <CheckField label="Já paguei" checked={paid} onChange={setPaid} />
       <PaidFromField cards={cards} value={paidFrom} onChange={setPaidFrom} />
+      <CheckField
+        label="Débito automático"
+        hint="Fica paga sozinha no dia, todo mês."
+        checked={auto}
+        onChange={setAuto}
+      />
+      {auto && (
+        <div className="field">
+          <label htmlFor={autoDayId}>Dia do débito</label>
+          <input
+            id={autoDayId}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Ex.: 10"
+            value={autoDay}
+            onChange={(event) =>
+              setAutoDay(event.target.value.replace(/\D/g, '').slice(0, 2))
+            }
+          />
+        </div>
+      )}
       <WhenField label="Quando (opcional)" value={when} onChange={setWhen} />
       <CategoryPicker
         categories={categories}

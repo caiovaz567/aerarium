@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Finance, IncomeRow } from '../../data/finance'
 import { monthOutflowItems, type OutflowItem } from '../../domain/categories'
 import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
-import { paidIncome } from './paidBack'
+import { cardPaidIncome, paidIncome } from './paidBack'
+import { invoicePaidBack } from '../../domain/balance'
 import { monthName, type Month } from '../../domain/months'
 import { OtherByType } from './OtherByType'
 import { SpendingList } from './SpendingBlock'
@@ -30,6 +31,7 @@ export function OtherMonth({
   onOpen,
   onPaid,
   onUndo,
+  onCardUnpaid,
 }: {
   readonly finance: Finance
   readonly month: Month
@@ -41,6 +43,8 @@ export function OtherMonth({
   readonly onOpen: (item: OutflowItem) => void
   readonly onPaid: (income: IncomeRow) => void
   readonly onUndo: () => void
+  /** Unmarks one card: what was sent back for that invoice goes away. */
+  readonly onCardUnpaid?: (incomes: readonly IncomeRow[]) => void
 }) {
   const [view, setView] = useState<View>('tipo')
   const seen: Finance = person
@@ -50,6 +54,48 @@ export function OtherMonth({
   const total = sumMoney(items.map((item) => item.amount))
   const name = person?.name ?? finance.otherPerson!
   const of = person ? `de ${name}` : `do ${name}`
+  const who = person?.id ?? null
+  const invoiceOf = (cardId: string) =>
+    finance.invoices.find(
+      (item) => item.cardId === cardId && item.month === month,
+    )
+  // Card by card: paid when what came back for that invoice covers the part.
+  const cardPaid = onCardUnpaid && {
+    isPaid: (cardId: string, amount: number) => {
+      const invoice = invoiceOf(cardId)
+      return Boolean(
+        invoice &&
+        amount > 0 &&
+        invoicePaidBack(finance.incomes, invoice.id, who) >= amount,
+      )
+    },
+    onChange: (cardId: string, amount: number, paid: boolean) => {
+      const invoice = invoiceOf(cardId)
+      if (!invoice) return
+      const card = finance.cards.find((item) => item.id === cardId)!
+      if (!paid)
+        return onCardUnpaid(
+          finance.incomes.filter(
+            (item) =>
+              item.kind === 'from_other' &&
+              item.invoiceId === invoice.id &&
+              (item.personId ?? null) === who,
+          ),
+        )
+      const left = cents(
+        amount - invoicePaidBack(finance.incomes, invoice.id, who),
+      )
+      onPaid(
+        cardPaidIncome(
+          finance,
+          month,
+          left,
+          { id: invoice.id, cardName: card.name },
+          person,
+        ),
+      )
+    },
+  }
   return (
     <>
       <section className="hero" aria-label={`Resumo ${of}`}>
@@ -114,6 +160,7 @@ export function OtherMonth({
             finance={seen}
             month={month}
             onOpen={onOpen}
+            cardPaid={cardPaid || undefined}
             empty={`Nada ${of} neste mês.`}
           />
         )}

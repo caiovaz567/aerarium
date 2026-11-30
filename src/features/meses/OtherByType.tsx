@@ -10,6 +10,7 @@ import {
   type TimedItem,
 } from '../../domain/timeline'
 import { CardArt } from '../../ui/CardArt'
+import { CheckButton } from '../../ui/controls'
 import { GroupHead } from './MonthBlocks'
 import { OutflowRow } from './TimelineView'
 
@@ -49,6 +50,7 @@ export function OtherByType({
   month,
   onOpen,
   empty,
+  cardPaid,
 }: {
   /** Seen as the other person's (viewAs: 'other'). */
   readonly finance: Finance
@@ -56,6 +58,11 @@ export function OtherByType({
   readonly onOpen: (item: OutflowItem) => void
   /** Shown when the month has nothing. */
   readonly empty?: string
+  /** The owner marks the person's part of a card as paid back. */
+  readonly cardPaid?: {
+    readonly isPaid: (cardId: string, amount: number) => boolean
+    readonly onChange: (cardId: string, amount: number, paid: boolean) => void
+  }
 }) {
   const [open, setOpen] = useState<string | null>(null)
   // Newest first, like "Por data"; what has no date (installments) after.
@@ -100,26 +107,42 @@ export function OtherByType({
             }
           />
           <ul className="rows">
-            {cards.map(({ card, items: mine }) => (
-              <li className="row other-card" key={card.id}>
-                <button
-                  type="button"
-                  className="row-main card-row"
-                  aria-expanded={open === card.id}
-                  onClick={() => setOpen(open === card.id ? null : card.id)}
+            {cards.map(({ card, items: mine }) => {
+              const part = total(mine)
+              const paid = cardPaid?.isPaid(card.id, part) ?? false
+              return (
+                <li
+                  className={`row other-card${paid ? ' paid' : ''}`}
+                  key={card.id}
                 >
-                  <CardArt card={card} size="xs" />
-                  <span className="card-body">
-                    <span className="card-name">{card.name}</span>
-                    <span className="val">{formatMoney(total(mine))}</span>
-                    <span className="card-sub">{cardParts(mine)}</span>
-                  </span>
-                </button>
-                {open === card.id && (
-                  <ul className="timeline-list">{mine.map(row)}</ul>
-                )}
-              </li>
-            ))}
+                  {cardPaid && (
+                    <CheckButton
+                      checked={paid}
+                      label={`parte no ${card.name}`}
+                      onChange={(next) =>
+                        cardPaid.onChange(card.id, part, next)
+                      }
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="row-main card-row"
+                    aria-expanded={open === card.id}
+                    onClick={() => setOpen(open === card.id ? null : card.id)}
+                  >
+                    <CardArt card={card} size="xs" />
+                    <span className="card-body">
+                      <span className="card-name">{card.name}</span>
+                      <span className="val">{formatMoney(total(mine))}</span>
+                      <span className="card-sub">{cardParts(mine)}</span>
+                    </span>
+                  </button>
+                  {open === card.id && (
+                    <ul className="timeline-list">{mine.map(row)}</ul>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </>
       )}

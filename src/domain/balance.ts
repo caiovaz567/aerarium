@@ -5,6 +5,24 @@ import { month, type Month } from './months'
 import { isOwners } from './people'
 import type { FinancialData } from './types'
 
+/** What was sent back for one invoice: by the other person, or by someone in the list. */
+export function invoicePaidBack(
+  incomes: FinancialData['incomes'],
+  invoiceId: string,
+  personId: string | null = null,
+) {
+  return sumMoney(
+    incomes
+      .filter(
+        (item) =>
+          item.kind === 'from_other' &&
+          item.invoiceId === invoiceId &&
+          (item.personId ?? null) === personId,
+      )
+      .map((item) => item.amount),
+  )
+}
+
 export function monthBalance(target: Month, data: FinancialData) {
   month(target)
   const incomes = sumMoney(

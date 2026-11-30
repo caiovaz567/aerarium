@@ -64,6 +64,11 @@ export function newMonthDraft(options: NewMonthOptions, data: FinancialData) {
             paid: false,
             paidOn: null,
             categoryId: item.categoryId ?? null,
+            // An automatic debit goes on every month, from the same bank.
+            ...(item.autoDebitDay && {
+              autoDebitDay: item.autoDebitDay,
+              paidFrom: item.paidFrom ?? null,
+            }),
           }))
       : []
   const invoices: Omit<Invoice, 'id'>[] = cardIds.map((cardId) => {

@@ -1,4 +1,4 @@
-import { paidFromName } from '../../domain/banks'
+import { isBankKey, paidFromName } from '../../domain/banks'
 import { PaidFromField } from '../../ui/PaidFromField'
 import { useId, useState, type FormEvent } from 'react'
 import type { Finance } from '../../data/finance'
@@ -31,11 +31,13 @@ const KINDS: readonly [LaunchKind, string][] = [
   ['gasto', 'Gasto'],
   ['parcelado', 'Parcelado'],
   ['entrada', 'Entrada'],
+  ['debito', 'Débito'],
 ]
 const EXAMPLE: Record<LaunchKind, string> = {
   gasto: 'Ex.: Uber',
   parcelado: 'Ex.: Notebook',
   entrada: 'Ex.: Freela, reembolso',
+  debito: 'Ex.: Seguro, academia',
 }
 
 const FROM_KEY = 'aerarium.lancar.saiuDe'
@@ -82,12 +84,15 @@ export function LaunchModal({
   } | null>(null)
   // When it happened; now, unless the person changes it.
   const [when, setWhen] = useState(() => instantToSaoPaulo(new Date()))
+  // Débito: the day it is paid every month (today's, unless changed).
+  const [debitDay, setDebitDay] = useState(() => String(Number(day.slice(8))))
   const [error, setError] = useState('')
-  const ids = { count: useId(), text: useId(), month: useId() }
+  const ids = { count: useId(), text: useId(), month: useId(), day: useId() }
 
   const cards = launchCards(finance)
   const card = cards.find((item) => item.id === where) ?? null
-  const usesCard = kind !== 'entrada'
+  const usesCard = kind !== 'entrada' && kind !== 'debito'
+  const debit = kind === 'debito'
   const suggested = suggestMonth(finance, {
     openMonth,
     card: usesCard ? card : null,
@@ -125,6 +130,11 @@ export function LaunchModal({
     )
       return setError('Em quantas vezes? Coloca um número de 2 a 120.')
     if (!target) return setError('Crie um mês primeiro, na aba Meses.')
+    const autoDebitDay = Number(debitDay)
+    if (debit && !isBankKey(paidFrom))
+      return setError('Escolhe de qual banco sai o débito.')
+    if (debit && !(autoDebitDay >= 1 && autoDebitDay <= 31))
+      return setError('O dia do débito precisa ser de 1 a 31.')
     let occurredAt: string | null = null
     if (kind === 'gasto')
       try {
@@ -143,15 +153,17 @@ export function LaunchModal({
         paid,
         month: target,
         today: day,
-        categoryId: usesCard ? categoryId : null,
+        categoryId: usesCard || debit ? categoryId : null,
         occurredAt,
         ...whoFields(canMarkOther ? who : ME),
-        paidFrom: kind === 'gasto' && where === NO_CARD ? paidFrom : null,
+        paidFrom:
+          debit || (kind === 'gasto' && where === NO_CARD) ? paidFrom : null,
+        autoDebitDay: debit ? autoDebitDay : null,
       })
     } catch (reason) {
       return setError((reason as Error).message)
     }
-    if (kind === 'gasto' && where === NO_CARD)
+    if (debit || (kind === 'gasto' && where === NO_CARD))
       try {
         localStorage.setItem(FROM_KEY, paidFrom ?? '')
       } catch {
@@ -286,7 +298,7 @@ export function LaunchModal({
           />
         )}
 
-        {usesCard && finance.categories.length > 0 && (
+        {(usesCard || debit) && finance.categories.length > 0 && (
           <CategoryPicker
             categories={finance.categories}
             value={categoryId}
@@ -295,11 +307,29 @@ export function LaunchModal({
           />
         )}
 
-        {kind === 'gasto' && where === NO_CARD && (
+        {debit && (
+          <div className="field">
+            <label htmlFor={ids.day}>Dia do débito</label>
+            <input
+              id={ids.day}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Ex.: 10"
+              value={debitDay}
+              onChange={(event) =>
+                setDebitDay(event.target.value.replace(/\D/g, '').slice(0, 2))
+              }
+            />
+            <small>Todo mês, nesse dia, fica paga sozinha.</small>
+          </div>
+        )}
+
+        {(debit || (kind === 'gasto' && where === NO_CARD)) && (
           <PaidFromField
             cards={finance.cards}
             value={paidFrom}
             onChange={setPaidFrom}
+            label={debit ? 'Sai de qual banco' : undefined}
           />
         )}
 

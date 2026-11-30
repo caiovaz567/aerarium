@@ -8,6 +8,7 @@ import { ReviewModal } from '../features/banco/ReviewModal'
 import type { Finance } from '../data/finance'
 import { useFinance, useFinanceOp } from '../data/useFinance'
 import { EditorProvider } from '../features/editar/EditorProvider'
+import { useAutoDebit } from '../features/meses/useAutoDebit'
 import { useMonthStart } from '../features/meses/useMonthStart'
 import { ExcelButton } from '../features/exportar/ExcelButton'
 import { LaunchModal } from '../features/lancar/LaunchModal'
@@ -132,6 +133,7 @@ export function AppShell() {
   useShareSync(finance.data)
   useEffect(() => watchSlidingPills(document.body), [])
   useMonthStart(finance.data, toast)
+  useAutoDebit(finance.data, toast)
   const review = useReview(finance.data)
   const inMonths = useMatch('/meses/:ym')
   const openLaunch = () => {

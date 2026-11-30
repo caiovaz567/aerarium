@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyData, fixtureId, seedData } from './__fixtures__/seed'
-import { monthBalance } from './balance'
+import { invoicePaidBack, monthBalance } from './balance'
 import { invoiceTotals } from './invoices'
 import { cents } from './money'
 import { month } from './months'
@@ -78,5 +78,31 @@ describe('paridade com contas manuais do seed SQL', () => {
         incomes: [{ ...data.incomes[0]!, kind: 'normal' }],
       }),
     ).toThrow()
+  })
+})
+
+describe('quanto voltou de cada fatura', () => {
+  const sep = month('2026-09')
+  const back = (amount: number, extra: object) => ({
+    month: sep,
+    description: 'Pai pagou',
+    amount: cents(amount),
+    kind: 'from_other' as const,
+    sortOrder: 1,
+    ...extra,
+  })
+  const incomes = [
+    back(1000, { invoiceId: 'santander' }),
+    back(500, { invoiceId: 'santander' }),
+    back(700, { invoiceId: 'santander', personId: 'vini' }),
+    back(900, { invoiceId: 'picpay' }),
+    back(300, {}),
+    { ...back(100, { invoiceId: 'santander' }), kind: 'normal' as const },
+  ]
+
+  it('soma só o que voltou daquela fatura, de quem pagou', () => {
+    expect(invoicePaidBack(incomes, 'santander')).toBe(1500)
+    expect(invoicePaidBack(incomes, 'santander', 'vini')).toBe(700)
+    expect(invoicePaidBack(incomes, 'revolut')).toBe(0)
   })
 })

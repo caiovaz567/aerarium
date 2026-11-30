@@ -380,12 +380,14 @@ export function OutflowsByType({
                   />
                   <span className="desc">
                     {bill.description}
-                    {paidFromName(bill.paidFrom) && (
+                    {(paidFromName(bill.paidFrom) || bill.autoDebitDay) && (
                       <span className="sub">
                         {[
                           // How it was paid, from where: the app does not
                           // ask Pix or boleto, a bank means one of them.
-                          isBankKey(bill.paidFrom) && 'Pix ou boleto',
+                          bill.autoDebitDay
+                            ? `débito automático dia ${bill.autoDebitDay}`
+                            : isBankKey(bill.paidFrom) && 'Pix ou boleto',
                           paidFromName(bill.paidFrom),
                           category(bill.categoryId)?.name,
                         ]

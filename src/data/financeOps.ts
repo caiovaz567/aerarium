@@ -50,6 +50,7 @@ const incomeRecord = (row: IncomeRow) => ({
   kind: row.kind,
   sort_order: row.sortOrder,
   person_id: row.personId ?? null,
+  invoice_id: row.invoiceId ?? null,
 })
 const billRecord = (row: BillRow) => ({
   id: row.id,
@@ -62,6 +63,7 @@ const billRecord = (row: BillRow) => ({
   category_id: row.categoryId ?? null,
   occurred_at: row.occurredAt ?? null,
   paid_from: row.paidFrom ?? null,
+  auto_debit_day: row.autoDebitDay ?? null,
 })
 const invoiceRecord = (row: InvoiceRow) => ({
   id: row.id,
@@ -242,6 +244,7 @@ export const ops = {
       categoryId?: string | null
       occurredAt?: string | null
       paidFrom?: string | null
+      autoDebitDay?: number | null
     },
     today: ISODate,
   ): FinanceOp {
@@ -263,6 +266,9 @@ export const ops = {
               }),
               ...(changes.paidFrom !== undefined && {
                 paid_from: changes.paidFrom,
+              }),
+              ...(changes.autoDebitDay !== undefined && {
+                auto_debit_day: changes.autoDebitDay,
               }),
             })
             .eq('id', bill.id),
@@ -514,11 +520,11 @@ export const ops = {
           }),
         )
         try {
-          if (month.incomes.length)
-            await ok(table('incomes').insert(month.incomes.map(incomeRecord)))
           if (month.bills.length)
             await ok(table('bills').insert(month.bills.map(billRecord)))
           await insertInvoices(month.invoices, month.expenses)
+          if (month.incomes.length)
+            await ok(table('incomes').insert(month.incomes.map(incomeRecord)))
         } catch (error) {
           await table('months').delete().eq('id', month.entry.id)
           throw error
