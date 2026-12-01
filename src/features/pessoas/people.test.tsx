@@ -299,6 +299,70 @@ describe('quem usa seus cartões', () => {
     expect(await screen.findByText('Prima saiu da sua lista')).toBeVisible()
   })
 
+  it('só com pagamentos: remove a pessoa e os pagamentos dela', async () => {
+    answers.list = { people: [listed.people[0]] }
+    const base = financeFixture()
+    renderApp('/pessoas', undefined, {
+      ...base,
+      otherPerson: null,
+      people: [{ id: 'p1', name: 'Prima' }],
+      incomes: [
+        ...base.incomes,
+        {
+          id: 'pix-prima',
+          monthId: 'm9',
+          month: '2026-09' as never,
+          description: 'Prima pagou',
+          amount: 1000 as never,
+          kind: 'from_other' as const,
+          sortOrder: 9,
+          personId: 'p1',
+        },
+      ],
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remover Prima' }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Toca de novo pra confirmar' }),
+    )
+    await waitFor(() =>
+      expect(
+        fake.current!.calls.map((call) => `${call.table}:${call.op}`),
+      ).toEqual(['incomes:delete', 'people:delete']),
+    )
+    expect(fake.current!.calls[0]!.filters).toEqual([
+      ['person_id', 'p1'],
+      ['kind', 'from_other'],
+    ])
+  })
+
+  it('com compra marcada: avisa e não apaga nada', async () => {
+    answers.list = { people: [listed.people[0]] }
+    const base = financeFixture()
+    renderApp('/pessoas', undefined, {
+      ...base,
+      otherPerson: null,
+      people: [{ id: 'p1', name: 'Prima' }],
+      expenses: [
+        ...base.expenses,
+        {
+          ...base.expenses[0]!,
+          id: 'da-prima',
+          personId: 'p1',
+        },
+      ],
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remover Prima' }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Toca de novo pra confirmar' }),
+    )
+    expect(await screen.findByText(/tem compras marcadas/)).toBeVisible()
+    expect(fake.current!.calls).toEqual([])
+  })
+
   it('remover pede confirmação e volta pra lista', async () => {
     localStorage.setItem('aerarium.perfil', 'p1')
     answers.list = { people: [listed.people[0]] }

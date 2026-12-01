@@ -63,6 +63,19 @@ export async function removePerson(id: string) {
   return true
 }
 
+/**
+ * What a person sent back ("Pedro pagou"): only says how much they still
+ * owe, never counts in the owner's Entradas. Removing the person takes it.
+ */
+export async function removePersonPayments(personId: string) {
+  const { error } = await supabase()
+    .from('incomes')
+    .delete()
+    .eq('person_id', personId)
+    .eq('kind', 'from_other')
+  if (error) throw error
+}
+
 /** Adds and invites in one step; nothing is saved unless it answers ok. */
 export async function addPersonByUsername(
   username: string,
