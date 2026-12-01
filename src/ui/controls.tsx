@@ -46,6 +46,36 @@ export function TrashButton({
   )
 }
 
+/**
+ * A trash can that asks once: the first tap turns it into a red "Remover?",
+ * the second removes. Goes back by itself after a few seconds.
+ */
+export function ArmedTrash({
+  label,
+  onConfirm,
+}: {
+  /** What it removes, e.g. "Pedro". */
+  readonly label: string
+  readonly onConfirm: () => void
+}) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const timer = window.setTimeout(() => setArmed(false), 3500)
+    return () => window.clearTimeout(timer)
+  }, [armed])
+  return (
+    <button
+      type="button"
+      className={`trash${armed ? ' armed' : ''}`}
+      aria-label={armed ? 'Toca de novo pra confirmar' : `Remover ${label}`}
+      onClick={() => (armed ? onConfirm() : setArmed(true))}
+    >
+      {armed ? 'Remover?' : <TrashIcon />}
+    </button>
+  )
+}
+
 /** Text input for money, typed left to right: "1250" shows "1.250", a comma starts the cents. */
 export function MoneyField({
   label,

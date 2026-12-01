@@ -28,7 +28,12 @@ import {
   readPersonInput,
   usernameProblem,
 } from '../../domain/people'
-import { AddButton, ArmedButton, TextField } from '../../ui/controls'
+import {
+  AddButton,
+  ArmedButton,
+  ArmedTrash,
+  TextField,
+} from '../../ui/controls'
 import { ChevronRightIcon } from '../../ui/icons'
 import { Modal } from '../../ui/Modal'
 import { useToast } from '../../ui/toastContext'
@@ -290,19 +295,8 @@ function PersonRow({
           <b>{title}</b>
           <small>{money ? `${status} · ${money}` : status}</small>
         </span>
-        <span className="settings-chevron" aria-hidden="true">
-          <ChevronRightIcon />
-        </span>
       </Link>
-      {onRemove && (
-        <ArmedButton
-          className="link-button person-remove"
-          label={`Remover ${title}`}
-          onConfirm={onRemove}
-        >
-          Remover
-        </ArmedButton>
-      )}
+      {onRemove && <ArmedTrash label={title} onConfirm={onRemove} />}
     </li>
   )
 }
