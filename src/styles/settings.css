@@ -304,6 +304,30 @@
   color: var(--muted);
 }
 
+/* Pessoas: a person's line opens their month; "Remover" sits beside it. */
+.person-line {
+  display: flex;
+  align-items: center;
+}
+.person-line > .settings-row {
+  flex: 1;
+  min-width: 0;
+}
+.person-remove {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px 0 4px;
+  color: var(--muted);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.person-remove.armed {
+  max-width: 120px;
+  color: var(--neg);
+  line-height: 1.2;
+  text-align: right;
+}
+
 .shared-leave {
   margin: 0;
   text-align: center;

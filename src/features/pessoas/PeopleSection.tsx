@@ -35,6 +35,7 @@ import { useToast } from '../../ui/toastContext'
 import { sharedLine } from '../compartilhado/sharedFinance'
 import { defaultMonth } from '../meses/monthView'
 import { OtherPersonRows } from './OtherPersonRows'
+import { useRemovePerson } from './useRemovePerson'
 
 const NOT_SAVED = 'Não consegui salvar. Confere a internet e tenta de novo.'
 
@@ -260,6 +261,7 @@ function PersonRow({
   due,
   month,
   profile,
+  onRemove,
 }: {
   readonly title: string
   readonly status: string
@@ -267,6 +269,8 @@ function PersonRow({
   readonly due: Cents
   readonly month: Month
   readonly profile: string
+  /** People in the list can be removed from it; the other person cannot. */
+  readonly onRemove?: () => void
 }) {
   const { setProfile } = useProfile(undefined)
   const money =
@@ -276,7 +280,7 @@ function PersonRow({
         ? `Pagou ${monthName(month)}`
         : null
   return (
-    <li>
+    <li className="person-line">
       <Link
         className="settings-row action"
         to={monthPath(month)}
@@ -290,6 +294,15 @@ function PersonRow({
           <ChevronRightIcon />
         </span>
       </Link>
+      {onRemove && (
+        <ArmedButton
+          className="link-button person-remove"
+          label={`Remover ${title}`}
+          onConfirm={onRemove}
+        >
+          Remover
+        </ArmedButton>
+      )}
     </li>
   )
 }
@@ -314,6 +327,7 @@ export function PeopleSection({ finance }: { readonly finance?: Finance }) {
   const people = usePeople()
   const invitations = useInvitations()
   const shared = useSharedWithMe(false)
+  const remove = useRemovePerson()
   const [adding, setAdding] = useState(false)
 
   const change = (task: Promise<unknown>, done: string) => {
@@ -482,6 +496,7 @@ export function PeopleSection({ finance }: { readonly finance?: Finance }) {
                 due={balance.due}
                 month={month}
                 profile={person.id}
+                onRemove={() => remove(person)}
               />
             )
           })}

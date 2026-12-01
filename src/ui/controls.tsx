@@ -143,10 +143,13 @@ export function ArmedButton({
   children,
   onConfirm,
   className = 'btn danger',
+  label,
 }: {
   readonly children: string
   readonly onConfirm: () => void
   readonly className?: string
+  /** What it acts on, for screen readers, e.g. "Remover Pedro". */
+  readonly label?: string
 }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
@@ -158,6 +161,7 @@ export function ArmedButton({
     <button
       type="button"
       className={`${className}${armed ? ' armed' : ''}`}
+      aria-label={armed ? undefined : label}
       onClick={() => (armed ? onConfirm() : setArmed(true))}
     >
       {armed ? 'Toca de novo pra confirmar' : children}

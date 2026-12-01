@@ -278,6 +278,27 @@ describe('quem usa seus cartões', () => {
     ).toBeVisible()
   })
 
+  it('na lista: Remover em cada pessoa, com confirmação; o Pai não tem', async () => {
+    answers.list = { people: [listed.people[0]] }
+    await open('/pessoas', 'Pai')
+    expect(screen.queryByRole('button', { name: 'Remover Pai' })).toBeNull()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remover Prima' }),
+    )
+    expect(fake.current!.calls).toEqual([])
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Toca de novo pra confirmar' }),
+    )
+    await waitFor(() =>
+      expect(fake.current!.calls[0]).toMatchObject({
+        table: 'people',
+        op: 'delete',
+        filters: [['id', 'p1']],
+      }),
+    )
+    expect(await screen.findByText('Prima saiu da sua lista')).toBeVisible()
+  })
+
   it('remover pede confirmação e volta pra lista', async () => {
     localStorage.setItem('aerarium.perfil', 'p1')
     answers.list = { people: [listed.people[0]] }

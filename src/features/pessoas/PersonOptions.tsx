@@ -1,21 +1,17 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { financeKey, type Finance } from '../../data/finance'
-import { peopleKey, removePerson, usePeople } from '../../data/people'
-import { useUserId } from '../../data/useFinance'
+import type { Finance } from '../../data/finance'
+import { usePeople } from '../../data/people'
 import { ArmedButton } from '../../ui/controls'
-import { useToast } from '../../ui/toastContext'
 import { OtherPersonRows } from './OtherPersonRows'
+import { useRemovePerson } from './useRemovePerson'
 
 function RemovePerson({
   person,
 }: {
   readonly person: { readonly id: string; readonly name: string }
 }) {
-  const userId = useUserId()
-  const client = useQueryClient()
-  const toast = useToast()
   const navigate = useNavigate()
+  const remove = useRemovePerson()
   const username = usePeople().data?.find(
     (item) => item.id === person.id,
   )?.username
@@ -27,28 +23,7 @@ function RemovePerson({
         <span className="share-actions">
           <ArmedButton
             className="link-button"
-            onConfirm={() =>
-              void removePerson(person.id)
-                .then((removed) => {
-                  if (!removed)
-                    return toast(
-                      'Essa pessoa tem compras marcadas. Troca o "De quem" delas antes.',
-                    )
-                  void client.invalidateQueries({
-                    queryKey: peopleKey(userId),
-                  })
-                  void client.invalidateQueries({
-                    queryKey: financeKey(userId),
-                  })
-                  toast(`${person.name} saiu da sua lista`)
-                  void navigate('/pessoas')
-                })
-                .catch(() =>
-                  toast(
-                    'Não consegui salvar. Confere a internet e tenta de novo.',
-                  ),
-                )
-            }
+            onConfirm={() => remove(person, () => void navigate('/pessoas'))}
           >
             Remover da lista
           </ArmedButton>
