@@ -13,6 +13,18 @@ const simple = (name) =>
 // white: paint the mark white; zoom: crop marks drawn inside their own tile.
 const BANKS = [
   { key: 'nubank', src: pluggy(212), bg: '#820AD1', white: true },
+  {
+    key: 'latampass',
+    src: 'https://latampass.latam.com/favicon.svg',
+    bg: '#FFFFFF',
+    zoom: 0.76,
+  },
+  {
+    key: 'azul',
+    src: 'https://www.gstatic.com/flights/airline_logos/70px/AD.png',
+    bg: '#FFFFFF',
+    zoom: 0.78,
+  },
   { key: 'itau', src: pluggy(201), bg: '#000066', zoom: 1.5 },
   { key: 'santander', src: pluggy(208), bg: '#EC0000', white: true },
   { key: 'bradesco', src: pluggy(203), bg: '#CC092F', white: true },
@@ -34,10 +46,10 @@ const BANKS = [
 ]
 
 const SIZE = 96
-const tile = ({ bg, white, zoom = 1 }, svg) => `
+const tile = ({ bg, white, zoom = 1 }, image) => `
 <style>html,body{margin:0;background:transparent}</style>
 <div id="t" style="width:${SIZE}px;height:${SIZE}px;border-radius:${SIZE * 0.23}px;overflow:hidden;background:${bg};display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px rgb(0 0 0 / 8%)">
-  <img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}"
+  <img src="${image}"
     style="width:${zoom * 100}%;height:${zoom * 100}%;object-fit:contain;flex:none;${white ? 'filter:brightness(0) invert(1);' : ''}">
 </div>`
 
@@ -51,7 +63,9 @@ try {
   for (const bank of BANKS) {
     const response = await fetch(bank.src)
     if (!response.ok) throw new Error(`${bank.key}: ${response.status}`)
-    await page.setContent(tile(bank, await response.text()))
+    const type = bank.src.endsWith('.png') ? 'image/png' : 'image/svg+xml'
+    const data = Buffer.from(await response.arrayBuffer()).toString('base64')
+    await page.setContent(tile(bank, `data:${type};base64,${data}`))
     await page.waitForLoadState('networkidle')
     const png = await page.locator('#t').screenshot({ omitBackground: true })
     await writeFile(new URL(`${bank.key}.png`, out), png)

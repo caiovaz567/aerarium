@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { cardSnapshot, editOps } from '../../data/editOps'
 import type { Card, Finance } from '../../data/finance'
 import { today, useFinanceOp } from '../../data/useFinance'
-import { BANKS, cardBank, NO_BANK } from '../../domain/banks'
+import { CARD_LOGOS, cardBank, NO_BANK } from '../../domain/banks'
 import { autoColor, CARD_PALETTE } from '../../domain/cardColor'
 import { BankLogo } from '../../ui/BankLogo'
 import { CardArt } from '../../ui/CardArt'
@@ -102,7 +102,7 @@ export function CardModal({
         <fieldset className="field">
           <legend>Banco</legend>
           <div className="bank-options">
-            {BANKS.map((item) => (
+            {CARD_LOGOS.map((item) => (
               <label className="bank-option" key={item.key} title={item.name}>
                 <input
                   type="radio"

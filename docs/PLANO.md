@@ -19,6 +19,8 @@ Com o Open Finance, o uso principal deixa de ser **lançar** e passa a ser **rev
 
 ### 13.1 Logos dos bancos
 
+- [x] Ícones de LATAM Pass Itaú e Azul Itaú no cadastro e na edição de cartões (24/12/2026).
+
 - [x] Feito em 29/09/2026 (branch `novidades`): logos, cor pelo banco, vencimento, dias preenchidos pelo Open Finance. Falta o dono testar e publicar.
 
 - Cartão ganha `bank` (ex.: `nubank`, `itau`), adivinhado pelo nome do cartão e trocável no modal do cartão. Vale para cartões fora do Open Finance.

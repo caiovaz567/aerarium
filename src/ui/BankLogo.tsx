@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { BankKey } from '../domain/banks'
+import type { CardLogoKey } from '../domain/banks'
 
 /**
  * A bank's logo tile (public/banks, drawn by `npm run banks`). If the image
@@ -11,7 +11,7 @@ export function BankLogo({
   className = '',
   fallback = null,
 }: {
-  readonly bank: BankKey
+  readonly bank: CardLogoKey
   readonly className?: string
   readonly fallback?: ReactNode
 }) {
