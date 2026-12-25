@@ -131,6 +131,8 @@ Deno.test('MCP • bank tools with a fictitious Pluggy, rollback', async (t) => 
             purchase(`PIX ${CPF}`, 120, -19, inBill('alfa')),
             purchase('PAGAMENTO RECEBIDO', -500, -18, inBill('alfa')),
             purchase('PADARIA', 9.9, -1, { status: 'PENDING' }),
+            // Bought a long time ago: never imported by looking at a bill.
+            purchase('ANTIGA', 11, -200),
           ],
         },
         beta: { status: 'LOGIN_ERROR', total: 0, transactions: [] },

@@ -77,15 +77,14 @@ const compare = (
     {
       account,
       transactions,
-      bills: [bill],
-      total: total === null ? null : cents(total),
+      bills: total === null ? [] : [{ ...bill, total: cents(total) }],
     },
     DEC,
   )
 
 describe('fatura do banco contra o que foi lançado', () => {
   it('só as compras daquele cartão e daquele mês, em ordem', () => {
-    const result = compare({}, [
+    const list = [
       tx('depois', 100, '2026-12-10'),
       tx('antes', 100, '2026-12-01'),
       tx('mes que vem', 100, '2026-12-22'),
@@ -93,12 +92,14 @@ describe('fatura do banco contra o que foi lançado', () => {
       tx('outra conta', 100, '2026-12-10', { accountId: 'x' }),
       // The bank's own bill wins over the date.
       tx('pela fatura', 100, '2026-10-02', { billId: 'bill-dec' }),
+    ]
+    const result = compare({}, list, 300)
+    expect(result.lines.map((line) => [line.id, line.placedBy])).toEqual([
+      ['pela fatura', 'bank'],
+      ['antes', 'date'],
+      ['depois', 'date'],
     ])
-    expect(result.lines.map((line) => [line.id, line.byDate])).toEqual([
-      ['pela fatura', false],
-      ['antes', true],
-      ['depois', true],
-    ])
+    expect(result.bill?.id).toBe('bill-dec')
     expect(result.lines.every((line) => line.launched === null)).toBe(true)
   })
 
@@ -230,6 +231,86 @@ describe('fatura do banco contra o que foi lançado', () => {
       difference: 3000,
     })
     expect(compare({}, lines).difference).toBeNull()
+  })
+
+  describe('parcelas com data fora do fechamento', () => {
+    const part = (id: string, amount: number, day: string, number: number) =>
+      tx(id, amount, day, { installmentNumber: number, totalInstallments: 7 })
+    const list = [
+      tx('mercado', 10000, '2026-12-10'),
+      // Dated on the due date, after the closing.
+      part('IPAD 04/07', 41666, '2026-12-27', 4),
+      part('IPAD 05/07', 41666, '2027-01-27', 5),
+      // Dated when it was bought: the third is in December.
+      part('CURSO 03/07', 14500, '2026-10-05', 3),
+      // Bought after the closing: next bill, first installment or not split.
+      part('SOFA 01/07', 100, '2026-12-22', 1),
+      tx('padaria', 100, '2026-12-22'),
+    ]
+    const names = (result: ReturnType<typeof compare>) =>
+      result.lines.map((line) => [line.id, line.placedBy])
+
+    it('entram na fatura fechada e fecham o total', () => {
+      const result = compare(
+        {
+          plans: [
+            plan({
+              id: 'ipad',
+              installmentAmount: cents(41666),
+              totalInstallments: 7,
+              firstMonth: month('2026-09'),
+            }),
+          ],
+        },
+        list,
+        66166,
+      )
+      expect(names(result)).toEqual([
+        ['CURSO 03/07', 'installment'],
+        ['mercado', 'date'],
+        ['IPAD 04/07', 'installment'],
+      ])
+      expect(result.difference).toBe(0)
+      expect(result.lines[2]!.launched?.id).toBe('ipad')
+    })
+
+    it('saem da fatura seguinte, pra não aparecer duas vezes', () => {
+      const next = compareBill(
+        state(),
+        {
+          account: {
+            ...account,
+            dueDate: isoDate('2027-01-27'),
+            closeDate: null,
+          },
+          transactions: list,
+          bills: [{ ...bill, total: cents(66166) }],
+        },
+        month('2027-01'),
+      )
+      expect(names(next)).toEqual([
+        ['SOFA 01/07', 'date'],
+        ['padaria', 'date'],
+      ])
+      expect(next.bill).toBeNull()
+    })
+
+    it('nunca passam do total, nem repetem a mesma compra', () => {
+      const result = compare(
+        {},
+        [...list, part('CURSO 02/07', 14500, '2026-12-12', 2)],
+        10000 + 14500 + 41665,
+      )
+      expect(names(result)).toEqual([
+        ['mercado', 'date'],
+        ['CURSO 02/07', 'date'],
+      ])
+      expect(result.difference).toBe(41665)
+    })
+
+    it('sem total fechado, só a data decide', () => {
+      expect(names(compare({}, list))).toEqual([['mercado', 'date']])
+    })
   })
 
   it('a fatura aberta sai do vencimento do banco, ou do fechamento', () => {

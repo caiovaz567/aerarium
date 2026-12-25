@@ -2,6 +2,8 @@ import {
   bankInvoiceMonth,
   bankMoment,
   bankText,
+  billMonth,
+  purchaseText,
   type BankAccount,
   type BankBill,
   type BankTransaction,
@@ -67,8 +69,11 @@ export interface BillLine {
   readonly kind: 'purchase' | 'refund' | 'payment'
   readonly installmentNumber: number | null
   readonly totalInstallments: number | null
-  /** The bank did not say the bill: placed by the closing dates. */
-  readonly byDate: boolean
+  /**
+   * How it got in this bill: the bank said so, by the closing dates, or an
+   * installment dated outside them that the closed total has room for.
+   */
+  readonly placedBy: 'bank' | 'date' | 'installment'
   readonly launched: Launched | null
 }
 
@@ -78,6 +83,8 @@ export interface BillComparison {
   readonly onlyInApp: readonly Launched[]
   readonly purchases: Cents
   readonly refunds: Cents
+  /** The closed bill of this month, when there is one. */
+  readonly bill: BankBill | null
   /** The closed bill minus its lines; null while there is no closed bill. */
   readonly difference: Cents | null
 }
@@ -118,15 +125,103 @@ export function openBillMonth(
   return nextMonth ? addMonths(due, -1) : due
 }
 
+interface BankSide {
+  readonly account: BankAccount
+  readonly transactions: readonly BankTransaction[]
+  readonly bills: readonly BankBill[]
+}
+type Placed = {
+  readonly item: BankTransaction
+  readonly by: BillLine['placedBy']
+}
+
+const lineKind = (item: BankTransaction): BillLine['kind'] =>
+  item.amount > 0
+    ? 'purchase'
+    : PAYMENT.test(normalizeText(item.description))
+      ? 'payment'
+      : 'refund'
+
+/** The same purchase in installments: only one of them goes in each bill. */
+const planKey = (item: BankTransaction) =>
+  `${normalizeText(purchaseText(item.description))}|${item.totalInstallments}`
+
+/**
+ * What is in the bill of `month`. The bank only names the bill of each line
+ * once it is due; until then the date says. But an installment after the first
+ * can be dated on the bill's due date (after the closing), or on the day of
+ * the purchase, months before. Those go in the closed bill while its total has
+ * room for them, one per purchase, and leave the bill after it.
+ */
+function placeLines(
+  state: BillState,
+  bank: BankSide,
+  month: Month,
+  back = 2,
+): { readonly lines: Placed[]; readonly bill: BankBill | null } {
+  const { card, dueNextMonth = false } = state
+  const mine = bank.transactions.filter(
+    (item) => item.accountId === bank.account.pluggyAccountId,
+  )
+  const named = (item: BankTransaction) =>
+    bank.bills.some((bill) => bill.id === item.billId)
+  const monthOfItem = (item: BankTransaction) =>
+    bankInvoiceMonth(item, bank.account, bank.bills, card, dueNextMonth)
+  const bill =
+    bank.bills.find(
+      (item) =>
+        item.accountId === bank.account.pluggyAccountId &&
+        billMonth(item.dueDate, dueNextMonth) === month,
+    ) ?? null
+  const before = new Set(
+    back > 0
+      ? placeLines(state, bank, addMonths(month, -1), back - 1)
+          .lines.filter((line) => line.by === 'installment')
+          .map((line) => line.item.id)
+      : [],
+  )
+  const lines: Placed[] = mine
+    .filter((item) => monthOfItem(item) === month && !before.has(item.id))
+    .map((item) => ({ item, by: named(item) ? 'bank' : 'date' }))
+  if (!bill) return { lines, bill }
+
+  let room =
+    bill.total -
+    sumMoney(
+      lines
+        .filter((line) => lineKind(line.item) !== 'payment')
+        .map((line) => line.item.amount),
+    )
+  const plans = new Set(
+    lines
+      .filter((line) => (line.item.totalInstallments ?? 1) > 1)
+      .map((line) => planKey(line.item)),
+  )
+  const late = mine
+    .filter((item) => {
+      const number = item.installmentNumber ?? 1
+      if (number < 2 || item.amount <= 0 || named(item)) return false
+      const target = monthOfItem(item)
+      const { day } = bankMoment(item.date)
+      return (
+        (target === addMonths(month, 1) &&
+          monthOf(day) <= monthOf(bill.dueDate)) ||
+        (target < month && addMonths(target, number - 1) === month)
+      )
+    })
+    .sort((a, b) => a.installmentNumber! - b.installmentNumber!)
+  for (const item of late) {
+    if (item.amount > room || plans.has(planKey(item))) continue
+    plans.add(planKey(item))
+    room -= item.amount
+    lines.push({ item, by: 'installment' })
+  }
+  return { lines, bill }
+}
+
 export function compareBill(
   state: BillState,
-  bank: {
-    readonly account: BankAccount
-    readonly transactions: readonly BankTransaction[]
-    readonly bills: readonly BankBill[]
-    /** The closed bill of this month, when there is one. */
-    readonly total: Cents | null
-  },
+  bank: BankSide,
   month: Month,
 ): BillComparison {
   const { card } = state
@@ -183,36 +278,19 @@ export function compareBill(
       number: null,
     }))
 
-  const lines = bank.transactions
-    .filter(
-      (item) =>
-        item.accountId === bank.account.pluggyAccountId &&
-        bankInvoiceMonth(
-          item,
-          bank.account,
-          bank.bills,
-          card,
-          state.dueNextMonth,
-        ) === month,
-    )
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((item) => {
-      const name = bankText(item.description)
-      return {
-        id: item.id,
-        name,
-        day: bankMoment(item.date).day,
-        amount: item.amount,
-        kind: (item.amount > 0
-          ? 'purchase'
-          : PAYMENT.test(normalizeText(name))
-            ? 'payment'
-            : 'refund') as BillLine['kind'],
-        installmentNumber: item.installmentNumber,
-        totalInstallments: item.totalInstallments,
-        byDate: !bank.bills.some((bill) => bill.id === item.billId),
-      }
-    })
+  const { lines: placed, bill } = placeLines(state, bank, month)
+  const lines = placed
+    .sort((a, b) => a.item.date.localeCompare(b.item.date))
+    .map(({ item, by }) => ({
+      id: item.id,
+      name: bankText(item.description),
+      day: bankMoment(item.date).day,
+      amount: item.amount,
+      kind: lineKind(item),
+      installmentNumber: item.installmentNumber,
+      totalInstallments: item.totalInstallments,
+      placedBy: by,
+    }))
   type Line = (typeof lines)[number]
 
   // The surest matches first, each launch used once.
@@ -277,9 +355,9 @@ export function compareBill(
     onlyInApp: [...inMonth, ...installments, ...subscriptions].filter(
       (item) => !used.has(item),
     ),
+    bill,
     purchases,
     refunds,
-    difference:
-      bank.total === null ? null : cents(bank.total - purchases + refunds),
+    difference: bill ? cents(bill.total - purchases + refunds) : null,
   }
 }

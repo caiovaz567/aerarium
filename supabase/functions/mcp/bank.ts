@@ -214,10 +214,9 @@ export async function readBill(
 ): Promise<Reading> {
   ready(bank)
   const rows = await billAccounts(sql, user, input)
-  // Two months back covers the whole bill with either month convention, and
-  // never less than what an import looks at.
+  // A year back: an installment can come dated on the day of the purchase.
   const [year, number] = input.mes.split('-').map(Number)
-  const start = new Date(Date.UTC(year, number - 3, 1))
+  const start = new Date(Date.UTC(year, number - 13, 1))
     .toISOString()
     .slice(0, 10)
   const usual = rules.syncFrom(today()) as string
@@ -333,10 +332,14 @@ const load = () => rules.loadFinance() as unknown as Promise<Finance>
 async function importItem(read: Cards, only: Set<string> | null) {
   const accounts = read.accounts.filter((item) => !only || only.has(item.id))
   const ids = new Set(accounts.map((item) => item.id))
+  const since = rules.syncFrom(today()) as string
   const data = {
     items: [],
     accounts,
-    transactions: read.transactions.filter((item) => ids.has(item.accountId)),
+    // Never further back than the app looks, whatever the tool had read.
+    transactions: read.transactions.filter(
+      (item) => ids.has(item.accountId) && item.date.slice(0, 10) >= since,
+    ),
     bills: read.bills.filter((item) => ids.has(item.accountId)),
   }
   let finance = await load()
@@ -558,7 +561,7 @@ type Comparison = {
     kind: 'purchase' | 'refund' | 'payment'
     installmentNumber: number | null
     totalInstallments: number | null
-    byDate: boolean
+    placedBy: 'bank' | 'date' | 'installment'
     launched: Launched | null
   }[]
   onlyInApp: Launched[]
@@ -707,7 +710,6 @@ export async function bill(
       account,
       transactions: bank.transactions,
       bills: bank.bills,
-      total: closed?.total ?? null,
     },
     input.mes,
   )
@@ -716,9 +718,13 @@ export async function bill(
       .data!.transactions.filter((entry) => entry.pending)
       .map((entry) => entry.id),
   )
-  if (result.lines.some((line) => line.byDate))
+  if (result.lines.some((line) => line.placedBy === 'date'))
     avisos.push(
-      'O banco não disse a fatura de algumas compras: usei a data de fechamento. Compras perto desse dia podem ser da fatura vizinha.',
+      'O banco só diz a fatura de cada compra depois do vencimento. Até lá, usei a data de fechamento: compras perto desse dia podem ser da fatura vizinha.',
+    )
+  if (result.lines.some((line) => line.placedBy === 'installment'))
+    avisos.push(
+      'Algumas parcelas vieram com data fora do fechamento. Coloquei nesta fatura porque cabem no total do banco (mes_provavel).',
     )
   if (!closed && !isOpen)
     avisos.push('O banco não mandou o total desta fatura fechada.')
@@ -771,6 +777,7 @@ export async function bill(
             ? `${line.installmentNumber ?? '?'}/${line.totalInstallments}`
             : null,
         pendente: pending.has(line.id),
+        mes_provavel: line.placedBy === 'installment',
         situacao:
           line.kind !== 'purchase'
             ? 'nao_conta_como_gasto'
