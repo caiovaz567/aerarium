@@ -21,6 +21,7 @@ import {
   type BankGateway,
   type Context,
 } from './bank.ts'
+import { createMonth, monthInput } from './month.ts'
 import { create, edit, pay, remove, insertEntry, changeEntry } from './write.ts'
 
 type Result = { data: unknown; before?: unknown; after?: unknown }
@@ -128,9 +129,15 @@ export const tools = {
     sync,
     readSync,
   ),
+  criar_mes: tool(
+    'write',
+    'Cria um mês como o app: copia contas e entradas do anterior, leva a sobra e abre uma fatura por cartão. Se houver meses faltando até ele, cria todos: diga quais ao confirmar. Se já existir, só avisa. De 12 meses atrás a 24 à frente. Compra parcelada cadastrada no app já entra sozinha nos meses seguintes: não lance a mesma parcela de novo.',
+    monthInput,
+    createMonth,
+  ),
   criar_lancamento: tool(
     'write',
-    'Compra exige cartao_id e de_quem eu ou pai. Conta ou entrada usa eu. Devolução do Pai usa repasse e pai. Nunca lance pagamento de fatura como gasto. Use mês cadastrado.',
+    'Compra exige cartao_id e de_quem eu ou pai. Conta ou entrada usa eu. Devolução do Pai usa repasse e pai. Nunca lance pagamento de fatura como gasto. Use mês cadastrado ou, se a pessoa confirmar o mês novo, criar_mes_se_nao_existir: cria o mês (como criar_mes) e lança, ou não faz nada.',
     create,
     insertEntry,
   ),

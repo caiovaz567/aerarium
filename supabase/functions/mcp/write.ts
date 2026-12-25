@@ -1,5 +1,6 @@
 import { z } from 'npm:zod@4.1.12'
 import { hash, uuid, type Tx } from '../_shared/mcpSecurity.ts'
+import { ensureMonth } from './month.ts'
 import { checkReferences, InputError, month, summary } from './read.ts'
 
 const common = {
@@ -32,6 +33,10 @@ export const create = z.strictObject({
   cartao_id: uuid.optional(),
   categoria_id,
   de_quem,
+  criar_mes_se_nao_existir: z
+    .boolean()
+    .default(false)
+    .describe('Cria o mês, e os que faltarem até ele, se ainda não existir'),
 })
 export const edit = z.strictObject({
   ...confirmed,
@@ -94,6 +99,10 @@ export async function insertEntry(
   user: string,
   input: z.infer<typeof create>,
 ) {
+  // In the same transaction: a launch that fails leaves no month behind.
+  const { criados } = input.criar_mes_se_nao_existir
+    ? await ensureMonth(sql, user, input.mes)
+    : { criados: [] }
   const monthId = await checkReferences(sql, user, input)
   const { tipo, valor, descricao, cartao_id, categoria_id, de_quem } = input
   const isFather = de_quem === 'pai'
@@ -139,7 +148,13 @@ export async function insertEntry(
     select ${user},${monthId},${descricao},${amount},${tipo === 'repasse' ? 'from_other' : 'normal'},coalesce(max(sort_order),-1)+1
     from public.incomes where user_id=${user} and month_id=${monthId} returning *`
   }
-  return receipt(tipo, row)
+  const done = receipt(tipo, row)
+  if (!input.criar_mes_se_nao_existir) return done
+  return {
+    ...done,
+    data: { ...done.data, meses_criados: criados },
+    after: { ...done.after, meses_criados: criados },
+  }
 }
 
 export async function changeEntry(

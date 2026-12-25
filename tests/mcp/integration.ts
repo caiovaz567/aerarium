@@ -173,7 +173,7 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
             (await rpc('tools/list', {}, reader)).result.tools.length,
             6,
           )
-          assert.equal((await rpc('tools/list')).result.tools.length, 11)
+          assert.equal((await rpc('tools/list')).result.tools.length, 12)
           assert.equal(
             (await rpc('tools/call', { name: 'constructor' })).error.code,
             -32602,

@@ -13,11 +13,11 @@ Só o dono do app usa. A conta vem do secret `MCP_OWNER_USER_ID` ou, sem ele, de
 
 Quem tiver o token tem as permissões concedidas. Deixe a confirmação de ferramentas ligada no cliente. Os campos de confirmação representam o que o cliente declara. O servidor não tem acesso à conversa para provar que foi você quem confirmou.
 
-| Escopo   | Ferramentas                                                   | Uso                                           |
-| -------- | ------------------------------------------------------------- | --------------------------------------------- |
-| `read`   | `cadastros`, `resumo_mensal`, `listar_lancamentos`, `faturas` | Consultar apenas a própria conta              |
-| `write`  | `criar_lancamento`, `editar_lancamento`, `marcar_como_pago`   | Registrar após conferir os dados              |
-| `delete` | `remover_lancamento`                                          | Ocultar um lançamento, só após “pode remover” |
+| Escopo   | Ferramentas                                                              | Uso                                           |
+| -------- | ------------------------------------------------------------------------ | --------------------------------------------- |
+| `read`   | `cadastros`, `resumo_mensal`, `listar_lancamentos`, `faturas`            | Consultar apenas a própria conta              |
+| `write`  | `criar_mes`, `criar_lancamento`, `editar_lancamento`, `marcar_como_pago` | Registrar após conferir os dados              |
+| `delete` | `remover_lancamento`                                                     | Ocultar um lançamento, só após “pode remover” |
 
 Os escopos são independentes. Para a IA consultar os IDs antes de escrever, marque também `read`.
 
@@ -90,13 +90,18 @@ Exemplos independentes de argumentos para `tools/call`. Substitua os IDs fictíc
 {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"editar_lancamento","arguments":{"tipo":"compra","id":"22222222-2222-4222-8222-222222222222","mes":"2026-10","valor":1250,"confirmado":true,"chave_idempotencia":"exemplo-9"}}}
 {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"marcar_como_pago","arguments":{"tipo":"fatura","id":"33333333-3333-4333-8333-333333333333","mes":"2026-10","confirmado":true,"chave_idempotencia":"exemplo-10"}}}
 {"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"remover_lancamento","arguments":{"tipo":"conta","id":"44444444-4444-4444-8444-444444444444","mes":"2026-10","confirmacao":"pode remover","chave_idempotencia":"exemplo-11"}}}
+{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"criar_mes","arguments":{"mes":"2027-02","confirmado":true}}}
+{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"criar_lancamento","arguments":{"tipo":"conta","descricao":"Seguro","valor":9000,"mes":"2027-02","de_quem":"eu","criar_mes_se_nao_existir":true,"confirmado":true,"chave_idempotencia":"exemplo-16"}}}
 ```
 
+- `criar_mes` recebe `mes` e `confirmado`. Usa o código do app (`src/features/meses/forecast.ts`): copia contas e entradas do mês anterior, leva a sobra e abre uma fatura estimada por cartão. Além do último mês, cria também os que faltam no caminho e lista em `meses_criados`. Um mês antigo sem o anterior nasce sem contas nem entradas, como o primeiro de uma conta. Se já existir, responde `ja_existia` e não muda nada. A janela vai de 12 meses atrás a 24 à frente.
+- `criar_mes_se_nao_existir: true` em `criar_lancamento` cria o mês pela mesma regra e lança na mesma transação: se o lançamento falhar, nenhum mês fica. Sem ele, um mês ausente continua dando erro.
+- A sobra levada é a de hoje. Se o mês anterior mudar depois, o app oferece o valor novo nas Entradas. Compra parcelada cadastrada no app já aparece nos meses seguintes, mesmo sem criar: lançar a parcela como compra conta duas vezes.
 - `compra` usa cartão e `de_quem` igual a `eu` ou `pai`. O perfil do Pai precisa estar ativo. O servidor cria a fatura ausente em um mês já cadastrado. Cartões que importam compras não recebem novas compras manuais. Em compras importadas, editar a descrição altera a observação e preserva o nome do banco.
 - `conta` representa Pix, boleto ou dinheiro. `entrada` representa renda. Ambas usam `eu`. Categorias são opcionais, só nas saídas. Para desfazer a categoria, edite com `categoria_id: null`.
 - `repasse` com `pai` registra uma devolução mensal até o saldo da dívida, fora da renda. A dívida inclui as parcelas avulsas dele. O total da fatura soma sua parte, a do Pai e as de outras pessoas, inclusive quando a regra do banco atribui o restante ao Pai.
 - O pagamento usa o ID de uma conta ou da fatura inteira. Os gatilhos cuidam da data, das parcelas e do congelamento. Não registre o pagamento como outro gasto.
-- O MCP não altera compras em faturas pagas, sobras, lançamentos de terceiros da lista, planos ou assinaturas. Parcelas e assinaturas entram nos totais, sem virar compras individuais na listagem. Crie meses pelo app. Recarregue o app para atualizar dados em cache.
+- O MCP não altera compras em faturas pagas, sobras, lançamentos de terceiros da lista, planos ou assinaturas. Parcelas e assinaturas entram nos totais, sem virar compras individuais na listagem. Recarregue o app para atualizar dados em cache.
 
 ## Segurança e recuperação
 

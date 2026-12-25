@@ -1,5 +1,5 @@
-// What the MCP server takes from the app, so the bank import has one set of
-// rules. Bundled into ../bankRules.gen.js by `npm run mcp:rules` (Deno does
+// What the MCP server takes from the app, so the bank import and a new month
+// have one set of rules. Bundled into ../bankRules.gen.js by `npm run mcp:rules` (Deno does
 // not resolve the app's imports).
 export {
   bankOps,
@@ -18,5 +18,10 @@ export {
 export { dueDate } from '../../../../src/domain/cardDates'
 import { dateInSaoPaulo } from '../../../../src/domain/months'
 export { invoiceTotals } from '../../../../src/domain/invoices'
+export {
+  createMonths,
+  monthsUntil,
+} from '../../../../src/features/meses/forecast'
+export { buildNewMonth } from '../../../../src/features/meses/monthView'
 export { withClient } from './client'
 export const today = () => dateInSaoPaulo(new Date())

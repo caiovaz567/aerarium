@@ -2665,7 +2665,40 @@ function invoiceTotals(invoice, context) {
 		mine
 	};
 }
+/** Returns an optimistic state; persistence must still let the DB trigger freeze. */
+function setInvoicePaid(invoice, paid, date, context) {
+	isoDate(date);
+	if (!paid) return {
+		invoice: {
+			...invoice,
+			paid: false,
+			paidOn: null,
+			closedTotal: null
+		},
+		payments: context.payments.filter((item) => !(item.source === "invoice" && item.invoiceId === invoice.id))
+	};
+	const updated = invoice.paid ? { ...invoice } : {
+		...invoice,
+		paid: true,
+		paidOn: date,
+		closedTotal: invoiceTotals(invoice, context).calculatedTotal
+	};
+	invoiceTotals(updated, context);
+	const added = context.plans.filter((plan) => plan.cardId === invoice.cardId).flatMap((plan) => installmentSchedule(plan, context.payments)).filter((item) => item.month === invoice.month && !item.paid).map((item) => ({
+		planId: item.planId,
+		month: item.month,
+		paidOn: updated.paidOn,
+		source: "invoice",
+		invoiceId: invoice.id
+	}));
+	return {
+		invoice: updated,
+		payments: [...context.payments, ...added]
+	};
+}
 var whoOf = (row) => row.personId ?? (row.forOther ? "other" : "me");
+/** Neither the other person's nor anyone else's. */
+var isOwners = (row) => !row.forOther && !row.personId;
 //#endregion
 //#region src/domain/categories.ts
 /** Lowercase, no accents, single spaces: "Almoço  iFood" → "almoco ifood". */
@@ -3200,6 +3233,408 @@ async function ok(request) {
 }
 var table = (name) => supabase().from(name);
 var monthDate = (value) => `${value}-01`;
+function patch(list, id, changes) {
+	return list.map((item) => item.id === id ? {
+		...item,
+		...changes
+	} : item);
+}
+var without = (list, id) => list.filter((item) => item.id !== id);
+var incomeRecord = (row) => ({
+	id: row.id,
+	month_id: row.monthId,
+	description: row.description,
+	amount: toDecimal(row.amount),
+	kind: row.kind,
+	sort_order: row.sortOrder,
+	person_id: row.personId ?? null,
+	invoice_id: row.invoiceId ?? null
+});
+var billRecord = (row) => ({
+	id: row.id,
+	month_id: row.monthId,
+	description: row.description,
+	amount: toDecimal(row.amount),
+	paid: row.paid,
+	paid_on: row.paidOn,
+	sort_order: row.sortOrder,
+	category_id: row.categoryId ?? null,
+	occurred_at: row.occurredAt ?? null,
+	paid_from: row.paidFrom ?? null,
+	auto_debit_day: row.autoDebitDay ?? null
+});
+var invoiceRecord = (row) => ({
+	id: row.id,
+	card_id: row.cardId,
+	month_id: row.monthId,
+	other_amount: toDecimal(row.otherAmount),
+	estimated: row.estimated,
+	note: row.note,
+	bank_total: row.bankTotal == null ? null : toDecimal(row.bankTotal)
+});
+var expenseRecord = (row) => ({
+	id: row.id,
+	invoice_id: row.invoiceId,
+	description: row.description,
+	amount: toDecimal(row.amount),
+	spent_on: row.spentOn,
+	category_id: row.categoryId ?? null,
+	occurred_at: row.occurredAt ?? null,
+	note: row.note ?? null,
+	external_id: row.externalId ?? null,
+	for_other: row.forOther ?? false,
+	person_id: row.personId ?? null,
+	reviewed_at: row.reviewedAt ?? null
+});
+/** Invoices go in unpaid; marking them paid afterwards lets the database freeze the total. */
+async function insertInvoices(invoices, expenses) {
+	if (invoices.length) await ok(table("invoices").insert(invoices.map(invoiceRecord)));
+	if (expenses.length) await ok(table("invoice_expenses").insert(expenses.map(expenseRecord)));
+	for (const invoice of invoices.filter((item) => item.paid)) await ok(table("invoices").update({
+		paid: true,
+		paid_on: invoice.paidOn
+	}).eq("id", invoice.id));
+}
+/** Mirror of the database trigger: paying an invoice pays its card installments. */
+function withInvoicePaid(finance, invoiceId, paid, date) {
+	const invoice = finance.invoices.find((item) => item.id === invoiceId);
+	if (!invoice) return finance;
+	const unpaid = {
+		...invoice,
+		paid: false,
+		paidOn: null,
+		closedTotal: null
+	};
+	const result = setInvoicePaid(paid ? unpaid : invoice, paid, date, finance);
+	const payments = result.payments.map((item) => finance.payments.find((old) => old.planId === item.planId && old.month === item.month) ?? {
+		...item,
+		id: `pendente-${item.planId}-${item.month}`
+	});
+	return {
+		...finance,
+		invoices: patch(finance.invoices, invoiceId, result.invoice),
+		payments
+	};
+}
+var ops = {
+	billPaid(bill, paid, today) {
+		return {
+			run: () => ok(table("bills").update({
+				paid,
+				paid_on: paid ? today : null
+			}).eq("id", bill.id)),
+			apply: (f) => ({
+				...f,
+				bills: patch(f.bills, bill.id, {
+					paid,
+					paidOn: paid ? today : null
+				})
+			})
+		};
+	},
+	invoicePaid(invoice, paid, today) {
+		return {
+			run: () => ok(table("invoices").update({
+				paid,
+				paid_on: paid ? today : null
+			}).eq("id", invoice.id)),
+			apply: (f) => withInvoicePaid(f, invoice.id, paid, today)
+		};
+	},
+	/** Standalone installments (no card) are paid one by one, dated today. */
+	loosePaid(plan, target, paid, today) {
+		const id = crypto.randomUUID();
+		return {
+			run: () => paid ? ok(table("installment_payments").insert({
+				id,
+				plan_id: plan.id,
+				month: monthDate(target),
+				paid_on: today,
+				source: "manual"
+			})) : ok(table("installment_payments").delete().eq("plan_id", plan.id).eq("month", monthDate(target)).eq("source", "manual")),
+			apply: (f) => ({
+				...f,
+				payments: paid ? [...f.payments, {
+					id,
+					planId: plan.id,
+					month: target,
+					paidOn: today,
+					source: "manual",
+					invoiceId: null
+				}] : f.payments.filter((item) => !(item.planId === plan.id && item.month === target))
+			})
+		};
+	},
+	updateIncome(income, changes) {
+		return {
+			run: () => ok(table("incomes").update({
+				description: changes.description,
+				amount: toDecimal(changes.amount)
+			}).eq("id", income.id)),
+			apply: (f) => ({
+				...f,
+				incomes: patch(f.incomes, income.id, changes)
+			})
+		};
+	},
+	removeIncome(income) {
+		return {
+			run: () => ok(table("incomes").delete().eq("id", income.id)),
+			apply: (f) => ({
+				...f,
+				incomes: without(f.incomes, income.id)
+			})
+		};
+	},
+	/** Also used by Lançar to add a new income. */
+	restoreIncome(income) {
+		return {
+			run: () => ok(table("incomes").insert(incomeRecord(income))),
+			apply: (f) => ({
+				...f,
+				incomes: [...f.incomes, income]
+			})
+		};
+	},
+	updateBill(bill, changes, today) {
+		const paidOn = changes.paid ? bill.paidOn ?? today : null;
+		return {
+			run: () => ok(table("bills").update({
+				description: changes.description,
+				amount: toDecimal(changes.amount),
+				paid: changes.paid,
+				paid_on: paidOn,
+				...changes.categoryId !== void 0 && { category_id: changes.categoryId },
+				...changes.occurredAt !== void 0 && { occurred_at: changes.occurredAt },
+				...changes.paidFrom !== void 0 && { paid_from: changes.paidFrom },
+				...changes.autoDebitDay !== void 0 && { auto_debit_day: changes.autoDebitDay }
+			}).eq("id", bill.id)),
+			apply: (f) => ({
+				...f,
+				bills: patch(f.bills, bill.id, {
+					...changes,
+					paidOn
+				})
+			})
+		};
+	},
+	removeBill(bill) {
+		return {
+			run: () => ok(table("bills").delete().eq("id", bill.id)),
+			apply: (f) => ({
+				...f,
+				bills: without(f.bills, bill.id)
+			})
+		};
+	},
+	/** Also used by Lançar to add a new bill. */
+	restoreBill(bill) {
+		return {
+			run: () => ok(table("bills").insert(billRecord(bill))),
+			apply: (f) => ({
+				...f,
+				bills: [...f.bills, bill]
+			})
+		};
+	},
+	/**
+	* The whole invoice at the bank, typed for a card without Open Finance (null
+	* clears it).
+	*/
+	setBankTotal(invoice, bankTotal) {
+		return {
+			run: () => ok(table("invoices").update({ bank_total: bankTotal === null ? null : toDecimal(bankTotal) }).eq("id", invoice.id)),
+			apply: (f) => ({
+				...f,
+				invoices: patch(f.invoices, invoice.id, { bankTotal })
+			})
+		};
+	},
+	/** Other amount, estimate flag and note of an invoice. */
+	updateInvoice(invoice, changes) {
+		return {
+			run: () => ok(table("invoices").update({
+				other_amount: toDecimal(changes.otherAmount),
+				estimated: changes.estimated,
+				note: changes.note
+			}).eq("id", invoice.id)),
+			apply: (f) => ({
+				...f,
+				invoices: patch(f.invoices, invoice.id, changes)
+			})
+		};
+	},
+	updateExpense(expense, changes) {
+		const spentOn = changes.occurredAt ? dateInSaoPaulo(new Date(changes.occurredAt)) : expense.spentOn;
+		return {
+			run: () => ok(table("invoice_expenses").update({
+				description: changes.description,
+				amount: toDecimal(changes.amount),
+				category_id: changes.categoryId,
+				...changes.occurredAt !== void 0 && { occurred_at: changes.occurredAt },
+				...changes.note !== void 0 && { note: changes.note },
+				...changes.forOther !== void 0 && { for_other: changes.forOther },
+				...changes.personId !== void 0 && { person_id: changes.personId }
+			}).eq("id", expense.id)),
+			apply: (f) => ({
+				...f,
+				expenses: patch(f.expenses, expense.id, {
+					...changes,
+					spentOn
+				})
+			})
+		};
+	},
+	/** An expense to another invoice of its card, created first when new. */
+	moveExpense(expense, invoice, created) {
+		return {
+			run: async () => {
+				if (created) await ok(table("invoices").insert(invoiceRecord(invoice)));
+				await ok(table("invoice_expenses").update({ invoice_id: invoice.id }).eq("id", expense.id));
+			},
+			apply: (f) => ({
+				...f,
+				invoices: created ? [...f.invoices, invoice] : f.invoices,
+				expenses: patch(f.expenses, expense.id, { invoiceId: invoice.id })
+			})
+		};
+	},
+	removeExpense(expense) {
+		return {
+			run: () => ok(table("invoice_expenses").delete().eq("id", expense.id)),
+			apply: (f) => ({
+				...f,
+				expenses: without(f.expenses, expense.id)
+			})
+		};
+	},
+	/** Also used by Lançar to add a new expense (same insert). */
+	restoreExpense(expense) {
+		return {
+			run: () => ok(table("invoice_expenses").insert(expenseRecord(expense))),
+			apply: (f) => ({
+				...f,
+				expenses: [...f.expenses, expense]
+			})
+		};
+	},
+	/** Deleting an invoice also drops its launched expenses and automatic payments. */
+	removeInvoice(invoice) {
+		return {
+			run: () => ok(table("invoices").delete().eq("id", invoice.id)),
+			apply: (f) => ({
+				...f,
+				invoices: without(f.invoices, invoice.id),
+				expenses: f.expenses.filter((item) => item.invoiceId !== invoice.id),
+				payments: f.payments.filter((item) => item.invoiceId !== invoice.id)
+			})
+		};
+	},
+	restoreInvoice(invoice, expenses, today) {
+		return {
+			run: () => insertInvoices([invoice], expenses),
+			apply: (f) => {
+				const restored = {
+					...f,
+					invoices: [...f.invoices, {
+						...invoice,
+						paid: false
+					}],
+					expenses: [...f.expenses, ...expenses]
+				};
+				return invoice.paid ? withInvoicePaid(restored, invoice.id, true, invoice.paidOn ?? today) : restored;
+			}
+		};
+	},
+	/** Deleting a plan also deletes its payments (cascade). */
+	removePlan(plan) {
+		return {
+			run: () => ok(table("installment_plans").delete().eq("id", plan.id)),
+			apply: (f) => ({
+				...f,
+				plans: without(f.plans, plan.id),
+				payments: f.payments.filter((item) => item.planId !== plan.id)
+			})
+		};
+	},
+	/** Also used by Lançar to add a new plan (no payments). */
+	restorePlan(plan, payments) {
+		return {
+			run: async () => {
+				await ok(table("installment_plans").insert({
+					id: plan.id,
+					card_id: plan.cardId,
+					description: plan.description,
+					installment_amount: toDecimal(plan.installmentAmount),
+					final_adjustment: toDecimal(plan.finalAdjustment),
+					total_installments: plan.totalInstallments,
+					first_month: monthDate(plan.firstMonth),
+					note: plan.note,
+					category_id: plan.categoryId ?? null,
+					external_key: plan.externalKey ?? null,
+					for_other: plan.forOther ?? false,
+					person_id: plan.personId ?? null,
+					reviewed_at: plan.reviewedAt ?? null
+				}));
+				if (payments.length) await ok(table("installment_payments").insert(payments.map((item) => ({
+					id: item.id,
+					plan_id: item.planId,
+					month: monthDate(item.month),
+					paid_on: item.paidOn,
+					source: item.source,
+					invoice_id: item.invoiceId
+				}))));
+			},
+			apply: (f) => ({
+				...f,
+				plans: [...f.plans, plan],
+				payments: [...f.payments, ...payments]
+			})
+		};
+	},
+	/** A whole month with its rows. If any insert fails, the month is removed again. */
+	createMonth(month) {
+		return {
+			run: async () => {
+				await ok(table("months").insert({
+					id: month.entry.id,
+					ref: monthDate(month.entry.ref)
+				}));
+				try {
+					if (month.bills.length) await ok(table("bills").insert(month.bills.map(billRecord)));
+					await insertInvoices(month.invoices, month.expenses);
+					if (month.incomes.length) await ok(table("incomes").insert(month.incomes.map(incomeRecord)));
+				} catch (error) {
+					await table("months").delete().eq("id", month.entry.id);
+					throw error;
+				}
+			},
+			apply: (f) => ({
+				...f,
+				months: [...f.months, month.entry].sort((a, b) => a.ref.localeCompare(b.ref)),
+				incomes: [...f.incomes, ...month.incomes],
+				bills: [...f.bills, ...month.bills],
+				invoices: [...f.invoices, ...month.invoices],
+				expenses: [...f.expenses, ...month.expenses]
+			})
+		};
+	},
+	removeMonth(month) {
+		const invoiceIds = new Set(month.invoices.map((item) => item.id));
+		return {
+			run: () => ok(table("months").delete().eq("id", month.entry.id)),
+			apply: (f) => ({
+				...f,
+				months: without(f.months, month.entry.id),
+				incomes: f.incomes.filter((item) => item.monthId !== month.entry.id),
+				bills: f.bills.filter((item) => item.monthId !== month.entry.id),
+				invoices: f.invoices.filter((item) => !invoiceIds.has(item.id)),
+				expenses: f.expenses.filter((item) => !invoiceIds.has(item.invoiceId)),
+				payments: f.payments.filter((item) => !item.invoiceId || !invoiceIds.has(item.invoiceId))
+			})
+		};
+	}
+};
 //#endregion
 //#region src/data/categoryOps.ts
 /** Everything already named, oldest first, to suggest from what was chosen before. */
@@ -3968,7 +4403,166 @@ function compareBill(state, bank, month) {
 	};
 }
 //#endregion
+//#region src/domain/balance.ts
+function monthBalance(target, data) {
+	month(target);
+	const incomes = sumMoney(data.incomes.filter((item) => item.month === target).filter((item) => item.kind !== "from_other").map((item) => item.kind === "carryover" ? cents(item.amount) : nonNegative(item.amount)));
+	const bills = data.bills.filter((item) => item.month === target).map((item) => ({
+		amount: nonNegative(item.amount),
+		paid: item.paid
+	}));
+	const invoices = data.invoices.filter((item) => item.month === target).map((item) => ({
+		amount: invoiceTotals(item, data).mine,
+		paid: item.paid
+	}));
+	const installments = data.plans.filter((item) => item.cardId === null && isOwners(item)).flatMap((plan) => installmentSchedule(plan, data.payments)).filter((item) => item.month === target);
+	const outgoings = [
+		...bills,
+		...invoices,
+		...installments
+	];
+	const outflows = sumMoney(outgoings.map((item) => item.amount));
+	const otherOwed = sumMoney([...data.invoices.filter((item) => item.month === target).map((item) => invoiceTotals(item, data).otherShare), ...data.plans.filter((plan) => plan.cardId === null && plan.forOther).flatMap((plan) => installmentSchedule(plan, data.payments)).filter((item) => item.month === target).map((item) => item.amount)]);
+	const otherPaid = sumMoney(data.incomes.filter((item) => item.month === target && item.kind === "from_other" && !item.personId).map((item) => nonNegative(item.amount)));
+	return {
+		otherOwed,
+		otherDue: cents(Math.max(0, otherOwed - otherPaid)),
+		incomes,
+		outflows,
+		available: sumMoney([incomes, cents(-outflows)]),
+		unpaid: sumMoney(outgoings.filter((item) => !item.paid).map((item) => item.amount)),
+		committedRatio: incomes > 0 ? outflows / incomes : null
+	};
+}
+//#endregion
+//#region src/domain/newMonth.ts
+/** Only the first counter advances; 12/12 stays 12/12. */
+function advanceCounter(text) {
+	return text.replace(/\b(\d{1,3})\/(\d{1,3})\b/, (original, current, total) => Number(current) >= 1 && Number(current) < Number(total) && Number(total) <= 120 ? `${Number(current) + 1}/${total}` : original);
+}
+/** Drafts have no IDs. The data layer creates fresh IDs and persists atomically. */
+function newMonthDraft(options, data) {
+	const { target, previous, cardIds, copy, carryover } = options;
+	month(target);
+	if (previous !== null && addMonths(previous, 1) !== target) throw new RangeError("Copie somente o mês imediatamente anterior.");
+	if (new Set(cardIds).size !== cardIds.length) throw new RangeError("Cartão duplicado.");
+	const incomes = copy && previous ? data.incomes.filter((item) => item.month === previous && item.kind === "normal").map((item) => ({
+		month: target,
+		description: advanceCounter(item.description),
+		amount: item.amount,
+		kind: item.kind,
+		sortOrder: item.sortOrder
+	})) : [];
+	if (carryover && previous) incomes.push({
+		month: target,
+		description: "Sobrou do mês passado",
+		amount: monthBalance(previous, data).available,
+		kind: "carryover",
+		sortOrder: Math.max(-1, ...incomes.map((item) => item.sortOrder)) + 1
+	});
+	return {
+		month: target,
+		incomes,
+		bills: copy && previous ? data.bills.filter((item) => item.month === previous).map((item) => ({
+			month: target,
+			description: advanceCounter(item.description),
+			amount: item.amount,
+			sortOrder: item.sortOrder,
+			paid: false,
+			paidOn: null,
+			categoryId: item.categoryId ?? null,
+			...item.autoDebitDay && {
+				autoDebitDay: item.autoDebitDay,
+				paidFrom: item.paidFrom ?? null
+			}
+		})) : [],
+		invoices: cardIds.map((cardId) => {
+			const old = copy && previous ? data.invoices.find((item) => item.month === previous && item.cardId === cardId) : void 0;
+			return {
+				cardId,
+				month: target,
+				otherAmount: cents(0),
+				estimated: true,
+				paid: false,
+				paidOn: null,
+				closedTotal: null,
+				note: old?.note ? advanceCounter(old.note) : null
+			};
+		})
+	};
+}
+//#endregion
+//#region src/features/meses/monthView.ts
+/** Rows for a new month, with fresh ids, ready to insert. */
+function buildNewMonth(finance, target, previous, options, newId = () => crypto.randomUUID()) {
+	const draft = newMonthDraft({
+		target,
+		previous,
+		cardIds: finance.cards.map((card) => card.id),
+		...options
+	}, finance);
+	const monthId = newId();
+	return {
+		entry: {
+			id: monthId,
+			ref: target
+		},
+		incomes: draft.incomes.map((item) => ({
+			...item,
+			id: newId(),
+			monthId
+		})),
+		bills: draft.bills.map((item) => ({
+			...item,
+			id: newId(),
+			monthId
+		})),
+		invoices: draft.invoices.map((item) => ({
+			...item,
+			id: newId(),
+			monthId
+		})),
+		expenses: []
+	};
+}
+//#endregion
+//#region src/features/meses/forecast.ts
+/**
+* Every month after the last one up to `target`, each made from the one
+* before it the usual way: its incomes and bills copied and its leftover
+* carried. Nothing is saved.
+*/
+function monthsUntil(finance, target, newId = () => crypto.randomUUID()) {
+	const list = [];
+	let previous = finance.months.at(-1)?.ref;
+	let data = finance;
+	while (previous && previous < target) {
+		const next = addMonths(previous, 1);
+		const snapshot = buildNewMonth(data, next, previous, {
+			copy: true,
+			carryover: true
+		}, newId);
+		list.push(snapshot);
+		data = ops.createMonth(snapshot).apply(data);
+		previous = next;
+	}
+	return list;
+}
+/** Creates the months in order; undoing removes them, the last first. */
+function createMonths(list) {
+	const all = (steps) => ({
+		run: async () => {
+			for (const step of steps) await step.run();
+		},
+		apply: (finance) => steps.reduce((data, step) => step.apply(data), finance)
+	});
+	return {
+		op: all(list.map((item) => ops.createMonth(item))),
+		undo: all([...list].reverse().map((item) => ops.removeMonth(item)))
+	};
+}
+//#endregion
 //#region supabase/functions/_shared/bankRules/entry.ts
 var today = () => dateInSaoPaulo(/* @__PURE__ */ new Date());
 //#endregion
-export { bankOps, billMonth, compareBill, dueDate, hideDocuments, importInput, importSummary, invoiceTotals, loadFinance, openBillMonth, planSync, syncFrom, today, withClient };
+export { bankOps, billMonth, buildNewMonth, compareBill, createMonths, dueDate, hideDocuments, importInput, importSummary, invoiceTotals, loadFinance, monthsUntil, openBillMonth, planSync, syncFrom, today, withClient };
