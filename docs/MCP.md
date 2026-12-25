@@ -1,5 +1,28 @@
 # Aerarium com MCP
 
+O MCP deixa uma IA consultar o Aerarium e lançar nele, por conversa. Esta primeira parte é para o dia a dia. O resto é a referência técnica.
+
+## O que dá para pedir
+
+| Você fala                                          | A IA faz                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| "Quanto sobra em janeiro?"                         | Mostra entradas, saídas, disponível e quanto o Pai deve               |
+| "O que eu lancei no PicPay esse mês?"              | Lista compras e parcelas, com "3 de 10" e quanto falta                |
+| "Compara a fatura do PicPay com o que eu lancei"   | Traz a fatura do banco, compra por compra, sem gravar nada            |
+| "Gastei 45 no mercado, no Nubank"                  | Confirma com você e lança a compra                                    |
+| "Comprei uma geladeira em 10x de 129 no Santander" | Cadastra uma vez, e cada mês mostra a sua parcela                     |
+| "Aquele sofá era em 6x"                            | Troca a compra inteira por um parcelado, depois do seu "pode remover" |
+| "O Pai me devolveu 300"                            | Registra o repasse, sem contar como renda                             |
+| "Paguei a fatura do Nubank"                        | Marca a fatura como paga, sem criar outro gasto                       |
+| "Lança o seguro em março"                          | Cria os meses que faltam, como o app, e lança                         |
+| "Lancei errado, pode remover"                      | Esconde o lançamento. Dá para recuperar                               |
+
+O que ela não faz: criar cartão, categoria ou assinatura, mudar parcelado que já tem parcela paga e mexer em compra de fatura paga. Isso é pelo app.
+
+Antes de conectar, pense em para onde vão os dados: a empresa da IA recebe tudo o que ela consultar, inclusive as compras do Pai. Comece com um token só de leitura e libere o resto quando confiar.
+
+## Como funciona
+
 O servidor usa [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) sem sessão. Escolha um cliente que aceite URL remota e um cabeçalho Bearer personalizado. Clientes que exigem OAuth precisam de outro fluxo de autenticação. Nenhuma ferramenta executa SQL enviado pelo cliente.
 
 Só o dono do app usa. A conta vem do secret `MCP_OWNER_USER_ID` ou, sem ele, de `PLUGGY_OWNER_USER_ID`, que a produção já tem. Para as outras contas a opção não aparece em Ajustes, e o servidor recusa criar tokens (403) ou usar um token (401). Sem nenhum dos dois secrets, ninguém entra. No Supabase local, com dados fictícios, qualquer conta usa.
