@@ -18,7 +18,7 @@ _Personal finance PWA (React 19 + TypeScript + Supabase), in Brazilian Portugues
 
 Os prints usam uma conta de demonstração, com dados inventados.
 
-Para conectar uma IA, consulte o [guia da integração MCP](docs/MCP.md). Ele explica como gerar e revogar tokens, escolher permissões e testar as ferramentas.
+O dono do app pode conectar uma IA à própria conta: veja o [guia da integração MCP](docs/MCP.md), com tokens, permissões e testes.
 
 ## O que o app faz
 

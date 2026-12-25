@@ -7,6 +7,7 @@ import {
   hash,
   transport,
   readBody,
+  type Allows,
   type Token,
   type Tx,
 } from '../_shared/mcpSecurity.ts'
@@ -192,6 +193,7 @@ async function dispatch(
 export function server(
   db: postgres.Sql,
   local: boolean,
+  allows: Allows,
   origins: string[] = [],
 ) {
   return async (req: Request) => {
@@ -213,7 +215,7 @@ export function server(
       const body = await readBody(req).catch(() => undefined)
       const version = req.headers.get('mcp-protocol-version')
       return await db.begin(async (sql) => {
-        const token = await authenticate(sql, bearer)
+        const token = await authenticate(sql, bearer, allows)
         if (!token) {
           await audit(sql, null, { ...event, outcome: 'unauthorized' })
           return reply(401, { error: 'Não autorizado.' })

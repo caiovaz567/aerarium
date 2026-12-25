@@ -18,6 +18,9 @@ async function command<T>(body: Record<string, unknown>) {
   if (error || !data) throw Error('Falha ao acessar os tokens.')
   return data
 }
+/** True only for the app's owner. */
+export const mcpEnabled = async () =>
+  (await command<{ enabled: boolean }>({ action: 'status' })).enabled === true
 export const listTokens = async () =>
   (await command<{ tokens: TokenInfo[] }>({ action: 'list' })).tokens
 export const createToken = async (

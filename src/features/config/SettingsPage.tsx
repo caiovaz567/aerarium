@@ -1,8 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../app/authContext'
 import { downloadMyData } from '../../data/account'
 import { authErrorFromUrl, linkGoogle, signOut } from '../../data/auth'
+import { mcpEnabled } from '../../data/mcpTokens'
 import { useFinance } from '../../data/useFinance'
 import { CategoryBadge } from '../../ui/CategoryBadge'
 import {
@@ -85,6 +87,14 @@ export function SettingsPage() {
   const categories = finance?.categories ?? []
   // Tabs: Geral, Bancos (Open Finance owner only), Conta. The tab is in the address, so it can be opened directly.
   const bankEnabled = useBankEnabled()
+  // Acesso por IA: the owner only. Anyone else, or no answer: not there.
+  const aiEnabled = useQuery({
+    queryKey: ['mcp-enabled', user?.id],
+    queryFn: mcpEnabled,
+    enabled: Boolean(user),
+    retry: false,
+    staleTime: Infinity,
+  }).data
   const [params] = useSearchParams()
   const tabs: [string, string][] = [
     ['geral', 'Geral'],
@@ -298,28 +308,30 @@ export function SettingsPage() {
                 </ul>
               </section>
 
-              <section aria-labelledby="ajustes-integracoes">
-                <h3 id="ajustes-integracoes" className="settings-label">
-                  Integrações
-                </h3>
-                <ul className="settings-card">
-                  <li>
-                    <button
-                      type="button"
-                      className="settings-row action"
-                      onClick={() => setTokens(true)}
-                    >
-                      <Row
-                        icon={<ShieldIcon />}
-                        tone="accent"
-                        title="Acesso por IA"
-                        detail="Criar e revogar tokens MCP"
-                        end={<Chevron />}
-                      />
-                    </button>
-                  </li>
-                </ul>
-              </section>
+              {aiEnabled && (
+                <section aria-labelledby="ajustes-integracoes">
+                  <h3 id="ajustes-integracoes" className="settings-label">
+                    Integrações
+                  </h3>
+                  <ul className="settings-card">
+                    <li>
+                      <button
+                        type="button"
+                        className="settings-row action"
+                        onClick={() => setTokens(true)}
+                      >
+                        <Row
+                          icon={<ShieldIcon />}
+                          tone="accent"
+                          title="Acesso por IA"
+                          detail="Criar e revogar tokens MCP"
+                          end={<Chevron />}
+                        />
+                      </button>
+                    </li>
+                  </ul>
+                </section>
+              )}
 
               <section aria-labelledby="ajustes-sair">
                 <h3 id="ajustes-sair" className="settings-label">
@@ -384,7 +396,7 @@ export function SettingsPage() {
         />
       )}
       {deleting && <DeleteAccountModal onClose={() => setDeleting(false)} />}
-      {tokens && user && (
+      {tokens && aiEnabled && user && (
         <McpTokensModal
           key={user.id}
           userId={user.id}

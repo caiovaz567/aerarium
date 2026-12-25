@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import postgres from 'npm:postgres@3.4.5'
 import { server } from '../../supabase/functions/mcp/server.ts'
-import { manage, hash } from '../../supabase/functions/_shared/mcpSecurity.ts'
+import {
+  hash,
+  manage,
+  ownerOnly,
+} from '../../supabase/functions/_shared/mcpSecurity.ts'
 
 Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
   const url = Deno.env.get('MCP_TEST_DB')!
@@ -40,10 +44,12 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
       await manage(sql, user, { action: 'revoke', id: selector(revoked) })
       await manage(sql, other, { action: 'revoke', id: selector(token) })
       // Every HTTP request gets its own savepoint inside the test transaction.
-      const serve = server(
-        Object.assign(sql, { begin: sql.savepoint }) as unknown as postgres.Sql,
-        false,
-      )
+      // Both accounts are allowed here, to test that they never mix; the
+      // owner check has its own step.
+      const nested = Object.assign(sql, {
+        begin: sql.savepoint,
+      }) as unknown as postgres.Sql
+      const serve = server(nested, false, () => true)
       const ip = '192.0.2.22'
       const send = (
         body: unknown,
@@ -209,6 +215,44 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
           )
         },
       )
+      await t.step('Only the owner of the app gets in', async () => {
+        const env = (values: Record<string, string>) => (name: string) =>
+          values[name]
+        const status = async (
+          values: Record<string, string>,
+          pat: string,
+          local = false,
+        ) =>
+          (
+            await server(
+              nested,
+              local,
+              ownerOnly(env(values), local),
+            )(
+              new Request('https://localhost/mcp', {
+                method: 'POST',
+                body: '{"jsonrpc":"2.0","id":1,"method":"ping"}',
+                headers: {
+                  'content-type': 'application/json',
+                  authorization: 'Bearer ' + pat,
+                },
+              }),
+            )
+          ).status
+        const mine = { MCP_OWNER_USER_ID: user }
+        assert.equal(await status(mine, token), 200)
+        assert.equal(await status(mine, second), 401)
+        // Without its own secret, the Open Finance owner; with it, it wins.
+        assert.equal(await status({ PLUGGY_OWNER_USER_ID: user }, token), 200)
+        assert.equal(await status({ PLUGGY_OWNER_USER_ID: user }, second), 401)
+        assert.equal(
+          await status({ ...mine, PLUGGY_OWNER_USER_ID: other }, second),
+          401,
+        )
+        // No secret at all: nobody in the cloud, anyone on this computer.
+        assert.equal(await status({}, token), 401)
+        assert.equal(await status({}, token, true), 200)
+      })
       const own = await use(create, purchase)
       const target = { id: own.id, mes, tipo: 'compra' }
       await t.step(

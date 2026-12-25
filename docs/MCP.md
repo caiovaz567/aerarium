@@ -2,6 +2,8 @@
 
 O servidor usa [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) sem sessão. Escolha um cliente que aceite URL remota e um cabeçalho Bearer personalizado. Clientes que exigem OAuth precisam de outro fluxo de autenticação. Nenhuma ferramenta executa SQL enviado pelo cliente.
 
+Só o dono do app usa. A conta vem do secret `MCP_OWNER_USER_ID` ou, sem ele, de `PLUGGY_OWNER_USER_ID`, que a produção já tem. Para as outras contas a opção não aparece em Ajustes, e o servidor recusa criar tokens (403) ou usar um token (401). Sem nenhum dos dois secrets, ninguém entra. No Supabase local, com dados fictícios, qualquer conta usa.
+
 ## Criar e revogar um token
 
 1. Entre no Aerarium do ambiente desejado. Abra **Ajustes → Conta → Acesso por IA**.

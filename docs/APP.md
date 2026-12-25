@@ -64,7 +64,9 @@ Tabelas, todas com `user_id` e RLS "cada um só o seu": `cards`, `months`, `inco
 
 ## Acesso por IA (MCP, 25/12/2026)
 
-Em **Ajustes → Conta → Acesso por IA**, cada pessoa cria, lista e revoga tokens por assistente. O padrão é leitura por 30 dias. Escrita e remoção são permissões independentes. O token só aparece na criação. Veja [instruções, exemplos e recuperação](MCP.md).
+**Só o dono** (escolha dele em 25/12/2026): secret `MCP_OWNER_USER_ID` ou, sem ele, `PLUGGY_OWNER_USER_ID` (`ownerOnly` em `_shared/mcpSecurity.ts`); sem nenhum dos dois, ninguém, menos no Supabase local. Pra outra pessoa a opção não aparece em Ajustes (`mcpEnabled`), `mcp-tokens` responde 403 e um token dela não entra (401).
+
+Em **Ajustes → Conta → Acesso por IA**, o dono cria, lista e revoga tokens por assistente. O padrão é leitura por 30 dias. Escrita e remoção são permissões independentes. O token só aparece na criação. Veja [instruções, exemplos e recuperação](MCP.md).
 
 A Edge Function `mcp-tokens` valida a sessão do app. A `mcp` recebe JSON-RPC por POST com token pessoal e executa as oito ferramentas sob RLS do dono. O resumo e as faturas usam as views atuais. Compras do Pai usam `for_other`, repasses usam `from_other` sem `person_id`, marcar pago usa os gatilhos. A integração usa meses existentes. A migration `20261225000100_mcp.sql` cria tabelas privadas para tokens, auditoria e limites. A remoção MCP preenche `removed_at` em `bills`, `incomes` ou `invoice_expenses`. A política restritiva esconde as linhas no app. As views e o e-mail também as desconsideram. Testes de integração com rollback no Supabase local em `npm run test:mcp`.
 

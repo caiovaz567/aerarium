@@ -13,6 +13,20 @@ export const uuid = z
 export const scope = z.enum(['read', 'write', 'delete'])
 export type Scope = z.infer<typeof scope>
 export type Token = { id: string; user_id: string; scopes: Scope[] }
+
+// Only the app's owner uses the integration: MCP_OWNER_USER_ID, or the owner
+// of Open Finance (PLUGGY_OWNER_USER_ID) when it is not set. Without either,
+// nobody; on this computer (fictitious data), every account.
+export type Allows = (user: string) => boolean
+export function ownerOnly(
+  env: (name: string) => string | undefined,
+  local: boolean,
+): Allows {
+  const owner =
+    env('MCP_OWNER_USER_ID')?.trim() || env('PLUGGY_OWNER_USER_ID')?.trim()
+  return (user) => (owner ? user === owner : local)
+}
+
 const command = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('create'),
@@ -50,6 +64,7 @@ export async function manage(sql: Tx, user: string, body: unknown) {
 export async function authenticate(
   sql: Tx,
   bearer: string,
+  allows: Allows,
 ): Promise<Token | null> {
   const selector = /^aer_([a-f0-9-]{36})\.[a-f0-9]{64}$/.exec(bearer)?.[1]
   const id =
@@ -62,7 +77,7 @@ export async function authenticate(
     Buffer.from(hash(bearer)),
     Buffer.from(row?.digest ?? '0'.repeat(64)),
   )
-  return matches && row?.active
+  return matches && row?.active && allows(row.user_id)
     ? { id: row.id, user_id: row.user_id, scopes: row.scopes }
     : null
 }

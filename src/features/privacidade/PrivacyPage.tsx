@@ -57,16 +57,8 @@ export function PrivacyPage() {
 
         <h3>Quem vê</h3>
         <p>
-          Você escolhe com quem compartilhar. Se conectar uma IA por MCP, quem
-          tiver o token pode usar as permissões que você marcou até ele vencer
-          ou você revogar em Ajustes, na aba Conta. Confira como o serviço de IA
-          trata os dados que recebe.
-        </p>
-        <p>
-          Guardamos uma impressão digital do token e o histórico de uso,
-          incluindo valores antes e depois de alterações. Lançamentos removidos
-          pela IA ficam ocultos e podem ser recuperados enquanto o registro
-          original existir.
+          Só você. Ninguém vende nem compartilha seus dados. Supabase e Vercel
+          só processam o necessário pro app funcionar.
         </p>
 
         <h3>Como levar ou apagar</h3>
@@ -76,7 +68,7 @@ export function PrivacyPage() {
           segurança do servidor podem levar alguns dias pra sumir.
         </p>
 
-        <p className="muted">Atualizada em 25 de dezembro de 2026.</p>
+        <p className="muted">Atualizada em 25 de setembro de 2026.</p>
         <Link className="btn ghost" to="/">
           Voltar pro app
         </Link>
