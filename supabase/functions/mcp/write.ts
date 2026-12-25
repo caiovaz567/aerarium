@@ -12,6 +12,8 @@ const confirmed = {
   confirmado: z.literal(true).describe('Somente após confirmação do usuário'),
 }
 const tipo = z.enum(['compra', 'conta', 'entrada', 'repasse'])
+// A whole installment purchase: `mes` is any month it has an installment in.
+const tipoOuParcelado = z.enum([...tipo.options, 'parcelado'])
 export const valor = z
   .int()
   .positive()
@@ -41,7 +43,7 @@ export const create = z.strictObject({
 export const edit = z.strictObject({
   ...confirmed,
   id: uuid,
-  tipo,
+  tipo: tipoOuParcelado,
   valor: valor.optional(),
   descricao: descricao.optional(),
   categoria_id,
@@ -50,7 +52,7 @@ export const edit = z.strictObject({
 export const remove = z.strictObject({
   ...common,
   id: uuid,
-  tipo,
+  tipo: tipoOuParcelado,
   confirmacao: z.literal('pode remover'),
 })
 export const pay = z.strictObject({
@@ -75,6 +77,10 @@ function snapshot(row?: Row) {
     paid_on: row.paid_on,
     for_other: row.for_other,
     kind: row.kind,
+    installment_amount: row.installment_amount,
+    final_adjustment: row.final_adjustment,
+    total_installments: row.total_installments,
+    first_month: row.first_month,
     removed_at: row.removed_at,
     description_hash:
       typeof row.description === 'string' ? hash(row.description) : undefined,
@@ -162,14 +168,91 @@ export async function insertEntry(
   }
 }
 
+/**
+ * An installment purchase, all of it. Once an installment is paid, removing it
+ * or changing whose it is would change months already closed; and one linked to
+ * the bank would clash with its next installment. Those stay for the app.
+ */
+async function changePlan(
+  sql: Tx,
+  user: string,
+  input: z.infer<typeof edit> | z.infer<typeof remove>,
+  action: 'edit' | 'remove',
+) {
+  const { id, mes } = input
+  const [before] = await sql`select * from public.installment_plans
+ where id=${id} and user_id=${user} and person_id is null for update`
+  const [schedule] = await sql`select count(*)::int as count,
+ (count(*) filter (where paid))::int as paid,(sum(amount)*100)::bigint as cents,
+ coalesce(bool_or(month=${mes + '-01'}::date),false) as here
+ from public.v_installment_schedule where user_id=${user} and plan_id=${id}`
+  if (!before || !schedule.here)
+    throw new InputError(
+      'Parcelado indisponível. Confira o id e informe um mês em que ele tem parcela.',
+    )
+  let patch: Row
+  if (action === 'remove') {
+    if (schedule.paid)
+      throw new InputError(
+        'Este parcelado já tem parcela paga, e remover mudaria meses fechados. Remova pelo app.',
+      )
+    if (before.external_key)
+      throw new InputError(
+        'Este parcelado está ligado ao banco. Remova pelo app.',
+      )
+    patch = { removed_at: new Date() }
+  } else {
+    const changes = input as z.infer<typeof edit>
+    if (changes.valor)
+      throw new InputError(
+        'Para mudar valor, parcelas, cartão ou mês, remova o parcelado e crie de novo.',
+      )
+    if (changes.de_quem && schedule.paid)
+      throw new InputError(
+        'Este parcelado já tem parcela paga, e trocar de pessoa mudaria meses fechados. Troque pelo app.',
+      )
+    if (changes.de_quem === 'pai') await father(sql, user)
+    await checkReferences(sql, user, { categoria_id: changes.categoria_id })
+    patch = {
+      ...(changes.descricao && { description: changes.descricao }),
+      ...(changes.categoria_id !== undefined && {
+        category_id: changes.categoria_id,
+      }),
+      ...(changes.de_quem && { for_other: changes.de_quem === 'pai' }),
+    }
+    if (!Object.keys(patch).length)
+      throw new InputError('Informe o que editar.')
+  }
+  await sql`select set_config('aerarium.removing',${action === 'remove' ? id : ''},true)`
+  const [after] = await sql`update public.installment_plans set ${sql(patch)}
+ where user_id=${user} and id=${id} returning *`
+  await sql`select set_config('aerarium.removing','',true)`
+  const done = receipt('parcelado', after, before)
+  return {
+    ...done,
+    data: {
+      ...done.data,
+      numero_parcelas: schedule.count as number,
+      valor_total: Number(schedule.cents),
+    },
+  }
+}
+
 export async function changeEntry(
   sql: Tx,
   user: string,
   input: z.infer<typeof edit> | z.infer<typeof remove> | z.infer<typeof pay>,
   action: 'edit' | 'remove' | 'pay',
 ) {
-  const monthId = await checkReferences(sql, user, input)
   const { tipo, id } = input
+  if (tipo === 'parcelado')
+    return changePlan(
+      sql,
+      user,
+      input as z.infer<typeof edit>,
+      action as 'edit' | 'remove',
+    )
+  const monthId = await checkReferences(sql, user, input)
   // Identifiers are selected from this fixed mapping, never from client strings.
   const table = sql(
     {

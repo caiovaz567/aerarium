@@ -151,6 +151,8 @@ Deno.test('MCP • installment purchases, rollback', async (t) => {
         id: string
         tipo: string
         valor: number
+        descricao: string
+        categoria_id: string | null
         de_quem: string
         parcela: Record<string, number> | null
       }
@@ -360,6 +362,111 @@ Deno.test('MCP • installment purchases, rollback', async (t) => {
         assert.equal(await plans(), count + 1)
       })
 
+      await t.step('Editing a plan changes every month', async () => {
+        const done = await use(make, { ...joias, descricao: 'Errado' })
+        const args = {
+          tipo: 'parcelado',
+          id: done.id,
+          mes: at(5),
+          confirmado: true,
+        }
+        const change = 'editar_lancamento'
+        const before = await spent(2)
+        const edited = await use(change, {
+          ...args,
+          descricao: 'Certo',
+          categoria_id: null,
+          de_quem: 'pai',
+        })
+        assert.deepEqual(edited, {
+          id: done.id,
+          tipo: 'parcelado',
+          ok: true,
+          numero_parcelas: 10,
+          valor_total: 129000,
+        })
+        assert.equal(await spent(2), before - 12900)
+        for (const count of [0, 2]) {
+          const line = (await listed(count)).find((row) => row.id === done.id)
+          assert.deepEqual(
+            [line?.descricao, line?.de_quem, line?.categoria_id],
+            ['Certo', 'pai', null],
+          )
+        }
+        const refuse = async (changes: unknown, message: RegExp) =>
+          assert.match(
+            await use(change, { ...args, ...(changes as object) }, token, true),
+            message,
+          )
+        await refuse({ valor: 100 }, /crie de novo/)
+        await refuse({}, /o que editar/)
+        await refuse({ descricao: 'x', mes: at(10) }, /tem parcela/)
+        await refuse({ descricao: 'x', id: crypto.randomUUID() }, /tem parcela/)
+        await refuse({ descricao: 'x', tipo: 'parcela' }, /tipo/)
+        await refuse({ categoria_id: crypto.randomUUID() }, /Categoria/)
+        await use(change, { ...args, de_quem: 'eu' })
+        assert.equal(await spent(2), before)
+        // Leaves things as they were.
+        await sql`delete from public.installment_plans where id=${done.id}`
+      })
+
+      await t.step('Removing a plan hides it everywhere', async () => {
+        const erase = 'remover_lancamento'
+        const before = [await spent(0), await spent(1), await spent(3)]
+        const done = await use(make, { ...joias, descricao: 'Sai' })
+        assert.equal(await spent(3), before[2] + 12900)
+        const args = {
+          tipo: 'parcelado',
+          id: done.id,
+          mes: at(1),
+          confirmacao: 'pode remover',
+          chave_idempotencia: 'remover parcelado',
+        }
+        assert.match(
+          await use(erase, { ...args, confirmacao: 'sim' }, token, true),
+          /confirmacao/,
+        )
+        assert.match(await use(erase, args, writer, true), /sem permissão/)
+        await sql`update public.installment_plans set external_key='banco' where id=${done.id}`
+        assert.match(await use(erase, args, token, true), /ligado ao banco/)
+        await sql`update public.installment_plans set external_key=null where id=${done.id}`
+        const removed = await use(erase, args)
+        assert.equal(removed.valor_total, 129000)
+        assert.deepEqual(await use(erase, args), removed)
+        assert.deepEqual(
+          [await spent(0), await spent(1), await spent(3)],
+          before,
+        )
+        for (const count of [0, 1, 3])
+          assert.ok(!(await listed(count)).some((row) => row.id === done.id))
+        const bill = await use('fatura_banco', {
+          cartao_id: card.id,
+          mes: at(0),
+        })
+        assert.ok(
+          !bill.so_no_aerarium.some(
+            (row: { id: string }) => row.id === done.id,
+          ),
+        )
+        // Gone for the app too, and still there to bring back.
+        const seen = async () => {
+          await sql`select set_config('request.jwt.claims',${JSON.stringify({ sub: user, role: 'authenticated' })},true)`
+          await sql`set local role authenticated`
+          const [row] =
+            await sql`select (select count(*)::int from public.installment_plans where id=${done.id}) as plans,
+             (select count(*)::int from public.v_installment_schedule where plan_id=${done.id}) as parts`
+          await sql`reset role`
+          return [row.plans, row.parts]
+        }
+        assert.deepEqual(await seen(), [0, 0])
+        await use(erase, { ...args, chave_idempotencia: 'x' }, token, true)
+        await sql`update public.installment_plans set removed_at=null where user_id=${user} and id=${done.id}`
+        assert.deepEqual(await seen(), [1, 10])
+        assert.equal(await spent(3), before[2] + 12900)
+        await use(erase, { ...args, chave_idempotencia: 'de novo' })
+        assert.equal(await spent(3), before[2])
+      })
+
       await t.step('Paying the bill pays its installments', async () => {
         const { faturas } = await use('faturas', { mes: at(0) })
         const bill = faturas.find(
@@ -374,6 +481,28 @@ Deno.test('MCP • installment purchases, rollback', async (t) => {
         const line = (await listed(1)).find((row) => row.valor === 12900)
         assert.equal(line?.parcela?.nao_pagas, 9)
         assert.equal(line?.parcela?.valor_nao_pago, 9 * 12900)
+        // Paid in part: closed months do not change through the MCP.
+        const args = { tipo: 'parcelado', id: line!.id, mes: at(1) }
+        assert.match(
+          await use(
+            'remover_lancamento',
+            { ...args, confirmacao: 'pode remover' },
+            token,
+            true,
+          ),
+          /parcela paga/,
+        )
+        const change = { ...args, confirmado: true }
+        assert.match(
+          await use(
+            'editar_lancamento',
+            { ...change, de_quem: 'pai' },
+            token,
+            true,
+          ),
+          /parcela paga/,
+        )
+        await use('editar_lancamento', { ...change, descricao: 'Outro nome' })
       })
 
       await t.step('Tools by permission, and the audit', async () => {

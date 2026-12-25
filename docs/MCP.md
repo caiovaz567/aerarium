@@ -100,7 +100,7 @@ Exemplos independentes de argumentos para `tools/call`. Substitua os IDs fictíc
 
 - `criar_parcelado` cadastra a compra uma vez, com o código do Lançar (`buildLaunch`), e cada mês mostra a sua parcela, inclusive os que ainda não existem. Recebe `cartao_id`, `de_quem`, `mes_primeira_parcela` (a fatura, de 12 meses atrás a 24 à frente), `numero_parcelas` de 2 a 48 e `valor_parcela` ou `valor_total`. Com os dois, precisam bater, com folga menor que um centavo por parcela. A última leva o resto da divisão. Nos meses que já existem, abre a fatura do cartão que faltar. Recusa se alguma fatura do período já estiver paga: o total dela é congelado.
 - `converter_em_parcelado` recebe os mesmos dados, mais `id`, `mes` e `tipo` (`compra` ou `conta`) do lançamento antigo e `confirmacao: "pode remover"`. Cria o parcelado e marca o antigo como removido na mesma transação. Sem `categoria_id`, herda a do antigo. A resposta traz `removido` com o valor, para conferir com o do parcelado.
-- O MCP não edita nem remove um parcelado: isso é pelo app.
+- `editar_lancamento` e `remover_lancamento` aceitam `tipo: "parcelado"`, com o `id` do parcelado e um `mes` em que ele tem parcela. A edição muda descrição, categoria e `de_quem` em todos os meses. Para outro valor, número de parcelas, cartão ou mês, remova e crie de novo. A remoção tira a compra toda. Com alguma parcela paga, o MCP não remove nem troca de pessoa, porque mudaria meses fechados. Parcelado ligado ao banco também só sai pelo app.
 - `criar_mes` recebe `mes` e `confirmado`. Usa o código do app (`src/features/meses/forecast.ts`): copia contas e entradas do mês anterior, leva a sobra e abre uma fatura estimada por cartão. Além do último mês, cria também os que faltam no caminho e lista em `meses_criados`. Um mês antigo sem o anterior nasce sem contas nem entradas, como o primeiro de uma conta. Se já existir, responde `ja_existia` e não muda nada. A janela vai de 12 meses atrás a 24 à frente.
 - `criar_mes_se_nao_existir: true` em `criar_lancamento` cria o mês pela mesma regra e lança na mesma transação: se o lançamento falhar, nenhum mês fica. Sem ele, um mês ausente continua dando erro.
 - A sobra levada é a de hoje. Se o mês anterior mudar depois, o app oferece o valor novo nas Entradas. Serve para conta, entrada ou compra única. Parcela não precisa de mês criado: use `criar_parcelado`.
@@ -108,7 +108,7 @@ Exemplos independentes de argumentos para `tools/call`. Substitua os IDs fictíc
 - `conta` representa Pix, boleto ou dinheiro. `entrada` representa renda. Ambas usam `eu`. Categorias são opcionais, só nas saídas. Para desfazer a categoria, edite com `categoria_id: null`.
 - `repasse` com `pai` registra uma devolução mensal até o saldo da dívida, fora da renda. A dívida inclui as parcelas avulsas dele. O total da fatura soma sua parte, a do Pai e as de outras pessoas, inclusive quando a regra do banco atribui o restante ao Pai.
 - O pagamento usa o ID de uma conta ou da fatura inteira. Os gatilhos cuidam da data, das parcelas e do congelamento. Não registre o pagamento como outro gasto.
-- O MCP não altera compras em faturas pagas, sobras, lançamentos de terceiros da lista, parcelados ou assinaturas. Em `listar_lancamentos`, cada parcela vem com `tipo: "parcela"`, o `id` do parcelado (o mesmo em todos os meses) e `parcela` com `atual`, `total`, `nao_pagas` e `valor_nao_pago`, nos meses que existem. Assinaturas entram nos totais, sem aparecer na listagem. Recarregue o app para atualizar dados em cache.
+- O MCP não altera compras em faturas pagas, sobras, lançamentos de terceiros da lista ou assinaturas. Em `listar_lancamentos`, cada parcela vem com `tipo: "parcela"`, o `id` do parcelado (o mesmo em todos os meses) e `parcela` com `atual`, `total`, `nao_pagas` e `valor_nao_pago`, nos meses que existem. Assinaturas entram nos totais, sem aparecer na listagem. Recarregue o app para atualizar dados em cache.
 
 ## Segurança e recuperação
 
@@ -129,7 +129,7 @@ where e.user_id = '<UUID_DO_DONO>' and e.id = '<UUID_DA_COMPRA>'
 returning e.id;
 ```
 
-Para contas use `public.bills`, para entradas e repasses use `public.incomes`, com os mesmos filtros de dono, ID e marca, sem o filtro de fatura. A exclusão definitiva do registro pai pelo app, como apagar o mês, continua seguindo as cascatas do banco.
+Para contas use `public.bills`, para entradas e repasses use `public.incomes`, com os mesmos filtros de dono, ID e marca, sem o filtro de fatura. Para um parcelado use `public.installment_plans`, também sem ele, e confira antes se nenhuma fatura do período foi paga depois da remoção. A exclusão definitiva do registro pai pelo app, como apagar o mês, continua seguindo as cascatas do banco.
 
 ## Testar e aprovar a publicação
 

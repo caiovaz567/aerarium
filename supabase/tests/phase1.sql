@@ -261,6 +261,9 @@ insert into public.invoices (id, user_id, card_id, month_id) values ('10000000-0
 insert into public.invoice_expenses (user_id, invoice_id, description, amount, spent_on, person_id) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-0000000000f4', 'Compra', 10, '2031-01-02', '10000000-0000-4000-8000-0000000000f1');
 insert into public.installment_plans (user_id, card_id, description, installment_amount, total_installments, first_month, person_id) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-0000000000f2', 'Parcela', 10, 2, '2031-01-01', '10000000-0000-4000-8000-0000000000f1');
 select pg_temp.assert_true((select people_share = 20 from public.v_invoice_totals where invoice_id = '10000000-0000-4000-8000-0000000000f4'), 'A parte da pessoa aparece na fatura');
+update public.installment_plans set removed_at = now() where person_id = '10000000-0000-4000-8000-0000000000f1';
+select pg_temp.assert_true((select people_share = 10 and calculated_total = 10 from public.v_invoice_totals where invoice_id = '10000000-0000-4000-8000-0000000000f4'), 'Parcelado removido sai da fatura');
+update public.installment_plans set removed_at = null where person_id = '10000000-0000-4000-8000-0000000000f1';
 select pg_temp.expect_error($q$delete from public.people where id = '10000000-0000-4000-8000-0000000000f1'; set constraints all immediate$q$, '23503', 'Pessoa com compras nao sai da lista');
 delete from auth.users where id = '10000000-0000-4000-8000-000000000001';
 -- What a commit would check: the test itself rolls back.

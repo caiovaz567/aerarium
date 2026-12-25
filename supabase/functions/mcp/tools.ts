@@ -157,7 +157,7 @@ export const tools = {
   ),
   editar_lancamento: tool(
     'write',
-    'Altere valor, descrição, categoria ou de_quem de uma compra. Conta aceita valor, descrição e categoria. Entrada aceita valor e descrição. Repasse aceita descrição.',
+    'Altere valor, descrição, categoria ou de_quem de uma compra. Conta aceita valor, descrição e categoria. Entrada aceita valor e descrição. Repasse aceita descrição. Parcelado aceita descrição, categoria e de_quem, com um mes em que ele tem parcela, e muda em todos os meses: para outro valor, parcelas, cartão ou mês, remova e crie de novo.',
     edit,
     (s, u, i) => changeEntry(s, u, i, 'edit'),
   ),
@@ -169,7 +169,7 @@ export const tools = {
   ),
   remover_lancamento: tool(
     'delete',
-    'Marque o lançamento como removido, mantendo o registro recuperável. Exige confirmação literal.',
+    'Marque o lançamento como removido, mantendo o registro recuperável. Tipo parcelado remove a compra toda, com as parcelas de todos os meses: diga isso ao confirmar. Exige confirmação literal.',
     remove,
     (s, u, i) => changeEntry(s, u, i, 'remove'),
   ),
