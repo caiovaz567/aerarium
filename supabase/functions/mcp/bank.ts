@@ -105,6 +105,11 @@ export const syncInput = z.strictObject({
 })
 export const billInput = z.strictObject({
   cartao_id: uuid,
+  conta_id: uuid
+    .optional()
+    .describe(
+      'Só se o cartão não estiver ligado ao banco: a conta dele em status_pluggy.',
+    ),
   mes: month,
   sincronizar_antes: z
     .boolean()
@@ -147,8 +152,21 @@ async function chosen(
     throw new InputError('Conta não encontrada. Consulte status_pluggy.')
   if (input.cartao_id && !rows.length)
     throw new InputError(
-      'Este cartão não está ligado ao banco. Ligue em Ajustes, na aba Bancos.',
+      'Este cartão não está ligado ao banco no app. Só para ver a fatura, use fatura_banco com a conta_id dele em status_pluggy, depois de confirmar com a pessoa qual é.',
     )
+  return rows
+}
+/** The bill's account: the card's, or one not linked to any card, just to look. */
+async function billAccounts(
+  sql: Tx,
+  user: string,
+  input: { cartao_id: string; conta_id?: string },
+) {
+  if (!input.conta_id) return chosen(sql, user, { cartao_id: input.cartao_id })
+  await checkReferences(sql, user, { cartao_id: input.cartao_id })
+  const rows = await chosen(sql, user, { conta_id: input.conta_id })
+  if (rows[0].card_id && rows[0].card_id !== input.cartao_id)
+    throw new InputError('Essa conta é de outro cartão.')
   return rows
 }
 function ready(bank: BankGateway) {
@@ -157,18 +175,20 @@ function ready(bank: BankGateway) {
 }
 const today = () => rules.today() as string
 
-export const readStatus = (
-  _: Tx,
-  __: string,
-  ___: unknown,
+export async function readStatus(
+  sql: Tx,
+  user: string,
+  _input: unknown,
   bank: BankGateway,
-) => {
+): Promise<Reading> {
   ready(bank)
-  return Promise.resolve<Reading>({
-    ids: bank.items,
+  // The ones in the app too: a connection can be off the server's list.
+  const rows = await accountRows(sql, user)
+  return {
+    ids: [...new Set([...bank.items, ...rows.map((row) => row.item_id)])],
     refresh: false,
     from: null,
-  })
+  }
 }
 export async function readSync(
   sql: Tx,
@@ -193,7 +213,7 @@ export async function readBill(
   scopes: Scope[],
 ): Promise<Reading> {
   ready(bank)
-  const rows = await chosen(sql, user, { cartao_id: input.cartao_id })
+  const rows = await billAccounts(sql, user, input)
   // Two months back covers the whole bill with either month convention, and
   // never less than what an import looks at.
   const [year, number] = input.mes.split('-').map(Number)
@@ -577,14 +597,21 @@ export async function bill(
   let synced: Awaited<ReturnType<typeof sync>> | null = null
   if (input.sincronizar_antes) {
     if (context.scopes.includes('write'))
-      synced = await sync(sql, user, { cartao_id: input.cartao_id }, context)
+      synced = await sync(
+        sql,
+        user,
+        input.conta_id
+          ? { conta_id: input.conta_id }
+          : { cartao_id: input.cartao_id },
+        context,
+      )
     else
       avisos.push(
         'Não sincronizei: este token é só de leitura. Mostrei o último dado do banco.',
       )
   }
   const sincronizacao = synced?.data ?? null
-  const rows = await chosen(sql, user, { cartao_id: input.cartao_id })
+  const rows = await billAccounts(sql, user, input)
   const finance = (await rules.withClient(ownerClient(sql), load)) as Finance
   const nextMonth = finance.dueNextMonth ?? false
   const card = finance.cards.find((item) => item.id === input.cartao_id)!
@@ -650,6 +677,10 @@ export async function bill(
     },
     paga_no_aerarium: invoice?.paid ?? false,
   }
+  if (!rows[0].card_id)
+    avisos.push(
+      'Esta conta do banco não está ligada ao cartão no app: é só consulta, nada dela é importado.',
+    )
   if (!parts)
     avisos.push('Esta fatura ainda não existe no Aerarium: sem divisão.')
   if (!source) {

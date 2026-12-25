@@ -36,13 +36,14 @@ Os escopos são independentes. Para a IA consultar os IDs antes de escrever, mar
 ```
 
 - **Comparação:** cada compra vem como `lancado`, `lancado_em_outro_mes` ou `so_no_banco`, e `so_no_aerarium` lista o que foi lançado e o banco não tem. O par sai do ID do banco, da parcela, do valor com até 3 dias de diferença, da assinatura ou do valor na mesma fatura (`compareBill` em `src/domain/bankBill.ts`). O banco não sabe quem comprou: `de_quem` só aparece no que foi lançado.
+- **Cartão não ligado ao banco:** mande também a `conta_id` de `status_pluggy`. É só consulta: não liga o cartão nem importa nada.
 - **Conferência:** `falta_explicar` é o total da fatura fechada menos compras, mais estornos. Se não for zero, pode ser juros, IOF, anuidade ou compra que a Pluggy não mandou: confira o PDF. Pagamento da fatura aparece como `nao_conta_como_gasto`.
 - **Mês:** o banco diz a fatura de algumas compras. As outras seguem a data de fechamento, com um aviso.
 - **Importação:** o mesmo código do app (`src/data/bank.ts` e `src/domain/bank.ts`), empacotado em `supabase/functions/_shared/bankRules.gen.js` por `npm run mcp:rules`. Um teste falha se o arquivo ficar velho. Com **Trazer as compras do banco** desligado, só o total da fatura fechada é gravado. Total digitado depois de a fatura fechar fica, e o conflito aparece no resumo. A primeira busca é sempre pelo app, com prévia.
 - **Sem duplicar:** os IDs da Pluggy ficam em `bank_records`, e um bloqueio por conta deixa uma importação por vez. Cada conexão tem seu próprio ponto de retorno: se uma falhar, só ela é desfeita.
 - **Espera:** a leitura do banco acontece fora da transação, por até 40 segundos. Se já houver atualização em andamento, a resposta avisa e nada novo é pedido. A Pluggy aceita cerca de um pedido por hora. O MCP aceita 6 chamadas ao banco por minuto por token.
 - **Privacidade:** saem só os campos escolhidos em `supabase/functions/mcp/bank.ts`. CPF, nome do titular, número do cartão, IDs da Pluggy e chaves nunca saem, e números com cara de CPF, CNPJ ou cartão no nome da compra viram `[número oculto]`. Conta que precisa reconectar é resolvida em meu.pluggy.ai, nunca com senha pelo MCP.
-- **Secrets:** os mesmos da função `bank` (`PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS`). Quem usa o MCP vê essas conexões: `MCP_OWNER_USER_ID` tem que ser a conta dona delas. No desenvolvimento o banco é o Sandbox da Pluggy, com compras inventadas.
+- **Secrets:** os mesmos da função `bank` (`PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS`). Quem usa o MCP vê essas conexões: `MCP_OWNER_USER_ID` tem que ser a conta dona delas. No desenvolvimento `PLUGGY_ITEM_IDS` é o Sandbox, com compras inventadas. Mas as chaves são da mesma aplicação da Pluggy: contas copiadas da produção (`npm run dev:copiar-prod`) leem o banco **real**.
 
 ## Conectar
 

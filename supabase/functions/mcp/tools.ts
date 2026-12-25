@@ -116,7 +116,7 @@ export const tools = {
   ),
   fatura_banco: tool(
     'read',
-    'Fatura de um cartão como está no banco, compra por compra, comparada com o que foi lançado: lancado, lancado_em_outro_mes, so_no_banco e so_no_aerarium. Só mostra, não grava as compras. Diga sempre de quando é o dado (ultima_sincronizacao) e repasse os avisos. Não invente de quem é uma compra. Use sincronizar_antes apenas quando a pessoa pedir dados novos.',
+    'Fatura de um cartão como está no banco, compra por compra, comparada com o que foi lançado: lancado, lancado_em_outro_mes, so_no_banco e so_no_aerarium. Só mostra, não grava as compras. O mes é o do Aerarium: confira o vencimento na resposta. Diga sempre de quando é o dado (ultima_sincronizacao) e repasse os avisos. Não invente de quem é uma compra. Use sincronizar_antes apenas quando a pessoa pedir dados novos.',
     billInput,
     bill,
     readBill,

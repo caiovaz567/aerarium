@@ -404,6 +404,45 @@ Deno.test('MCP • bank tools with a fictitious Pluggy, rollback', async (t) => 
         assert.equal((await expenses()).length, count)
       })
 
+      await t.step(
+        'A card not linked: only to look, by its account',
+        async () => {
+          const [row] =
+            await sql`select id from public.bank_accounts where user_id=${user} and card_id=${alfa}`
+          const [taken] =
+            await sql`select id from public.bank_accounts where user_id=${user} and card_id=${gama}`
+          await sql`update public.bank_accounts set card_id=null where id=${row.id}`
+          const args = { cartao_id: alfa, mes: openMonth }
+          assert.match(await use('fatura_banco', args, token, true), /conta_id/)
+          const count = (await expenses()).length
+          const bill = await use('fatura_banco', {
+            ...args,
+            conta_id: row.id,
+            sincronizar_antes: true,
+          })
+          assert.ok(bill.lancamentos.length > 0)
+          assert.match(bill.avisos.join(' '), /só consulta/)
+          assert.equal(bill.sincronizacao.transacoes_novas, 0)
+          assert.equal((await expenses()).length, count)
+          const [still] =
+            await sql`select card_id from public.bank_accounts where id=${row.id}`
+          assert.equal(still.card_id, null)
+          await use(
+            'fatura_banco',
+            { ...args, conta_id: taken.id },
+            token,
+            true,
+          )
+          await use(
+            'fatura_banco',
+            { ...args, conta_id: row.id },
+            foreign,
+            true,
+          )
+          await sql`update public.bank_accounts set card_id=${alfa} where id=${row.id}`
+        },
+      )
+
       await t.step('Input, another account, limit and audit', async () => {
         const mes = closedMonth
         await use('fatura_banco', { cartao_id: loose, mes }, token, true)
