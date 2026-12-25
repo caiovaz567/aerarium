@@ -84,7 +84,7 @@ async function preflight(
   try {
     const reading = await db.begin(async (sql) => {
       const token = await authenticate(sql, bearer, allows)
-      if (!token?.scopes.includes(tool.scope)) return null
+      if (!token || !permits(token, tool)) return null
       context.scopes = token.scopes
       const { prepare } = tool.parse(request.data.arguments ?? {})
       if (!(await allowed(sql, 'bank:' + token.id, 6))) return null
@@ -99,6 +99,9 @@ async function preflight(
   }
   return context
 }
+
+const permits = (token: Token, tool: { scopes: Token['scopes'] }) =>
+  tool.scopes.every((scope) => token.scopes.includes(scope))
 
 async function actAs(sql: Tx, user: string) {
   await sql`set local role authenticated`
@@ -176,7 +179,7 @@ async function dispatch(
     if (params.cursor !== undefined) return invalid()
     return result({
       tools: Object.entries(tools)
-        .filter(([, tool]) => t.scopes.includes(tool.scope))
+        .filter(([, tool]) => permits(t, tool))
         .map(([name, tool]) => ({ name, ...tool.spec })),
     })
   }
@@ -186,7 +189,7 @@ async function dispatch(
   event.operation = request.data.name
   const args = request.data.arguments ?? {}
   event.fields = tool.properties.filter((k) => Object.hasOwn(args, k))
-  if (!t.scopes.includes(tool.scope))
+  if (!permits(t, tool))
     return result(
       content('Token sem permissão para esta ferramenta.', true),
       'forbidden',

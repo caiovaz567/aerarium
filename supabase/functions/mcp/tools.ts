@@ -22,6 +22,7 @@ import {
   type Context,
 } from './bank.ts'
 import { createMonth, monthInput } from './month.ts'
+import { convertInput, convertToPlan, createPlan, planInput } from './plan.ts'
 import { create, edit, pay, remove, insertEntry, changeEntry } from './write.ts'
 
 type Result = { data: unknown; before?: unknown; after?: unknown }
@@ -36,7 +37,7 @@ type Prepare<T> = (
 const guidance =
   'Valores em centavos inteiros. Confirme com o usuário valor, descrição, cartão (se houver) e mês antes de lançar, editar, marcar como pago ou remover. Nunca remova sem ouvir "pode remover".'
 function tool<T extends z.ZodObject>(
-  scope: Scope,
+  needed: Scope | Scope[],
   description: string,
   schema: T,
   handler: (
@@ -48,16 +49,17 @@ function tool<T extends z.ZodObject>(
   prepare?: Prepare<z.output<T>>,
 ) {
   const properties = Object.keys(schema.shape)
+  const scopes = [needed].flat()
   return {
-    scope,
+    scopes,
     properties,
     usesBank: Boolean(prepare),
     spec: {
       description: description + ' ' + guidance,
       inputSchema: z.toJSONSchema(schema, { io: 'input' }),
       annotations: {
-        readOnlyHint: scope === 'read',
-        destructiveHint: scope === 'delete',
+        readOnlyHint: scopes.every((scope) => scope === 'read'),
+        destructiveHint: scopes.includes('delete'),
         openWorldHint: false,
       },
     },
@@ -98,7 +100,7 @@ export const tools = {
   ),
   listar_lancamentos: tool(
     'read',
-    'Compras individuais, contas, entradas, sobras e repasses. Filtre por mês, cartão, categoria ou pessoa. Página inicial 1.',
+    'Compras, parcelas, contas, entradas, sobras e repasses. Uma parcela traz parcela (atual, total e o que falta pagar), e o id dela é o do parcelado, o mesmo em todos os meses. Filtre por mês, cartão, categoria ou pessoa. Página inicial 1.',
     filters,
     async (s, u, i) => ({ data: await entries(s, u, i) }),
   ),
@@ -131,13 +133,25 @@ export const tools = {
   ),
   criar_mes: tool(
     'write',
-    'Cria um mês como o app: copia contas e entradas do anterior, leva a sobra e abre uma fatura por cartão. Se houver meses faltando até ele, cria todos: diga quais ao confirmar. Se já existir, só avisa. De 12 meses atrás a 24 à frente. Compra parcelada cadastrada no app já entra sozinha nos meses seguintes: não lance a mesma parcela de novo.',
+    'Cria um mês como o app: copia contas e entradas do anterior, leva a sobra e abre uma fatura por cartão. Se houver meses faltando até ele, cria todos: diga quais ao confirmar. Se já existir, só avisa. De 12 meses atrás a 24 à frente. Só para conta, entrada ou compra única: para parcela use criar_parcelado.',
     monthInput,
     createMonth,
   ),
+  criar_parcelado: tool(
+    'write',
+    'Compra parcelada no cartão, lançada uma vez: cada mês mostra a sua parcela sozinho, sem criar mês. Informe valor_parcela ou valor_total. Nunca lance as parcelas uma a uma em criar_lancamento. Antes, veja em listar_lancamentos se ela já não existe. Se já começou, use só as parcelas que faltam. Confirme também número de parcelas e mês da primeira.',
+    planInput,
+    createPlan,
+  ),
+  converter_em_parcelado: tool(
+    ['write', 'delete'],
+    'Troca uma compra ou conta lançada inteira por um parcelado: remove a antiga (recuperável) e cria o parcelado, ou não faz nada. Confira que o valor removido combina com o parcelado. Exige confirmação literal.',
+    convertInput,
+    convertToPlan,
+  ),
   criar_lancamento: tool(
     'write',
-    'Compra exige cartao_id e de_quem eu ou pai. Conta ou entrada usa eu. Devolução do Pai usa repasse e pai. Nunca lance pagamento de fatura como gasto. Use mês cadastrado ou, se a pessoa confirmar o mês novo, criar_mes_se_nao_existir: cria o mês (como criar_mes) e lança, ou não faz nada.',
+    'Compra exige cartao_id e de_quem eu ou pai. Conta ou entrada usa eu. Devolução do Pai usa repasse e pai. Nunca lance pagamento de fatura como gasto, nem parcela (use criar_parcelado). Use mês cadastrado ou, se a pessoa confirmar o mês novo, criar_mes_se_nao_existir: cria o mês (como criar_mes) e lança, ou não faz nada.',
     create,
     insertEntry,
   ),

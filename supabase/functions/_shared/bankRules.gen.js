@@ -560,7 +560,7 @@ function startOfYear(date, options) {
 }
 //#endregion
 //#region node_modules/date-fns/locale/en-US/_lib/formatDistance.js
-var formatDistanceLocale = {
+var formatDistanceLocale$1 = {
 	lessThanXSeconds: {
 		one: "less than a second",
 		other: "less than {{count}} seconds"
@@ -623,9 +623,9 @@ var formatDistanceLocale = {
 		other: "almost {{count}} years"
 	}
 };
-var formatDistance = (token, count, options) => {
+var formatDistance$1 = (token, count, options) => {
 	let result;
-	const tokenValue = formatDistanceLocale[token];
+	const tokenValue = formatDistanceLocale$1[token];
 	if (typeof tokenValue === "string") result = tokenValue;
 	else if (count === 1) result = tokenValue.one;
 	else result = tokenValue.other.replace("{{count}}", count.toString());
@@ -643,7 +643,7 @@ function buildFormatLongFn(args) {
 		return args.formats[width] || args.formats[args.defaultWidth];
 	};
 }
-var formatLong = {
+var formatLong$1 = {
 	date: buildFormatLongFn({
 		formats: {
 			full: "EEEE, MMMM do, y",
@@ -674,7 +674,7 @@ var formatLong = {
 };
 //#endregion
 //#region node_modules/date-fns/locale/en-US/_lib/formatRelative.js
-var formatRelativeLocale = {
+var formatRelativeLocale$1 = {
 	lastWeek: "'last' eeee 'at' p",
 	yesterday: "'yesterday at' p",
 	today: "'today at' p",
@@ -682,7 +682,7 @@ var formatRelativeLocale = {
 	nextWeek: "eeee 'at' p",
 	other: "P"
 };
-var formatRelative = (token, _date, _baseDate, _options) => formatRelativeLocale[token];
+var formatRelative$1 = (token, _date, _baseDate, _options) => formatRelativeLocale$1[token];
 //#endregion
 //#region node_modules/date-fns/locale/_lib/buildLocalizeFn.js
 /**
@@ -735,12 +735,12 @@ function buildLocalizeFn(args) {
 }
 //#endregion
 //#region node_modules/date-fns/locale/en-US/_lib/localize.js
-var eraValues = {
+var eraValues$1 = {
 	narrow: ["B", "A"],
 	abbreviated: ["BC", "AD"],
 	wide: ["Before Christ", "Anno Domini"]
 };
-var quarterValues = {
+var quarterValues$1 = {
 	narrow: [
 		"1",
 		"2",
@@ -760,7 +760,7 @@ var quarterValues = {
 		"4th quarter"
 	]
 };
-var monthValues = {
+var monthValues$1 = {
 	narrow: [
 		"J",
 		"F",
@@ -804,7 +804,7 @@ var monthValues = {
 		"December"
 	]
 };
-var dayValues = {
+var dayValues$1 = {
 	narrow: [
 		"S",
 		"M",
@@ -842,7 +842,7 @@ var dayValues = {
 		"Saturday"
 	]
 };
-var dayPeriodValues = {
+var dayPeriodValues$1 = {
 	narrow: {
 		am: "a",
 		pm: "p",
@@ -874,7 +874,7 @@ var dayPeriodValues = {
 		night: "night"
 	}
 };
-var formattingDayPeriodValues = {
+var formattingDayPeriodValues$1 = {
 	narrow: {
 		am: "a",
 		pm: "p",
@@ -906,7 +906,7 @@ var formattingDayPeriodValues = {
 		night: "at night"
 	}
 };
-var ordinalNumber = (dirtyNumber, _options) => {
+var ordinalNumber$1 = (dirtyNumber, _options) => {
 	const number = Number(dirtyNumber);
 	const rem100 = number % 100;
 	if (rem100 > 20 || rem100 < 10) switch (rem100 % 10) {
@@ -916,29 +916,29 @@ var ordinalNumber = (dirtyNumber, _options) => {
 	}
 	return number + "th";
 };
-var localize = {
-	ordinalNumber,
+var localize$1 = {
+	ordinalNumber: ordinalNumber$1,
 	era: buildLocalizeFn({
-		values: eraValues,
+		values: eraValues$1,
 		defaultWidth: "wide"
 	}),
 	quarter: buildLocalizeFn({
-		values: quarterValues,
+		values: quarterValues$1,
 		defaultWidth: "wide",
 		argumentCallback: (quarter) => quarter - 1
 	}),
 	month: buildLocalizeFn({
-		values: monthValues,
+		values: monthValues$1,
 		defaultWidth: "wide"
 	}),
 	day: buildLocalizeFn({
-		values: dayValues,
+		values: dayValues$1,
 		defaultWidth: "wide"
 	}),
 	dayPeriod: buildLocalizeFn({
-		values: dayPeriodValues,
+		values: dayPeriodValues$1,
 		defaultWidth: "wide",
-		formattingValues: formattingDayPeriodValues,
+		formattingValues: formattingDayPeriodValues$1,
 		defaultFormattingWidth: "wide"
 	})
 };
@@ -999,10 +999,10 @@ function buildMatchPatternFn(args) {
 */
 var enUS = {
 	code: "en-US",
-	formatDistance,
-	formatLong,
-	formatRelative,
-	localize,
+	formatDistance: formatDistance$1,
+	formatLong: formatLong$1,
+	formatRelative: formatRelative$1,
+	localize: localize$1,
 	match: {
 		ordinalNumber: buildMatchPatternFn({
 			matchPattern: /^(\d+)(th|st|nd|rd)?/i,
@@ -2439,6 +2439,486 @@ function validateTimezone(_hours, minutes) {
 	return minutes >= 0 && minutes <= 59;
 }
 //#endregion
+//#region node_modules/date-fns/locale/pt-BR/_lib/formatDistance.js
+var formatDistanceLocale = {
+	lessThanXSeconds: {
+		one: "menos de um segundo",
+		other: "menos de {{count}} segundos"
+	},
+	xSeconds: {
+		one: "1 segundo",
+		other: "{{count}} segundos"
+	},
+	halfAMinute: "meio minuto",
+	lessThanXMinutes: {
+		one: "menos de um minuto",
+		other: "menos de {{count}} minutos"
+	},
+	xMinutes: {
+		one: "1 minuto",
+		other: "{{count}} minutos"
+	},
+	aboutXHours: {
+		one: "cerca de 1 hora",
+		other: "cerca de {{count}} horas"
+	},
+	xHours: {
+		one: "1 hora",
+		other: "{{count}} horas"
+	},
+	xDays: {
+		one: "1 dia",
+		other: "{{count}} dias"
+	},
+	aboutXWeeks: {
+		one: "cerca de 1 semana",
+		other: "cerca de {{count}} semanas"
+	},
+	xWeeks: {
+		one: "1 semana",
+		other: "{{count}} semanas"
+	},
+	aboutXMonths: {
+		one: "cerca de 1 mês",
+		other: "cerca de {{count}} meses"
+	},
+	xMonths: {
+		one: "1 mês",
+		other: "{{count}} meses"
+	},
+	aboutXYears: {
+		one: "cerca de 1 ano",
+		other: "cerca de {{count}} anos"
+	},
+	xYears: {
+		one: "1 ano",
+		other: "{{count}} anos"
+	},
+	overXYears: {
+		one: "mais de 1 ano",
+		other: "mais de {{count}} anos"
+	},
+	almostXYears: {
+		one: "quase 1 ano",
+		other: "quase {{count}} anos"
+	}
+};
+var formatDistance = (token, count, options) => {
+	let result;
+	const tokenValue = formatDistanceLocale[token];
+	if (typeof tokenValue === "string") result = tokenValue;
+	else if (count === 1) result = tokenValue.one;
+	else result = tokenValue.other.replace("{{count}}", String(count));
+	if (options?.addSuffix) {
+		if (options.comparison && options.comparison > 0) return "em " + result;
+		else return "há " + result;
+	}
+	return result;
+};
+var formatLong = {
+	date: buildFormatLongFn({
+		formats: {
+			full: "EEEE, d 'de' MMMM 'de' y",
+			long: "d 'de' MMMM 'de' y",
+			medium: "d MMM y",
+			short: "dd/MM/yyyy"
+		},
+		defaultWidth: "full"
+	}),
+	time: buildFormatLongFn({
+		formats: {
+			full: "HH:mm:ss zzzz",
+			long: "HH:mm:ss z",
+			medium: "HH:mm:ss",
+			short: "HH:mm"
+		},
+		defaultWidth: "full"
+	}),
+	dateTime: buildFormatLongFn({
+		formats: {
+			full: "{{date}} 'às' {{time}}",
+			long: "{{date}} 'às' {{time}}",
+			medium: "{{date}}, {{time}}",
+			short: "{{date}}, {{time}}"
+		},
+		defaultWidth: "full"
+	})
+};
+//#endregion
+//#region node_modules/date-fns/locale/pt-BR/_lib/formatRelative.js
+var formatRelativeLocale = {
+	lastWeek: (date) => {
+		const weekday = date.getDay();
+		return "'" + (weekday === 0 || weekday === 6 ? "último" : "última") + "' eeee 'às' p";
+	},
+	yesterday: "'ontem às' p",
+	today: "'hoje às' p",
+	tomorrow: "'amanhã às' p",
+	nextWeek: "eeee 'às' p",
+	other: "P"
+};
+var formatRelative = (token, date, _baseDate, _options) => {
+	const format = formatRelativeLocale[token];
+	if (typeof format === "function") return format(date);
+	return format;
+};
+//#endregion
+//#region node_modules/date-fns/locale/pt-BR/_lib/localize.js
+var eraValues = {
+	narrow: ["AC", "DC"],
+	abbreviated: ["AC", "DC"],
+	wide: ["antes de cristo", "depois de cristo"]
+};
+var quarterValues = {
+	narrow: [
+		"1",
+		"2",
+		"3",
+		"4"
+	],
+	abbreviated: [
+		"T1",
+		"T2",
+		"T3",
+		"T4"
+	],
+	wide: [
+		"1º trimestre",
+		"2º trimestre",
+		"3º trimestre",
+		"4º trimestre"
+	]
+};
+var monthValues = {
+	narrow: [
+		"j",
+		"f",
+		"m",
+		"a",
+		"m",
+		"j",
+		"j",
+		"a",
+		"s",
+		"o",
+		"n",
+		"d"
+	],
+	abbreviated: [
+		"jan",
+		"fev",
+		"mar",
+		"abr",
+		"mai",
+		"jun",
+		"jul",
+		"ago",
+		"set",
+		"out",
+		"nov",
+		"dez"
+	],
+	wide: [
+		"janeiro",
+		"fevereiro",
+		"março",
+		"abril",
+		"maio",
+		"junho",
+		"julho",
+		"agosto",
+		"setembro",
+		"outubro",
+		"novembro",
+		"dezembro"
+	]
+};
+var dayValues = {
+	narrow: [
+		"D",
+		"S",
+		"T",
+		"Q",
+		"Q",
+		"S",
+		"S"
+	],
+	short: [
+		"dom",
+		"seg",
+		"ter",
+		"qua",
+		"qui",
+		"sex",
+		"sab"
+	],
+	abbreviated: [
+		"domingo",
+		"segunda",
+		"terça",
+		"quarta",
+		"quinta",
+		"sexta",
+		"sábado"
+	],
+	wide: [
+		"domingo",
+		"segunda-feira",
+		"terça-feira",
+		"quarta-feira",
+		"quinta-feira",
+		"sexta-feira",
+		"sábado"
+	]
+};
+var dayPeriodValues = {
+	narrow: {
+		am: "a",
+		pm: "p",
+		midnight: "mn",
+		noon: "md",
+		morning: "manhã",
+		afternoon: "tarde",
+		evening: "tarde",
+		night: "noite"
+	},
+	abbreviated: {
+		am: "AM",
+		pm: "PM",
+		midnight: "meia-noite",
+		noon: "meio-dia",
+		morning: "manhã",
+		afternoon: "tarde",
+		evening: "tarde",
+		night: "noite"
+	},
+	wide: {
+		am: "a.m.",
+		pm: "p.m.",
+		midnight: "meia-noite",
+		noon: "meio-dia",
+		morning: "manhã",
+		afternoon: "tarde",
+		evening: "tarde",
+		night: "noite"
+	}
+};
+var formattingDayPeriodValues = {
+	narrow: {
+		am: "a",
+		pm: "p",
+		midnight: "mn",
+		noon: "md",
+		morning: "da manhã",
+		afternoon: "da tarde",
+		evening: "da tarde",
+		night: "da noite"
+	},
+	abbreviated: {
+		am: "AM",
+		pm: "PM",
+		midnight: "meia-noite",
+		noon: "meio-dia",
+		morning: "da manhã",
+		afternoon: "da tarde",
+		evening: "da tarde",
+		night: "da noite"
+	},
+	wide: {
+		am: "a.m.",
+		pm: "p.m.",
+		midnight: "meia-noite",
+		noon: "meio-dia",
+		morning: "da manhã",
+		afternoon: "da tarde",
+		evening: "da tarde",
+		night: "da noite"
+	}
+};
+var ordinalNumber = (dirtyNumber, options) => {
+	const number = Number(dirtyNumber);
+	if (options?.unit === "week") return number + "ª";
+	return number + "º";
+};
+//#endregion
+//#region node_modules/date-fns/locale/pt-BR.js
+/**
+* @category Locales
+* @summary Portuguese locale (Brazil).
+* @language Portuguese
+* @iso-639-2 por
+* @author Lucas Duailibe [@duailibe](https://github.com/duailibe)
+* @author Yago Carballo [@yagocarballo](https://github.com/YagoCarballo)
+*/
+var ptBR = {
+	code: "pt-BR",
+	formatDistance,
+	formatLong,
+	formatRelative,
+	localize: {
+		ordinalNumber,
+		era: buildLocalizeFn({
+			values: eraValues,
+			defaultWidth: "wide"
+		}),
+		quarter: buildLocalizeFn({
+			values: quarterValues,
+			defaultWidth: "wide",
+			argumentCallback: (quarter) => quarter - 1
+		}),
+		month: buildLocalizeFn({
+			values: monthValues,
+			defaultWidth: "wide"
+		}),
+		day: buildLocalizeFn({
+			values: dayValues,
+			defaultWidth: "wide"
+		}),
+		dayPeriod: buildLocalizeFn({
+			values: dayPeriodValues,
+			defaultWidth: "wide",
+			formattingValues: formattingDayPeriodValues,
+			defaultFormattingWidth: "wide"
+		})
+	},
+	match: {
+		ordinalNumber: buildMatchPatternFn({
+			matchPattern: /^(\d+)[ºªo]?/i,
+			parsePattern: /\d+/i,
+			valueCallback: (value) => parseInt(value, 10)
+		}),
+		era: buildMatchFn({
+			matchPatterns: {
+				narrow: /^(ac|dc|a|d)/i,
+				abbreviated: /^(a\.?\s?c\.?|d\.?\s?c\.?)/i,
+				wide: /^(antes de cristo|depois de cristo)/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: {
+				any: [/^ac/i, /^dc/i],
+				wide: [/^antes de cristo/i, /^depois de cristo/i]
+			},
+			defaultParseWidth: "any"
+		}),
+		quarter: buildMatchFn({
+			matchPatterns: {
+				narrow: /^[1234]/i,
+				abbreviated: /^T[1234]/i,
+				wide: /^[1234](º)? trimestre/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: { any: [
+				/1/i,
+				/2/i,
+				/3/i,
+				/4/i
+			] },
+			defaultParseWidth: "any",
+			valueCallback: (index) => index + 1
+		}),
+		month: buildMatchFn({
+			matchPatterns: {
+				narrow: /^[jfmajsond]/i,
+				abbreviated: /^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)/i,
+				wide: /^(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: {
+				narrow: [
+					/^j/i,
+					/^f/i,
+					/^m/i,
+					/^a/i,
+					/^m/i,
+					/^j/i,
+					/^j/i,
+					/^a/i,
+					/^s/i,
+					/^o/i,
+					/^n/i,
+					/^d/i
+				],
+				any: [
+					/^ja/i,
+					/^fev/i,
+					/^mar/i,
+					/^abr/i,
+					/^mai/i,
+					/^jun/i,
+					/^jul/i,
+					/^ago/i,
+					/^set/i,
+					/^out/i,
+					/^nov/i,
+					/^dez/i
+				]
+			},
+			defaultParseWidth: "any"
+		}),
+		day: buildMatchFn({
+			matchPatterns: {
+				narrow: /^(dom|[23456]ª?|s[aá]b)/i,
+				short: /^(dom|[23456]ª?|s[aá]b)/i,
+				abbreviated: /^(dom|seg|ter|qua|qui|sex|s[aá]b)/i,
+				wide: /^(domingo|(segunda|ter[cç]a|quarta|quinta|sexta)([- ]feira)?|s[aá]bado)/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: {
+				short: [
+					/^d/i,
+					/^2/i,
+					/^3/i,
+					/^4/i,
+					/^5/i,
+					/^6/i,
+					/^s[aá]/i
+				],
+				narrow: [
+					/^d/i,
+					/^2/i,
+					/^3/i,
+					/^4/i,
+					/^5/i,
+					/^6/i,
+					/^s[aá]/i
+				],
+				any: [
+					/^d/i,
+					/^seg/i,
+					/^t/i,
+					/^qua/i,
+					/^qui/i,
+					/^sex/i,
+					/^s[aá]b/i
+				]
+			},
+			defaultParseWidth: "any"
+		}),
+		dayPeriod: buildMatchFn({
+			matchPatterns: {
+				narrow: /^(a|p|mn|md|(da) (manhã|tarde|noite))/i,
+				any: /^([ap]\.?\s?m\.?|meia[-\s]noite|meio[-\s]dia|(da) (manhã|tarde|noite))/i
+			},
+			defaultMatchWidth: "any",
+			parsePatterns: { any: {
+				am: /^a/i,
+				pm: /^p/i,
+				midnight: /^mn|^meia[-\s]noite/i,
+				noon: /^md|^meio[-\s]dia/i,
+				morning: /manhã/i,
+				afternoon: /tarde/i,
+				evening: /tarde/i,
+				night: /noite/i
+			} },
+			defaultParseWidth: "any"
+		})
+	},
+	options: {
+		weekStartsOn: 0,
+		firstWeekContainsDate: 1
+	}
+};
+//#endregion
 //#region src/domain/months.ts
 function month(value) {
 	if (!/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value)) throw new RangeError("Mês inválido. Use AAAA-MM.");
@@ -2464,6 +2944,10 @@ function monthsBetween(first, last) {
 }
 function daysInMonth(value) {
 	return getDaysInMonth(parseISO(monthStart(value)));
+}
+function monthName(value) {
+	const name = format(parseISO(monthStart(value)), "MMMM", { locale: ptBR });
+	return name.charAt(0).toUpperCase() + name.slice(1);
 }
 /** The clock is supplied by the caller, keeping the domain deterministic. */
 function dateInSaoPaulo(instant) {
@@ -2569,6 +3053,16 @@ function movedSubscriptions(subscriptions, card, nextMonth = false) {
 //#region src/domain/installments.ts
 function validateInstallmentCount(count) {
 	if (!Number.isInteger(count) || count < 1 || count > 120) throw new RangeError("Escolha de 1 a 120 parcelas.");
+}
+function splitInstallments(total, count) {
+	validateInstallmentCount(count);
+	nonNegative(total);
+	const installmentAmount = cents(Math.floor(total / count));
+	if (installmentAmount === 0) throw new RangeError("Cada parcela precisa ter pelo menos um centavo.");
+	return {
+		installmentAmount,
+		finalAdjustment: cents(total - installmentAmount * count)
+	};
 }
 function validatePlan(plan) {
 	validateInstallmentCount(plan.totalInstallments);
@@ -4527,6 +5021,33 @@ function buildNewMonth(finance, target, previous, options, newId = () => crypto.
 }
 //#endregion
 //#region src/features/meses/forecast.ts
+/** Forecasts go at most this far past the last month. */
+var MAX_AHEAD = 24;
+/** A launch can open a month this far past the last one. */
+var LAUNCH_AHEAD = 12;
+/**
+* The last month Meses can show as a forecast: the month after the last one
+* created, or further while some installment still has months to go.
+*/
+function forecastUntil(finance) {
+	const last = finance.months.at(-1)?.ref;
+	if (!last) return null;
+	const ends = finance.plans.map((plan) => addMonths(plan.firstMonth, plan.totalInstallments - 1));
+	const far = [addMonths(last, 1), ...ends].sort().at(-1);
+	const cap = addMonths(last, MAX_AHEAD);
+	return far > cap ? cap : far;
+}
+/**
+* The last month a launch can go into: as far as the forecasts go, and at
+* least a year past the last month, even with nothing in it yet.
+*/
+function launchUntil(finance) {
+	const last = finance.months.at(-1)?.ref;
+	if (!last) return null;
+	const until = forecastUntil(finance);
+	const year = addMonths(last, LAUNCH_AHEAD);
+	return until > year ? until : year;
+}
 /**
 * Every month after the last one up to `target`, each made from the one
 * before it the usual way: its incomes and bills copied and its leftover
@@ -4562,7 +5083,153 @@ function createMonths(list) {
 	};
 }
 //#endregion
+//#region src/features/lancar/launch.ts
+/** The months after the last one that a launch creates when it goes there. */
+function monthsAhead(finance) {
+	const last = finance.months.at(-1)?.ref;
+	const until = launchUntil(finance);
+	const ahead = [];
+	if (last && until) for (let ref = addMonths(last, 1); ref <= until; ref = addMonths(ref, 1)) ahead.push(ref);
+	return ahead;
+}
+var DEFAULT_TEXT = {
+	gasto: "Gasto",
+	parcelado: "Compra parcelada",
+	entrada: "Entrada",
+	debito: "Débito automático"
+};
+/** What one launch writes, how to undo it, and the toast text. */
+function buildLaunch(finance, input, newId = () => crypto.randomUUID()) {
+	const description = input.description.trim() || DEFAULT_TEXT[input.kind];
+	const occurredAt = input.occurredAt ?? null;
+	const day = occurredAt ? dateInSaoPaulo(new Date(occurredAt)) : input.today;
+	const card = finance.cards.find((item) => item.id === input.where) ?? null;
+	if (input.kind === "parcelado") {
+		const split = splitInstallments(input.amount, input.installments);
+		const plan = {
+			id: newId(),
+			cardId: card?.id ?? null,
+			description,
+			installmentAmount: split.installmentAmount,
+			finalAdjustment: split.finalAdjustment,
+			totalInstallments: input.installments,
+			firstMonth: input.month,
+			note: null,
+			categoryId: input.categoryId ?? null,
+			...input.forOther && { forOther: true },
+			...input.personId && { personId: input.personId }
+		};
+		return {
+			op: ops.restorePlan(plan, []),
+			undo: ops.removePlan(plan),
+			message: `${input.installments}x de ${formatMoney(split.installmentAmount)}${card ? ` no ${card.name}` : ""}`
+		};
+	}
+	let created = null;
+	let before = [];
+	let monthEntry = finance.months.find((item) => item.ref === input.month);
+	if (!monthEntry) {
+		if (!monthsAhead(finance).includes(input.month)) throw new RangeError("Esse mês não pode receber lançamentos.");
+		const chain = monthsUntil(finance, input.month, newId);
+		created = chain.at(-1);
+		before = chain.slice(0, -1);
+		monthEntry = created.entry;
+	}
+	const monthId = monthEntry.id;
+	const where = monthName(input.month);
+	const inMonth = (rows) => Math.max(-1, ...rows.filter((row) => row.monthId === monthId).map((row) => row.sortOrder)) + 1;
+	const finish = (add, op, undo, message) => {
+		if (!created) return {
+			op,
+			undo,
+			message
+		};
+		const months = createMonths([...before, add(created)]);
+		const made = before[0] ? `${monthName(before[0].entry.ref)} a ${monthName(input.month)} criados` : `${monthName(input.month)} criado`;
+		return {
+			...months,
+			message: `${message} (${made})`
+		};
+	};
+	if (input.kind === "entrada") {
+		const income = {
+			id: newId(),
+			monthId,
+			month: input.month,
+			description,
+			amount: input.amount,
+			kind: "normal",
+			sortOrder: inMonth([...finance.incomes, ...created?.incomes ?? []])
+		};
+		return finish((snapshot) => ({
+			...snapshot,
+			incomes: [...snapshot.incomes, income]
+		}), ops.restoreIncome(income), ops.removeIncome(income), `Entrada de ${formatMoney(input.amount)} em ${where}`);
+	}
+	if (!card || input.kind === "debito") {
+		const debit = input.kind === "debito";
+		const paid = !debit && input.paid;
+		const bill = {
+			id: newId(),
+			monthId,
+			month: input.month,
+			description,
+			amount: input.amount,
+			paid,
+			paidOn: paid ? day : null,
+			sortOrder: inMonth([...finance.bills, ...created?.bills ?? []]),
+			categoryId: input.categoryId ?? null,
+			occurredAt: debit ? null : occurredAt,
+			paidFrom: input.paidFrom ?? null,
+			autoDebitDay: debit ? input.autoDebitDay ?? null : null
+		};
+		return finish((snapshot) => ({
+			...snapshot,
+			bills: [...snapshot.bills, bill]
+		}), ops.restoreBill(bill), ops.removeBill(bill), debit ? `Débito automático de ${formatMoney(input.amount)} todo dia ${input.autoDebitDay}, a partir de ${where}` : `${formatMoney(input.amount)} lançado em ${where}${paid ? ", já como pago" : ", a pagar"}`);
+	}
+	const existing = [...finance.invoices, ...created?.invoices ?? []].find((item) => item.cardId === card.id && item.monthId === monthId);
+	const invoice = existing ?? {
+		id: newId(),
+		cardId: card.id,
+		monthId,
+		month: input.month,
+		otherAmount: cents(0),
+		estimated: true,
+		note: null,
+		paid: false,
+		paidOn: null,
+		closedTotal: null
+	};
+	const expense = {
+		id: newId(),
+		invoiceId: invoice.id,
+		description,
+		amount: input.amount,
+		spentOn: day,
+		categoryId: input.categoryId ?? null,
+		occurredAt,
+		...input.forOther && { forOther: true },
+		...input.personId && { personId: input.personId }
+	};
+	const message = `${formatMoney(input.amount)} na fatura ${card.name}${invoice.paid ? " (ela já estava paga)" : ""}`;
+	if (created) return finish((snapshot) => ({
+		...snapshot,
+		invoices: existing ? snapshot.invoices : [...snapshot.invoices, invoice],
+		expenses: [...snapshot.expenses, expense]
+	}), ops.restoreExpense(expense), ops.removeExpense(expense), message);
+	return existing ? {
+		op: ops.restoreExpense(expense),
+		undo: ops.removeExpense(expense),
+		message
+	} : {
+		op: ops.restoreInvoice(invoice, [expense], input.today),
+		undo: ops.removeInvoice(invoice),
+		message
+	};
+}
+//#endregion
 //#region supabase/functions/_shared/bankRules/entry.ts
 var today = () => dateInSaoPaulo(/* @__PURE__ */ new Date());
 //#endregion
-export { bankOps, billMonth, buildNewMonth, compareBill, createMonths, dueDate, hideDocuments, importInput, importSummary, invoiceTotals, loadFinance, monthsUntil, openBillMonth, planSync, syncFrom, today, withClient };
+export { bankOps, billMonth, buildLaunch, buildNewMonth, compareBill, createMonths, dueDate, hideDocuments, importInput, importSummary, invoiceTotals, loadFinance, monthsUntil, openBillMonth, planSync, syncFrom, today, withClient };

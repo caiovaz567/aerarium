@@ -21,6 +21,15 @@ const indexOf = (value: string) =>
 const monthAt = (index: number) =>
   `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
 
+/** From a year back to two years ahead. */
+export function checkWindow(mes: string) {
+  const now = indexOf((rules.today() as string).slice(0, 7))
+  if (indexOf(mes) > now + AHEAD || indexOf(mes) < now - BACK)
+    throw new InputError(
+      `Mês fora da janela permitida: de ${monthAt(now - BACK)} a ${monthAt(now + AHEAD)}.`,
+    )
+}
+
 type Snapshot = { entry: { ref: string } }
 type App = {
   loadFinance: () => Promise<{ months: { ref: string }[] }>
@@ -46,11 +55,7 @@ export async function ensureMonth(sql: Tx, user: string, mes: string) {
     await sql`select 1 from public.months where user_id=${user} and ref=${mes + '-01'}::date`
   if (existing) return { criados: [] as string[], copiado_de: null }
 
-  const now = indexOf((rules.today() as string).slice(0, 7))
-  if (indexOf(mes) > now + AHEAD || indexOf(mes) < now - BACK)
-    throw new InputError(
-      `Mês fora da janela permitida: de ${monthAt(now - BACK)} a ${monthAt(now + AHEAD)}.`,
-    )
+  checkWindow(mes)
   return rules.withClient(ownerClient(sql), async () => {
     const finance = await app.loadFinance()
     const refs = finance.months.map((item) => item.ref)

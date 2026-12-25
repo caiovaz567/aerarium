@@ -12,18 +12,18 @@ const confirmed = {
   confirmado: z.literal(true).describe('Somente após confirmação do usuário'),
 }
 const tipo = z.enum(['compra', 'conta', 'entrada', 'repasse'])
-const valor = z
+export const valor = z
   .int()
   .positive()
   .max(999999999999)
   .describe('Valor positivo em centavos inteiros')
-const descricao = z
+export const descricao = z
   .string()
   .trim()
   .min(1)
   .max(200)
   .refine((value) => !value.includes(String.fromCharCode(0)))
-const de_quem = z.enum(['eu', 'pai'])
+export const de_quem = z.enum(['eu', 'pai'])
 const categoria_id = uuid.nullable().optional()
 export const create = z.strictObject({
   ...confirmed,
@@ -88,10 +88,18 @@ function receipt(tipo: string, after: Row, before?: Row) {
     after: snapshot(after),
   }
 }
-async function father(sql: Tx, user: string) {
+export async function father(sql: Tx, user: string) {
   const [row] =
     await sql`select other_person from public.user_settings where user_id=${user} and other_person is not null for share`
   if (!row) throw new InputError('O perfil do Pai não está ativo.')
+}
+
+/** As Lançar: a card fed by the bank takes nothing by hand. */
+export async function refuseBankCard(sql: Tx, user: string, card: string) {
+  const [fed] =
+    await sql`select 1 from public.bank_accounts a where a.user_id=${user} and a.card_id=${card}
+    and coalesce((select bank_purchases from public.user_settings where user_id=${user}),true)`
+  if (fed) throw new InputError('Este cartão já importa as compras do banco.')
 }
 
 export async function insertEntry(
@@ -118,10 +126,7 @@ export async function insertEntry(
   const amount = sql`${valor}::numeric/100`
   let row
   if (tipo === 'compra') {
-    const [fed] =
-      await sql`select 1 from public.bank_accounts a where a.user_id=${user} and a.card_id=${cartao_id!}
-    and coalesce((select bank_purchases from public.user_settings where user_id=${user}),true)`
-    if (fed) throw new InputError('Este cartão já importa as compras do banco.')
+    await refuseBankCard(sql, user, cartao_id!)
     await sql`insert into public.invoices(user_id,month_id,card_id) values(${user},${monthId},${cartao_id!})
     on conflict (card_id,month_id) do nothing`
     const [invoice] =
