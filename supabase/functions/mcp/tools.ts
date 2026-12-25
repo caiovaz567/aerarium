@@ -9,21 +9,48 @@ import {
   period,
   InputError,
 } from './read.ts'
+import {
+  bill,
+  billInput,
+  readBill,
+  readStatus,
+  readSync,
+  status,
+  sync,
+  syncInput,
+  type BankGateway,
+  type Context,
+} from './bank.ts'
 import { create, edit, pay, remove, insertEntry, changeEntry } from './write.ts'
 
 type Result = { data: unknown; before?: unknown; after?: unknown }
+/** What to read from the bank before the transaction. */
+type Prepare<T> = (
+  sql: Tx,
+  user: string,
+  input: T,
+  bank: BankGateway,
+  scopes: Scope[],
+) => Promise<{ ids: string[]; refresh: boolean; from: string | null }>
 const guidance =
   'Valores em centavos inteiros. Confirme com o usuário valor, descrição, cartão (se houver) e mês antes de lançar, editar, marcar como pago ou remover. Nunca remova sem ouvir "pode remover".'
 function tool<T extends z.ZodObject>(
   scope: Scope,
   description: string,
   schema: T,
-  handler: (sql: Tx, user: string, input: z.output<T>) => Promise<Result>,
+  handler: (
+    sql: Tx,
+    user: string,
+    input: z.output<T>,
+    context: Context,
+  ) => Promise<Result>,
+  prepare?: Prepare<z.output<T>>,
 ) {
   const properties = Object.keys(schema.shape)
   return {
     scope,
     properties,
+    usesBank: Boolean(prepare),
     spec: {
       description: description + ' ' + guidance,
       inputSchema: z.toJSONSchema(schema, { io: 'input' }),
@@ -46,7 +73,10 @@ function tool<T extends z.ZodObject>(
       const input = result.data
       return {
         input,
-        run: (sql: Tx, user: string) => handler(sql, user, input),
+        run: (sql: Tx, user: string, context: Context) =>
+          handler(sql, user, input, context),
+        prepare: (sql: Tx, user: string, bank: BankGateway, scopes: Scope[]) =>
+          prepare!(sql, user, input, bank, scopes),
       }
     },
   }
@@ -76,6 +106,27 @@ export const tools = {
     'Total por fatura, situação e divisão entre eu, Pai e outras pessoas.',
     period,
     async (s, u, i) => ({ data: await invoices(s, u, i) }),
+  ),
+  status_pluggy: tool(
+    'read',
+    'Contas conectadas ao banco: cartão ligado, situação, última sincronização e erro. Se pedir reconexão, avise a pessoa e nunca peça a senha do banco.',
+    z.strictObject({}),
+    status,
+    readStatus,
+  ),
+  fatura_banco: tool(
+    'read',
+    'Fatura de um cartão como está no banco, compra por compra, comparada com o que foi lançado: lancado, lancado_em_outro_mes, so_no_banco e so_no_aerarium. Só mostra, não grava as compras. Diga sempre de quando é o dado (ultima_sincronizacao) e repasse os avisos. Não invente de quem é uma compra. Use sincronizar_antes apenas quando a pessoa pedir dados novos.',
+    billInput,
+    bill,
+    readBill,
+  ),
+  sincronizar_pluggy: tool(
+    'write',
+    'Pede dados novos ao banco e importa com as regras do app, sem duplicar. Sem cartao_id nem conta_id, todas as contas. Pode levar até um minuto. Confirme antes quando a pessoa não pediu para sincronizar. Conte os erros e conflitos de cada conta.',
+    syncInput,
+    sync,
+    readSync,
   ),
   criar_lancamento: tool(
     'write',

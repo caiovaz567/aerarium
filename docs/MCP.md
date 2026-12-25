@@ -21,6 +21,29 @@ Quem tiver o token tem as permissões concedidas. Deixe a confirmação de ferra
 
 Os escopos são independentes. Para a IA consultar os IDs antes de escrever, marque também `read`.
 
+## Banco (Pluggy)
+
+| Ferramenta           | Escopo  | O que faz                                                                                                                                                                           |
+| -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status_pluggy`      | `read`  | Contas conectadas: cartão ligado, situação, última sincronização e erro                                                                                                             |
+| `fatura_banco`       | `read`  | Fatura de um cartão num mês como está no banco, compra por compra, comparada com o que foi lançado. Não grava nada. Com `sincronizar_antes`, sincroniza antes, só se houver `write` |
+| `sincronizar_pluggy` | `write` | Pede dados novos ao banco e importa com as regras do app. Sem `cartao_id` nem `conta_id`, todas as contas                                                                           |
+
+```jsonl
+{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"status_pluggy","arguments":{}}}
+{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"fatura_banco","arguments":{"cartao_id":"11111111-1111-4111-8111-111111111111","mes":"2026-12"}}}
+{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"sincronizar_pluggy","arguments":{"cartao_id":"11111111-1111-4111-8111-111111111111","confirmado":true}}}
+```
+
+- **Comparação:** cada compra vem como `lancado`, `lancado_em_outro_mes` ou `so_no_banco`, e `so_no_aerarium` lista o que foi lançado e o banco não tem. O par sai do ID do banco, da parcela, do valor com até 3 dias de diferença, da assinatura ou do valor na mesma fatura (`compareBill` em `src/domain/bankBill.ts`). O banco não sabe quem comprou: `de_quem` só aparece no que foi lançado.
+- **Conferência:** `falta_explicar` é o total da fatura fechada menos compras, mais estornos. Se não for zero, pode ser juros, IOF, anuidade ou compra que a Pluggy não mandou: confira o PDF. Pagamento da fatura aparece como `nao_conta_como_gasto`.
+- **Mês:** o banco diz a fatura de algumas compras. As outras seguem a data de fechamento, com um aviso.
+- **Importação:** o mesmo código do app (`src/data/bank.ts` e `src/domain/bank.ts`), empacotado em `supabase/functions/_shared/bankRules.gen.js` por `npm run mcp:rules`. Um teste falha se o arquivo ficar velho. Com **Trazer as compras do banco** desligado, só o total da fatura fechada é gravado. Total digitado depois de a fatura fechar fica, e o conflito aparece no resumo. A primeira busca é sempre pelo app, com prévia.
+- **Sem duplicar:** os IDs da Pluggy ficam em `bank_records`, e um bloqueio por conta deixa uma importação por vez. Cada conexão tem seu próprio ponto de retorno: se uma falhar, só ela é desfeita.
+- **Espera:** a leitura do banco acontece fora da transação, por até 40 segundos. Se já houver atualização em andamento, a resposta avisa e nada novo é pedido. A Pluggy aceita cerca de um pedido por hora. O MCP aceita 6 chamadas ao banco por minuto por token.
+- **Privacidade:** saem só os campos escolhidos em `supabase/functions/mcp/bank.ts`. CPF, nome do titular, número do cartão, IDs da Pluggy e chaves nunca saem, e números com cara de CPF, CNPJ ou cartão no nome da compra viram `[número oculto]`. Conta que precisa reconectar é resolvida em meu.pluggy.ai, nunca com senha pelo MCP.
+- **Secrets:** os mesmos da função `bank` (`PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS`). Quem usa o MCP vê essas conexões: `MCP_OWNER_USER_ID` tem que ser a conta dona delas. No desenvolvimento o banco é o Sandbox da Pluggy, com compras inventadas.
+
 ## Conectar
 
 Copie o **Endereço MCP** da tela. Cada ambiente tem seus próprios tokens.
@@ -97,6 +120,6 @@ Para contas use `public.bills`, para entradas e repasses use `public.incomes`, c
 ## Testar e aprovar a publicação
 
 1. Com Docker, rode `npm run local`. Se o banco local já existia, rode `npx supabase migration up --local` em outro terminal. Se o processo das funções já estava rodando antes da instalação, reinicie-o com `npx supabase functions serve`.
-2. Rode `npm run test:mcp` para os testes com duas contas fictícias e rollback no PostgreSQL local. Rode `npm run check`. Confira a tela e o cliente com um token de leitura. Revogue o token após o teste.
+2. Rode `npm run test:mcp` para os testes com contas e uma Pluggy fictícias e rollback no PostgreSQL local. Rode `npm run check`. Confira a tela e o cliente com um token de leitura. Revogue o token após o teste.
 3. Com o desenvolvimento reativado e o CLI vinculado a `idvbrfbudoxvubxpqdzs`, configure `MCP_APP_ORIGIN` nos secrets do desenvolvimento com a origem exata da interface de teste. Depois execute `npm run db:dev`. Repita a validação com dados fictícios. A origem padrão em produção é `https://aerarium-delta.vercel.app`. Clientes MCP sem Origin funcionam por padrão. Para clientes com Origin, configure `MCP_ORIGINS` com origens HTTPS exatas separadas por vírgula, sem caminho. Nunca use curinga.
 4. Só após sua aprovação visual e funcional, **o dono** executa `npm run db:prod`, revisa as migrations pendentes e confirma a aplicação antes das funções. O comando publica também as demais funções do projeto. Confira que o vínculo voltou ao desenvolvimento. Só depois aprove a integração em `main`, que publica a interface na Vercel.

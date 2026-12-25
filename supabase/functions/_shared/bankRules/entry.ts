@@ -1,0 +1,22 @@
+// What the MCP server takes from the app, so the bank import has one set of
+// rules. Bundled into ../bankRules.gen.js by `npm run mcp:rules` (Deno does
+// not resolve the app's imports).
+export {
+  bankOps,
+  importInput,
+  importSummary,
+  planSync,
+  syncFrom,
+} from '../../../../src/data/bank'
+export { loadFinance } from '../../../../src/data/finance'
+export { billMonth } from '../../../../src/domain/bank'
+export {
+  compareBill,
+  hideDocuments,
+  openBillMonth,
+} from '../../../../src/domain/bankBill'
+export { dueDate } from '../../../../src/domain/cardDates'
+import { dateInSaoPaulo } from '../../../../src/domain/months'
+export { invoiceTotals } from '../../../../src/domain/invoices'
+export { withClient } from './client'
+export const today = () => dateInSaoPaulo(new Date())

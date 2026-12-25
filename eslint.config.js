@@ -15,6 +15,7 @@ export default defineConfig([
     'test-results/**',
     'playwright-report/**',
     '.artifacts/**',
+    '**/*.gen.js',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,

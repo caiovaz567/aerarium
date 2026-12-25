@@ -13,6 +13,7 @@ import {
 } from '../_shared/mcpSecurity.ts'
 import { tools, findTool } from './tools.ts'
 import { InputError } from './read.ts'
+import type { BankGateway, Context } from './bank.ts'
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26']
 const object = z.record(z.string(), z.unknown())
@@ -62,6 +63,49 @@ async function audit(sql: postgres.Sql, t: Token | null, event: Audit) {
  ${event.key ?? null},${event.fingerprint ?? null},${JSON.stringify(event.receipt ?? null)}::text::jsonb)`
 }
 
+/**
+ * A tool that needs the bank reads it here, before the transaction that
+ * answers: waiting for a bank must not hold the token or the database. That
+ * transaction checks the token, the scope and the input again.
+ */
+async function preflight(
+  db: postgres.Sql,
+  bearer: string,
+  body: unknown,
+  allows: Allows,
+  bank: BankGateway,
+): Promise<Context> {
+  const context: Context = { scopes: [] }
+  const message = envelope.safeParse(body)
+  if (!message.success || message.data.method !== 'tools/call') return context
+  const request = call.safeParse(message.data.params)
+  const tool = request.success ? findTool(request.data.name) : undefined
+  if (!request.success || !tool?.usesBank) return context
+  try {
+    const reading = await db.begin(async (sql) => {
+      const token = await authenticate(sql, bearer, allows)
+      if (!token?.scopes.includes(tool.scope)) return null
+      context.scopes = token.scopes
+      const { prepare } = tool.parse(request.data.arguments ?? {})
+      if (!(await allowed(sql, 'bank:' + token.id, 6))) return null
+      await actAs(sql, token.user_id)
+      const plan = await prepare(sql, token.user_id, bank, token.scopes)
+      await sql`reset role`
+      return plan
+    })
+    if (reading) context.items = await bank.read(reading.ids, reading)
+  } catch (e) {
+    context.failure = e instanceof Error ? e : new Error()
+  }
+  return context
+}
+
+async function actAs(sql: Tx, user: string) {
+  await sql`set local role authenticated`
+  await sql`select set_config('request.jwt.claim.sub',${user},true),
+   set_config('request.jwt.claims',${JSON.stringify({ sub: user, role: 'authenticated' })},true)`
+}
+
 async function dispatch(
   sql: Tx,
   t: Token,
@@ -69,6 +113,7 @@ async function dispatch(
   body: unknown,
   reply: (status: number, body?: unknown) => Response,
   event: Audit,
+  context: Context,
 ) {
   if (version && !versions.includes(version))
     return reply(400, rpcError(null, -32600, 'Versão MCP inválida.'))
@@ -169,10 +214,11 @@ async function dispatch(
     // A failed write rolls back before auditing the error. Transaction-local
     // identity cannot leak into the next request on the pooled connection.
     const change = await sql.savepoint(async (scoped) => {
-      await scoped`set local role authenticated`
-      await scoped`select set_config('request.jwt.claim.sub',${t.user_id},true),
-       set_config('request.jwt.claims',${JSON.stringify({ sub: t.user_id, role: 'authenticated' })},true)`
-      const output = await run(scoped, t.user_id)
+      await actAs(scoped, t.user_id)
+      const output = await run(scoped, t.user_id, {
+        ...context,
+        scopes: t.scopes,
+      })
       await scoped`reset role`
       return output
     })
@@ -194,6 +240,7 @@ export function server(
   db: postgres.Sql,
   local: boolean,
   allows: Allows,
+  bank: BankGateway,
   origins: string[] = [],
 ) {
   return async (req: Request) => {
@@ -214,6 +261,7 @@ export function server(
       // Do not hold a token row lock while waiting for a client to upload.
       const body = await readBody(req).catch(() => undefined)
       const version = req.headers.get('mcp-protocol-version')
+      const context = await preflight(db, bearer, body, allows, bank)
       return await db.begin(async (sql) => {
         const token = await authenticate(sql, bearer, allows)
         if (!token) {
@@ -225,7 +273,15 @@ export function server(
           return reply(429)
         }
         await sql`update private.mcp_tokens set last_used_at=clock_timestamp() where user_id=${token.user_id} and id=${token.id}`
-        const response = await dispatch(sql, token, version, body, reply, event)
+        const response = await dispatch(
+          sql,
+          token,
+          version,
+          body,
+          reply,
+          event,
+          context,
+        )
         await audit(sql, token, event)
         return response
       })

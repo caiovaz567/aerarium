@@ -11,6 +11,8 @@ Com o Open Finance, o uso principal deixa de ser **lançar** e passa a ser **rev
 ## Pendências em aberto (antes de continuar)
 
 - [x] Integração MCP com tokens pessoais, escopos, auditoria e remoção recuperável. Implementação e testes locais em 25/12/2026, branch `feat/mcp-aerarium`.
+- [x] Banco (Pluggy) no MCP: `status_pluggy`, `fatura_banco` e `sincronizar_pluggy`, com testes locais em 25/12/2026, branch `feat/mcp-pluggy`.
+- [ ] Dono testa o banco no MCP no desenvolvimento (Sandbox) e aprova a publicação.
 - [ ] Dono confere Acesso por IA localmente. Validar na nuvem de desenvolvimento quando estiver disponível e aprovar a publicação conforme [guia MCP](MCP.md).
 
 - [x] Dono roda no desenvolvimento: `npm run supabase -- db push` (migration `20260928000100_expense_note.sql`) e `npm run db:test`. Depois: `npm run e2e`. (29/09/2026)

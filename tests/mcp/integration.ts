@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import postgres from 'npm:postgres@3.4.5'
+import { pluggyGateway } from '../../supabase/functions/mcp/bank.ts'
 import { server } from '../../supabase/functions/mcp/server.ts'
 import {
   hash,
   manage,
   ownerOnly,
 } from '../../supabase/functions/_shared/mcpSecurity.ts'
+
+// The bank tools have their own tests (bank.ts).
+const noBank = pluggyGateway(() => '')
 
 Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
   const url = Deno.env.get('MCP_TEST_DB')!
@@ -49,7 +53,7 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
       const nested = Object.assign(sql, {
         begin: sql.savepoint,
       }) as unknown as postgres.Sql
-      const serve = server(nested, false, () => true)
+      const serve = server(nested, false, () => true, noBank)
       const ip = '192.0.2.22'
       const send = (
         body: unknown,
@@ -167,9 +171,9 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
           assert.deepEqual((await rpc('ping')).result, {})
           assert.equal(
             (await rpc('tools/list', {}, reader)).result.tools.length,
-            4,
+            6,
           )
-          assert.equal((await rpc('tools/list')).result.tools.length, 8)
+          assert.equal((await rpc('tools/list')).result.tools.length, 11)
           assert.equal(
             (await rpc('tools/call', { name: 'constructor' })).error.code,
             -32602,
@@ -228,6 +232,7 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
               nested,
               local,
               ownerOnly(env(values), local),
+              noBank,
             )(
               new Request('https://localhost/mcp', {
                 method: 'POST',

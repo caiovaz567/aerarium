@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest'
+import { plan } from './__fixtures__/seed'
+import type { BankTransaction } from './bank'
+import {
+  compareBill,
+  hideDocuments,
+  openBillMonth,
+  type BillState,
+} from './bankBill'
+import { cents } from './money'
+import { isoDate, month } from './months'
+
+const DEC = month('2026-12')
+const card = { id: 'card', closingDay: 20, dueDay: 27 }
+const account = {
+  pluggyAccountId: 'acc',
+  cardId: 'card',
+  dueDate: isoDate('2026-12-27'),
+  closeDate: isoDate('2026-12-20'),
+}
+const bill = {
+  id: 'bill-dec',
+  accountId: 'acc',
+  dueDate: isoDate('2026-12-27'),
+  total: cents(50000),
+}
+const tx = (
+  id: string,
+  amount: number,
+  day: string,
+  extra: Partial<BankTransaction> = {},
+): BankTransaction => ({
+  id,
+  accountId: 'acc',
+  description: id,
+  amount: cents(amount),
+  date: `${day}T15:00:00Z`,
+  installmentNumber: null,
+  totalInstallments: null,
+  billId: null,
+  ...extra,
+})
+const expense = (
+  id: string,
+  amount: number,
+  day: string,
+  extra: Partial<BillState['expenses'][number]> = {},
+) => ({
+  id,
+  invoiceId: 'dec',
+  description: id,
+  amount: cents(amount),
+  spentOn: isoDate(day),
+  ...extra,
+})
+const state = (overrides: Partial<BillState> = {}): BillState => ({
+  card,
+  invoices: [
+    { id: 'dec', cardId: 'card', month: DEC },
+    { id: 'nov', cardId: 'card', month: month('2026-11') },
+    { id: 'jun', cardId: 'card', month: month('2026-06') },
+    { id: 'other', cardId: 'other', month: DEC },
+  ],
+  expenses: [],
+  plans: [],
+  payments: [],
+  subscriptions: [],
+  ...overrides,
+})
+const compare = (
+  app: Partial<BillState>,
+  transactions: BankTransaction[],
+  total: number | null = null,
+) =>
+  compareBill(
+    state(app),
+    {
+      account,
+      transactions,
+      bills: [bill],
+      total: total === null ? null : cents(total),
+    },
+    DEC,
+  )
+
+describe('fatura do banco contra o que foi lançado', () => {
+  it('só as compras daquele cartão e daquele mês, em ordem', () => {
+    const result = compare({}, [
+      tx('depois', 100, '2026-12-10'),
+      tx('antes', 100, '2026-12-01'),
+      tx('mes que vem', 100, '2026-12-22'),
+      tx('mes passado', 100, '2026-11-10'),
+      tx('outra conta', 100, '2026-12-10', { accountId: 'x' }),
+      // The bank's own bill wins over the date.
+      tx('pela fatura', 100, '2026-10-02', { billId: 'bill-dec' }),
+    ])
+    expect(result.lines.map((line) => [line.id, line.byDate])).toEqual([
+      ['pela fatura', false],
+      ['antes', true],
+      ['depois', true],
+    ])
+    expect(result.lines.every((line) => line.launched === null)).toBe(true)
+  })
+
+  it('casa com o que foi lançado, cada um uma vez só', () => {
+    const result = compare(
+      {
+        expenses: [
+          expense('mercado', 5000, '2026-12-03'),
+          expense('do pai', 7000, '2026-12-05', { forOther: true }),
+          expense('dia errado', 900, '2026-12-01'),
+          expense('ligado', 1, '2026-12-01', { externalId: 'ja veio' }),
+          expense('na fatura de novembro', 1500, '2026-12-08', {
+            invoiceId: 'nov',
+          }),
+          expense('velho', 1600, '2026-12-08', { invoiceId: 'jun' }),
+          expense('outro cartao', 1700, '2026-12-08', { invoiceId: 'other' }),
+          expense('so no app', 4200, '2026-12-09'),
+        ],
+      },
+      [
+        tx('ja veio', 333, '2026-12-01'),
+        tx('SUPERMERCADO', 5000, '2026-12-04'),
+        tx('SUPERMERCADO de novo', 5000, '2026-12-04'),
+        tx('LOJA', 7000, '2026-12-05'),
+        tx('PADARIA', 900, '2026-12-15'),
+        tx('POSTO', 1500, '2026-12-08'),
+        tx('BAR', 1600, '2026-12-08'),
+        tx('CAFE', 1700, '2026-12-08'),
+      ],
+    )
+    expect(
+      Object.fromEntries(
+        result.lines.map((line) => [
+          line.id,
+          line.launched && [line.launched.id, line.launched.who],
+        ]),
+      ),
+    ).toEqual({
+      'ja veio': ['ligado', 'me'],
+      SUPERMERCADO: ['mercado', 'me'],
+      'SUPERMERCADO de novo': null,
+      LOJA: ['do pai', 'other'],
+      PADARIA: ['dia errado', 'me'],
+      POSTO: ['na fatura de novembro', 'me'],
+      BAR: null,
+      CAFE: null,
+    })
+    expect(
+      result.lines.find((line) => line.id === 'POSTO')?.launched?.month,
+    ).toBe('2026-11')
+    expect(result.onlyInApp.map((item) => item.id)).toEqual(['so no app'])
+  })
+
+  it('parcelas e assinaturas também contam como lançadas', () => {
+    const result = compare(
+      {
+        plans: [
+          plan({ id: 'tv', firstMonth: month('2026-11') }),
+          plan({
+            id: 'sem numero',
+            installmentAmount: cents(3000),
+            firstMonth: DEC,
+          }),
+          plan({ id: 'fora', cardId: null, firstMonth: DEC }),
+          plan({
+            id: 'so no app',
+            installmentAmount: cents(8800),
+            firstMonth: DEC,
+          }),
+        ],
+        subscriptions: [
+          {
+            id: 'musica',
+            cardId: 'card',
+            name: 'Spotify',
+            amount: cents(2190),
+            active: true,
+          },
+          {
+            id: 'filme',
+            cardId: 'card',
+            name: 'Netflix',
+            amount: cents(4000),
+            active: true,
+          },
+          {
+            id: 'cancelada',
+            cardId: 'card',
+            name: 'Velha',
+            amount: cents(100),
+            active: false,
+          },
+        ],
+      },
+      [
+        tx('TV', 10004, '2026-12-02', {
+          installmentNumber: 2,
+          totalInstallments: 10,
+        }),
+        tx('LOJA PARC', 3000, '2026-12-02'),
+        tx('EBN SPOTIFY', 2350, '2026-12-03'),
+        tx('ASSINATURA', 4000, '2026-12-03'),
+      ],
+    )
+    expect(result.lines.map((line) => line.launched?.id)).toEqual([
+      'tv',
+      'sem numero',
+      'musica',
+      'filme',
+    ])
+    expect(result.onlyInApp.map((item) => item.id)).toEqual(['so no app'])
+  })
+
+  it('soma, estorno, pagamento e o que falta pro total fechado', () => {
+    const lines = [
+      tx('compra', 48000, '2026-12-02'),
+      tx('Estorno loja', -1000, '2026-12-03'),
+      tx('Pagamento recebido', -90000, '2026-12-04'),
+    ]
+    const closed = compare({}, lines, 50000)
+    expect(closed.lines.map((line) => line.kind)).toEqual([
+      'purchase',
+      'refund',
+      'payment',
+    ])
+    expect(closed).toMatchObject({
+      purchases: 48000,
+      refunds: 1000,
+      difference: 3000,
+    })
+    expect(compare({}, lines).difference).toBeNull()
+  })
+
+  it('a fatura aberta sai do vencimento do banco, ou do fechamento', () => {
+    const today = isoDate('2026-12-21')
+    expect(openBillMonth(account, card, today)).toBe('2026-12')
+    expect(openBillMonth(account, card, today, true)).toBe('2026-11')
+    expect(openBillMonth({ dueDate: null }, card, today)).toBe('2027-01')
+  })
+
+  it('CPF, CNPJ e número de cartão nunca aparecem', () => {
+    for (const secret of [
+      '123.456.789-09',
+      '12345678909',
+      '12.345.678/0001-95',
+      '12345678000195',
+      '5162 9999 8888 5580',
+      '5162999988885580',
+    ]) {
+      const text = hideDocuments(`PIX ${secret} LOJA`)
+      expect(text).toBe('PIX [número oculto] LOJA')
+    }
+    expect(hideDocuments('LOJA 24H 03/10 R 1500')).toBe('LOJA 24H 03/10 R 1500')
+  })
+})

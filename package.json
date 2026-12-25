@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "mcp:rules": "node scripts/mcp-rules.mjs",
     "test:mcp": "node scripts/test-mcp.mjs",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
