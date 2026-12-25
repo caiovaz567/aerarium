@@ -5,7 +5,7 @@ import {
   installmentSchedule,
   installmentStatus,
 } from '../../domain/installments'
-import { invoiceTotals } from '../../domain/invoices'
+import { bankTotalOf, invoiceTotals } from '../../domain/invoices'
 import { cents, sumMoney, type Cents } from '../../domain/money'
 import {
   addMonths,
@@ -62,7 +62,7 @@ export function cardInvoiceView(
       : null
   return {
     invoice,
-    bankTotal: invoice?.bankTotal ?? null,
+    bankTotal: invoice ? bankTotalOf(invoice) : null,
     otherShare: totals?.otherShare ?? cents(0),
     peopleShare: totals?.peopleShare ?? cents(0),
     people: invoice ? namedParts(invoice, finance) : [],

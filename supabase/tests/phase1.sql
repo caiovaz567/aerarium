@@ -168,6 +168,12 @@ update public.invoices set bank_total = (select total + 100 from public.v_invoic
 select pg_temp.assert_true((select other_share = total - mine from public.v_invoice_totals where invoice_id = (select id from public.invoices where bank_total is not null limit 1)), 'Com outra pessoa: so o que foi marcado dela, mesmo com o total do banco');
 update public.user_settings set other_bank_until = (select date_trunc('month', month + interval '1 month')::date from public.v_invoice_totals where invoice_id = (select id from public.invoices where bank_total is not null limit 1));
 select pg_temp.assert_true((select other_share = 100 + (total - mine) from public.v_invoice_totals where invoice_id = (select id from public.invoices where bank_total is not null limit 1)), 'Meses antigos: total do banco menos a parte do dono');
+update public.invoices set bank_total_manual = bank_total + 7, bank_total_reason = 'Teste' where bank_total is not null;
+select pg_temp.assert_true((select other_share = 107 + (total - mine) from public.v_invoice_totals where invoice_id = (select id from public.invoices where bank_total is not null limit 1)), 'Total ajustado a mao vale no lugar do banco');
+update public.invoices set bank_total_manual = null, bank_total_reason = null where bank_total is not null;
+select pg_temp.assert_true((select other_share = 100 + (total - mine) from public.v_invoice_totals where invoice_id = (select id from public.invoices where bank_total is not null limit 1)), 'Sem o ajuste, volta o total do banco');
+select pg_temp.expect_error($q$update public.invoices set bank_total_manual = -1$q$, '23514', 'Total ajustado nao e negativo');
+select pg_temp.expect_error($q$update public.invoices set bank_total_reason = 'Sem total'$q$, '23514', 'Motivo so com total ajustado');
 update public.user_settings set other_bank_until = (select month from public.v_invoice_totals where invoice_id = (select id from public.invoices where bank_total is not null limit 1));
 select pg_temp.assert_true((select other_share = total - mine from public.v_invoice_totals where invoice_id = (select id from public.invoices where bank_total is not null limit 1)), 'A partir do mes de corte: so o que foi marcado');
 select pg_temp.expect_error($q$update public.user_settings set other_bank_until = '2026-10-15'$q$, '23514', 'Mes de corte e o dia 1');

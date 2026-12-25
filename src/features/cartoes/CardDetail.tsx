@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { today } from '../../data/useFinance'
+import { ops } from '../../data/financeOps'
+import { today, useFinanceOp } from '../../data/useFinance'
 import type { Card, ExpenseRow, Finance, PlanRow } from '../../data/finance'
 import { chargedIn } from '../../domain/cardDates'
 import { partPerson, type CardPart } from '../../domain/chartSeries'
@@ -19,6 +20,7 @@ import { AddButton } from '../../ui/controls'
 import { Button } from '@heroui/react'
 import { CardIcon, RepeatIcon } from '../../ui/icons'
 import { PageColumns } from '../../ui/PageColumns'
+import { useToast } from '../../ui/toastContext'
 import { BankTotalModal } from '../cartao/BankTotalModal'
 import { ChangingText } from '../../ui/ChangingText'
 import {
@@ -67,6 +69,8 @@ export function CardDetail({
   readonly onPaid: (paid: boolean) => void
 }) {
   const editor = useEditor()
+  const run = useFinanceOp()
+  const toast = useToast()
   const [list, setList] = useState<List>('tudo')
   const [typingBank, setTypingBank] = useState(false)
   const [statement, setStatement] = useState(false)
@@ -299,6 +303,22 @@ export function CardDetail({
     </li>
   )
 
+  const undoAdjustment = () => {
+    const invoice = view.invoice!
+    run(ops.adjustBankTotal(invoice, null))
+    toast('Voltou pro total do banco', {
+      label: 'Desfazer',
+      onClick: () =>
+        run(
+          ops.adjustBankTotal(
+            invoice,
+            invoice.bankTotalManual ?? null,
+            invoice.bankTotalReason,
+          ),
+        ),
+    })
+  }
+
   const noPurchases = (
     <p className="list-meta">
       {!view.invoice
@@ -425,6 +445,21 @@ export function CardDetail({
                 : `Faltam ${formatMoney(cents(-gap))} pra bater com o banco.`}
             </p>
           )}
+          {view.invoice?.bankTotalManual != null && (
+            <div className="bank-adjusted">
+              <p>
+                <b>Total do banco ajustado à mão.</b>{' '}
+                {view.invoice.bankTotal == null
+                  ? 'O banco ainda não mandou o dele.'
+                  : `O banco mandou ${formatMoney(view.invoice.bankTotal)}.`}
+                {view.invoice.bankTotalReason &&
+                  ` Motivo: ${view.invoice.bankTotalReason}`}
+              </p>
+              <Button size="sm" variant="tertiary" onPress={undoAdjustment}>
+                Desfazer ajuste
+              </Button>
+            </div>
+          )}
           {view.invoice && (
             <Button
               variant={view.invoice.paid ? 'tertiary' : 'secondary'}
@@ -488,6 +523,7 @@ export function CardDetail({
           )}
           {typingBank && view.invoice && other && (
             <BankTotalModal
+              finance={finance}
               invoice={view.invoice}
               other={other}
               onClose={() => setTypingBank(false)}

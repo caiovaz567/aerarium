@@ -29,6 +29,8 @@ export function billNotices(
     const invoice = finance.invoices.find((item) => item.id === total.invoiceId)
     const card = finance.cards.find((item) => item.id === invoice?.cardId)
     if (!invoice || !card || !closed.has(invoice.id)) return []
+    // Set by hand and kept: the import's own notice tells it.
+    if (invoice.bankTotalManual != null) return []
     const totals = invoiceTotals(invoice, finance)
     const parts = finance.otherPerson
       ? ` Sua parte ${formatMoney(totals.mine)}, do ${finance.otherPerson} ${formatMoney(totals.otherShare)}.`

@@ -48,16 +48,18 @@ Os escopos são independentes. Para a IA consultar os IDs antes de escrever, mar
 
 ## Banco (Pluggy)
 
-| Ferramenta           | Escopo  | O que faz                                                                                                                                                                           |
-| -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status_pluggy`      | `read`  | Contas conectadas: cartão ligado, situação, última sincronização e erro                                                                                                             |
-| `fatura_banco`       | `read`  | Fatura de um cartão num mês como está no banco, compra por compra, comparada com o que foi lançado. Não grava nada. Com `sincronizar_antes`, sincroniza antes, só se houver `write` |
-| `sincronizar_pluggy` | `write` | Pede dados novos ao banco e importa com as regras do app. Sem `cartao_id` nem `conta_id`, todas as contas                                                                           |
+| Ferramenta            | Escopo  | O que faz                                                                                                                                                                           |
+| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status_pluggy`       | `read`  | Contas conectadas: cartão ligado, situação, última sincronização e erro                                                                                                             |
+| `fatura_banco`        | `read`  | Fatura de um cartão num mês como está no banco, compra por compra, comparada com o que foi lançado. Não grava nada. Com `sincronizar_antes`, sincroniza antes, só se houver `write` |
+| `sincronizar_pluggy`  | `write` | Pede dados novos ao banco e importa com as regras do app. Sem `cartao_id` nem `conta_id`, todas as contas                                                                           |
+| `ajustar_total_banco` | `write` | Corrige à mão o total do banco de uma fatura, ou desfaz o ajuste com `total: null`                                                                                                  |
 
 ```jsonl
 {"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"status_pluggy","arguments":{}}}
 {"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"fatura_banco","arguments":{"cartao_id":"11111111-1111-4111-8111-111111111111","mes":"2026-12"}}}
 {"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"sincronizar_pluggy","arguments":{"cartao_id":"11111111-1111-4111-8111-111111111111","confirmado":true}}}
+{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"ajustar_total_banco","arguments":{"cartao_id":"11111111-1111-4111-8111-111111111111","mes":"2026-12","total":50000,"motivo":"total do app do banco, Pluggy atrasada","confirmado":true,"chave_idempotencia":"exemplo-20"}}}
 ```
 
 - **Comparação:** cada compra vem como `lancado`, `lancado_em_outro_mes` ou `so_no_banco`, e `so_no_aerarium` lista o que foi lançado e o banco não tem. O par sai do ID do banco, da parcela, do valor com até 3 dias de diferença, da assinatura ou do valor na mesma fatura (`compareBill` em `src/domain/bankBill.ts`). O banco não sabe quem comprou: `de_quem` só aparece no que foi lançado.
@@ -66,6 +68,7 @@ Os escopos são independentes. Para a IA consultar os IDs antes de escrever, mar
 - **Conferência:** `falta_explicar` é o total da fatura fechada menos compras, mais estornos. Se não for zero, pode ser juros, IOF, anuidade ou compra que a Pluggy não mandou: confira o PDF. Pagamento da fatura aparece como `nao_conta_como_gasto`.
 - **Mês:** a Pluggy só diz a fatura de cada compra depois do vencimento. Até lá vale a data de fechamento, com um aviso. Parcela a partir da segunda pode vir datada no vencimento ou no dia da compra: entra na fatura fechada enquanto couber no total do banco, uma por compra, marcada como `mes_provavel`, e sai da seguinte.
 - **Importação:** o mesmo código do app (`src/data/bank.ts` e `src/domain/bank.ts`), empacotado em `supabase/functions/_shared/bankRules.gen.js` por `npm run mcp:rules`. Um teste falha se o arquivo ficar velho. Com **Trazer as compras do banco** desligado, só o total da fatura fechada é gravado. Total digitado depois de a fatura fechar fica, e o conflito aparece no resumo. A primeira busca é sempre pelo app, com prévia.
+- **Total ajustado à mão:** `ajustar_total_banco` guarda o valor à parte (`invoices.bank_total_manual`), sem mexer no que a Pluggy mandou nem em lançamento. Ele passa a valer em `faturas`, `fatura_banco` e no app, e só muda a divisão, nunca a parte do dono. As leituras dizem `origem_total` (`pluggy` ou `manual`, que inclui o total digitado no app em cartão sem o do banco) e `fatura_banco` traz `total_pluggy` e um aviso com o motivo. Se a Pluggy mandar o mesmo valor, o ajuste sai sozinho. Se mandar outro, o ajuste fica e o conflito aparece no resumo. Recusa valor negativo ou acima do limite do cartão, quando o banco informa o limite. O histórico guarda antes e depois, com o motivo só em hash.
 - **Sem duplicar:** os IDs da Pluggy ficam em `bank_records`, e um bloqueio por conta deixa uma importação por vez. Cada conexão tem seu próprio ponto de retorno: se uma falhar, só ela é desfeita.
 - **Espera:** a leitura do banco acontece fora da transação, por até 40 segundos. Se já houver atualização em andamento, a resposta avisa e nada novo é pedido. A Pluggy aceita cerca de um pedido por hora. O MCP aceita 6 chamadas ao banco por minuto por token.
 - **Privacidade:** saem só os campos escolhidos em `supabase/functions/mcp/bank.ts`. CPF, nome do titular, número do cartão, IDs da Pluggy e chaves nunca saem, e números com cara de CPF, CNPJ ou cartão no nome da compra viram `[número oculto]`. Conta que precisa reconectar é resolvida em meu.pluggy.ai, nunca com senha pelo MCP.

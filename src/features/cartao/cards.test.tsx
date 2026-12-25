@@ -405,6 +405,69 @@ describe('Cartões, uma tela só', () => {
     )
   })
 
+  it('total ajustado à mão: diz o do banco, o motivo e desfaz', async () => {
+    const finance = financeFixture()
+    const invoice = finance.invoices.find(
+      (item) => item.cardId === 'c1' && item.month === month('2026-09'),
+    )!
+    const settle = () => act(() => new Promise((done) => setTimeout(done, 0)))
+    renderApp('/cartoes?mes=2026-09', undefined, {
+      ...finance,
+      otherPerson: 'Pai',
+      otherBankUntil: month('2026-10'),
+      bankRecords: [
+        { externalId: 'bill:b1', amount: cents(60264), refId: invoice.id },
+      ],
+      invoices: finance.invoices.map((item) =>
+        item.id === invoice.id
+          ? {
+              ...item,
+              bankTotal: cents(60264),
+              bankTotalManual: cents(56138),
+              bankTotalReason: 'Pluggy atrasada',
+            }
+          : item,
+      ),
+    })
+    expect(hero()).toContain(
+      'Total no bancoR$ 561,38Sua parteR$ 442,92Parte do PaiR$ 118,46',
+    )
+    expect(hero()).toContain(
+      'Total do banco ajustado à mão. O banco mandou R$ 602,64. Motivo: Pluggy atrasada',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer ajuste' }))
+    await settle()
+    expect(fake.current!.calls).toContainEqual(
+      expect.objectContaining({
+        table: 'invoices',
+        op: 'update',
+        payload: { bank_total_manual: null, bank_total_reason: null },
+      }),
+    )
+    expect(hero()).toContain('Total no bancoR$ 602,64')
+    expect(hero()).not.toContain('ajustado à mão')
+
+    // Typed over a total the bank sent: the bank's is kept.
+    fireEvent.click(screen.getByRole('button', { name: /^Total no banco/ }))
+    const dialog = screen.getByRole('dialog', {
+      name: 'Total da fatura no banco',
+    })
+    fireEvent.change(
+      within(dialog).getByLabelText('Total da fatura no banco'),
+      { target: { value: '500,00' } },
+    )
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    await settle()
+    expect(fake.current!.calls).toContainEqual(
+      expect.objectContaining({
+        table: 'invoices',
+        op: 'update',
+        payload: { bank_total_manual: '500.00', bank_total_reason: null },
+      }),
+    )
+    expect(hero()).toContain('O banco mandou R$ 602,64.')
+  })
+
   it('Eu | Pai: a sua visão só tem o seu; a do pai, só o dele', () => {
     localStorage.removeItem('aerarium.perfil')
     const finance = financeFixture()

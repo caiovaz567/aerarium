@@ -53,6 +53,8 @@ export interface Invoice {
    * from Open Finance or typed. Never changes the owner's numbers.
    */
   readonly bankTotal?: Cents | null
+  /** Set by hand over it, when the bank's is late; bankTotal stays as it came. */
+  readonly bankTotalManual?: Cents | null
 }
 
 export interface InvoiceExpense {

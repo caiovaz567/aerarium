@@ -1,7 +1,12 @@
 import type { Finance, InvoiceRow } from '../../data/finance'
 import { chargedIn } from '../../domain/cardDates'
 import { installmentSchedule } from '../../domain/installments'
-import { bankFillsOther, bankGap, invoiceTotals } from '../../domain/invoices'
+import {
+  bankFillsOther,
+  bankGap,
+  bankTotalOf,
+  invoiceTotals,
+} from '../../domain/invoices'
 import { cents, toDecimal, type Cents } from '../../domain/money'
 import { dateBR, type ISODate } from '../../domain/months'
 import { ME, OTHER, whoOf } from '../../domain/people'
@@ -86,7 +91,7 @@ export function invoiceStatement(finance: Finance, invoice: InvoiceRow) {
       : []),
   ]
   const launched = invoiceTotals(invoice, finance).calculatedTotal
-  const bank = invoice.bankTotal ?? null
+  const bank = bankTotalOf(invoice)
   // What the other person keeps without it being launched: the rest of the
   // bank's total.
   const rest =

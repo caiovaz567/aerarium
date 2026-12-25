@@ -43,7 +43,11 @@ export type BillRow = Bill & {
   /** Where a Pix, boleto or cash payment came from: a bank key or 'cash'. */
   readonly paidFrom?: string | null
 }
-export type InvoiceRow = Invoice & { readonly monthId: string }
+export type InvoiceRow = Invoice & {
+  readonly monthId: string
+  /** Why the bank's total was set by hand, when told. */
+  readonly bankTotalReason?: string | null
+}
 export type ExpenseRow = InvoiceExpense & {
   readonly id: string
   readonly description: string
@@ -190,7 +194,7 @@ export async function loadFinance(): Promise<Finance> {
     ),
     select(
       'invoices',
-      'id,card_id,month_id,other_amount::text,estimated,note,paid,paid_on,closed_total::text,bank_total::text',
+      'id,card_id,month_id,other_amount::text,estimated,note,paid,paid_on,closed_total::text,bank_total::text,bank_total_manual::text,bank_total_reason',
     ),
     select(
       'invoice_expenses',
@@ -294,6 +298,9 @@ export async function loadFinance(): Promise<Finance> {
       paidOn: date(row.paid_on),
       closedTotal: row.closed_total == null ? null : money(row.closed_total),
       bankTotal: row.bank_total == null ? null : money(row.bank_total),
+      bankTotalManual:
+        row.bank_total_manual == null ? null : money(row.bank_total_manual),
+      bankTotalReason: (row.bank_total_reason as string | null) ?? null,
     })),
     expenses: expenses
       .map((row) => ({

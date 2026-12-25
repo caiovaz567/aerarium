@@ -90,6 +90,14 @@ export async function summary(
   }
 }
 
+/** Whether the bank sent this invoice's (i) total; else it was typed in the app. */
+export const fromBank = (sql: Tx) =>
+  sql`exists(select 1 from public.bank_records r where r.user_id=i.user_id and r.kind='bill' and r.ref_id=i.id)`
+/** Where the bank's total that counts came from. */
+export const originOf = (sql: Tx) =>
+  sql`case when i.bank_total_manual is not null then 'manual' when i.bank_total is null then null
+ when ${fromBank(sql)} then 'pluggy' else 'manual' end`
+
 export async function invoices(
   sql: Tx,
   user: string,
@@ -97,10 +105,12 @@ export async function invoices(
 ) {
   const id = await checkReferences(sql, user, input)
   const faturas =
-    await sql`select invoice_id as id,card_id as cartao_id,paid as paga,
- ((mine+other_share+people_share)*100)::bigint as total,(mine*100)::bigint as meu,
- (other_share*100)::bigint as pai,(people_share*100)::bigint as outras_pessoas
- from public.v_invoice_totals where user_id=${user} and month_id=${id} order by card_id`
+    await sql`select t.invoice_id as id,t.card_id as cartao_id,t.paid as paga,
+ ((t.mine+t.other_share+t.people_share)*100)::bigint as total,(t.mine*100)::bigint as meu,
+ (t.other_share*100)::bigint as pai,(t.people_share*100)::bigint as outras_pessoas,
+ (coalesce(i.bank_total_manual,i.bank_total)*100)::bigint as total_banco,${originOf(sql)} as origem_total
+ from public.v_invoice_totals t join public.invoices i on i.id=t.invoice_id and i.user_id=t.user_id
+ where t.user_id=${user} and t.month_id=${id} order by t.card_id`
   return {
     mes: input.mes,
     faturas: faturas.map((row) => ({
@@ -109,6 +119,8 @@ export async function invoices(
       meu: integerCents(row.meu),
       pai: integerCents(row.pai),
       outras_pessoas: integerCents(row.outras_pessoas),
+      total_banco:
+        row.total_banco === null ? null : integerCents(row.total_banco),
     })),
   }
 }

@@ -554,6 +554,12 @@ export const bankOps = {
               .update({ bank_total: toDecimal(bankTotal) })
               .eq('id', invoiceId),
           )
+        for (const invoiceId of result.settledTotals)
+          await ok(
+            table('invoices')
+              .update({ bank_total_manual: null, bank_total_reason: null })
+              .eq('id', invoiceId),
+          )
         if (result.records.length)
           await ok(
             table('bank_records').insert(
@@ -572,9 +578,16 @@ export const bankOps = {
           const next = totals.has(item.id)
             ? { ...item, otherAmount: totals.get(item.id)!, estimated: false }
             : item
-          return bankTotals.has(item.id)
-            ? { ...next, bankTotal: bankTotals.get(item.id)! }
-            : next
+          return {
+            ...next,
+            ...(bankTotals.has(item.id) && {
+              bankTotal: bankTotals.get(item.id)!,
+            }),
+            ...(result.settledTotals.includes(item.id) && {
+              bankTotalManual: null,
+              bankTotalReason: null,
+            }),
+          }
         }),
         plans: [
           ...f.plans.map((item) => {

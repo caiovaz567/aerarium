@@ -9,6 +9,7 @@ import {
   type Pluggy,
 } from '../_shared/pluggy.ts'
 import { checkReferences, InputError, month } from './read.ts'
+import { reais } from './bankTotal.ts'
 
 // The bank (Meu Pluggy) for the MCP tools. Reading the bank happens before the
 // database transaction, so a slow bank holds nothing; importing uses the app's
@@ -306,10 +307,16 @@ type Finance = {
     month: string
     otherAmount: number
     bankTotal?: number | null
+    bankTotalManual?: number | null
+    bankTotalReason?: string | null
     paid: boolean
   }[]
   bankAccounts: { id: string; pluggyAccountId: string; cardId: string | null }[]
-  bankRecords: { externalId: string; amount: number | null }[]
+  bankRecords: {
+    externalId: string
+    amount: number | null
+    refId?: string | null
+  }[]
   otherPerson?: string | null
   dueNextMonth?: boolean
   bankPurchases?: boolean
@@ -320,6 +327,7 @@ type Planned = {
   records: unknown[]
   bankTotals: { invoiceId: string; bankTotal: number }[]
   invoiceTotals: unknown[]
+  settledTotals: string[]
   links: unknown[]
   planLinks: unknown[]
   moves: unknown[]
@@ -381,6 +389,19 @@ async function importItem(read: Cards, only: Set<string> | null) {
     const invoice = finance.invoices.find(
       (item) => item.cardId === cardId && item.month === mes,
     )
+    const manual = invoice?.bankTotalManual
+    if (invoice && manual != null) {
+      if (manual !== bill.total)
+        conflitos.push({
+          cartao: cardName(invoice.cardId),
+          mes,
+          total_no_aerarium: manual,
+          total_no_banco: bill.total,
+          resultado:
+            'O total ajustado à mão foi mantido. Pergunte se a pessoa quer desfazer o ajuste.',
+        })
+      continue
+    }
     if (invoice?.bankTotal == null || invoice.bankTotal === bill.total) continue
     const seen = finance.bankRecords.find(
       (item) => item.externalId === `bill:${bill.id}`,
@@ -401,6 +422,7 @@ async function importItem(read: Cards, only: Set<string> | null) {
     result.records.length ||
     result.bankTotals.length ||
     result.invoiceTotals.length ||
+    result.settledTotals.length ||
     result.moves.length
   )
     await step(ops.apply(result))
@@ -588,7 +610,7 @@ const KINDS = {
 const launchedOut = (item: Launched) => ({
   tipo: KINDS[item.kind],
   id: item.id,
-  descricao: item.name,
+  descricao: rules.hideDocuments(item.name),
   valor: item.amount,
   de_quem:
     item.who === 'me' ? 'eu' : item.who === 'other' ? 'pai' : 'outra_pessoa',
@@ -674,6 +696,32 @@ export async function bill(
     avisos.push(
       'Este cartão tem mais de uma conta no banco. Mostrei uma delas.',
     )
+  // The total set by hand counts over the bank's, which is still shown.
+  const manual = invoice?.bankTotalManual ?? null
+  const sent = finance.bankRecords.some(
+    (entry) =>
+      entry.refId === invoice?.id && entry.externalId.startsWith('bill:'),
+  )
+  const typed = sent ? null : (invoice?.bankTotal ?? null)
+  const pluggy =
+    source?.closed?.total ?? (sent ? (invoice?.bankTotal ?? null) : null)
+  const total = manual ?? pluggy ?? typed
+  const totals = {
+    total,
+    origem_total:
+      manual !== null
+        ? 'manual'
+        : pluggy !== null
+          ? 'pluggy'
+          : typed !== null
+            ? 'manual'
+            : null,
+    total_pluggy: pluggy,
+  }
+  if (manual !== null)
+    avisos.push(
+      `O total desta fatura foi ajustado à mão: ${reais(manual)}. ${pluggy === null ? 'A Pluggy ainda não mandou o dela.' : `Na Pluggy está ${reais(pluggy)}.`}${invoice!.bankTotalReason ? ` Motivo: ${rules.hideDocuments(invoice!.bankTotalReason)}` : ''}`,
+    )
   const base = {
     origem: 'Banco, pela Pluggy (Open Finance)',
     ultima_sincronizacao: moment(item?.lastUpdatedAt ?? null),
@@ -717,10 +765,22 @@ export async function bill(
     {
       account,
       transactions: bank.transactions,
-      bills: bank.bills,
+      bills:
+        manual === null
+          ? bank.bills
+          : bank.bills.map((entry) =>
+              entry === closed ? { ...entry, total: manual } : entry,
+            ),
     },
     input.mes,
   )
+  // Set by hand before the bank closed it: there is no bill to compare with.
+  if (manual !== null && !closed) {
+    result.difference = manual - result.purchases + result.refunds
+    result.unexplained =
+      result.difference -
+      result.expected.reduce((sum, part) => sum + part.amount, 0)
+  }
   const pending = new Set(
     source.item
       .data!.transactions.filter((entry) => entry.pending)
@@ -758,7 +818,7 @@ export async function bill(
       ...base,
       banco: {
         situacao: closed ? 'fechada' : isOpen ? 'aberta' : 'fechada_sem_total',
-        total: closed?.total ?? null,
+        ...totals,
         soma_das_compras: result.purchases,
         estornos: result.refunds,
         falta_explicar: result.difference,

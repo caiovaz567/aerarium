@@ -16,6 +16,7 @@ const empty: ImportResult = {
   moves: [],
   invoiceTotals: [],
   bankTotals: [],
+  settledTotals: [],
   records: [],
   notices: [],
   billChecks: [],
@@ -63,6 +64,23 @@ describe('aviso de fatura fechada', () => {
         message: `A fatura do Nubank Teste de setembro fechou: ${formatMoney(cents(412345))}. Sua parte ${formatMoney(totals.mine)}, do Pai ${formatMoney(totals.otherShare)}.`,
       },
     ])
+  })
+
+  it('com o total ajustado à mão, quem avisa é a importação', () => {
+    const finance = saved()
+    expect(
+      billNotices(
+        {
+          ...finance,
+          invoices: finance.invoices.map((item) =>
+            item.id === invoice.id
+              ? { ...item, bankTotalManual: cents(400000) }
+              : item,
+          ),
+        },
+        closed,
+      ),
+    ).toEqual([])
   })
 
   it('sem outra pessoa, só o total; total só corrigido pelo banco: nada', () => {

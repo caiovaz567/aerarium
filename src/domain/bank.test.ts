@@ -917,6 +917,50 @@ describe('total da fatura do banco', () => {
     expect(run({ invoices: [] })).toEqual([])
     expect(run({}, [{ ...account, cardId: null }])).toEqual([])
   })
+
+  it('total ajustado à mão: fica até o banco mandar o mesmo', () => {
+    const run = (bankTotal: number, cardName?: string) =>
+      planBankImport(
+        state({
+          cards: state().cards.map((card) => ({ ...card, name: cardName })),
+          invoices: [
+            {
+              id: 'inv9',
+              cardId: 'card',
+              month: sep,
+              paid: false,
+              otherAmount: cents(0),
+              bankTotal: cents(60264),
+              bankTotalManual: cents(56138),
+            },
+          ],
+          records: new Map([['bill:b9', { amount: cents(60264) }]]),
+        }),
+        { accounts: [account], transactions: [], bills: [bill(bankTotal)] },
+        ids,
+      )
+    // The bank says the same as before: nothing to do nor to tell.
+    const same = run(60264)
+    expect(same.bankTotals).toEqual([])
+    expect(same.settledTotals).toEqual([])
+    expect(same.notices).toEqual([])
+    // Another total: followed underneath, the adjustment stays, and it is told.
+    const other = run(58000, 'Nubank')
+    expect(other.bankTotals).toEqual([{ invoiceId: 'inv9', bankTotal: 58000 }])
+    expect(other.settledTotals).toEqual([])
+    expect(other.notices).toEqual([
+      expect.stringMatching(
+        /R\$\s580,00 pra fatura do Nubank de setembro.*ficou: R\$\s561,38/,
+      ),
+    ])
+    // The same as the adjustment: it is not needed anymore.
+    const agreed = run(56138)
+    expect(agreed.bankTotals).toEqual([{ invoiceId: 'inv9', bankTotal: 56138 }])
+    expect(agreed.settledTotals).toEqual(['inv9'])
+    expect(agreed.notices).toEqual([
+      'O banco confirmou o total que você ajustou na fatura do cartão de setembro.',
+    ])
+  })
 })
 
 describe('ids', () => {

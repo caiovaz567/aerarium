@@ -73,6 +73,10 @@ const invoiceRecord = (row: InvoiceRow) => ({
   estimated: row.estimated,
   note: row.note,
   bank_total: row.bankTotal == null ? null : toDecimal(row.bankTotal),
+  ...(row.bankTotalManual != null && {
+    bank_total_manual: toDecimal(row.bankTotalManual),
+    bank_total_reason: row.bankTotalReason ?? null,
+  }),
 })
 const expenseRecord = (row: ExpenseRow) => ({
   id: row.id,
@@ -312,6 +316,36 @@ export const ops = {
       apply: (f) => ({
         ...f,
         invoices: patch(f.invoices, invoice.id, { bankTotal }),
+      }),
+    }
+  },
+
+  /**
+   * A total set over the one the bank sent, which is kept (null brings it
+   * back).
+   */
+  adjustBankTotal(
+    invoice: InvoiceRow,
+    bankTotalManual: Cents | null,
+    bankTotalReason: string | null = null,
+  ): FinanceOp {
+    return {
+      run: () =>
+        ok(
+          table('invoices')
+            .update({
+              bank_total_manual:
+                bankTotalManual === null ? null : toDecimal(bankTotalManual),
+              bank_total_reason: bankTotalReason,
+            })
+            .eq('id', invoice.id),
+        ),
+      apply: (f) => ({
+        ...f,
+        invoices: patch(f.invoices, invoice.id, {
+          bankTotalManual,
+          bankTotalReason,
+        }),
       }),
     }
   },

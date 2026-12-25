@@ -21,6 +21,7 @@ import {
   type BankGateway,
   type Context,
 } from './bank.ts'
+import { adjustTotal, totalInput } from './bankTotal.ts'
 import { createMonth, monthInput } from './month.ts'
 import { convertInput, convertToPlan, createPlan, planInput } from './plan.ts'
 import { create, edit, pay, remove, insertEntry, changeEntry } from './write.ts'
@@ -106,7 +107,7 @@ export const tools = {
   ),
   faturas: tool(
     'read',
-    'Total por fatura, situação e divisão entre eu, Pai e outras pessoas.',
+    'Total por fatura, situação e divisão entre eu, Pai e outras pessoas. total_banco é o total do banco que vale na divisão, e origem_total diz se veio da pluggy ou é manual (ajustado ou digitado).',
     period,
     async (s, u, i) => ({ data: await invoices(s, u, i) }),
   ),
@@ -119,7 +120,7 @@ export const tools = {
   ),
   fatura_banco: tool(
     'read',
-    'Fatura de um cartão como está no banco, compra por compra, comparada com o que foi lançado: lancado, lancado_em_outro_mes, so_no_banco e so_no_aerarium. Só mostra, não grava as compras. O mes é o do Aerarium: confira o vencimento na resposta. parcelas_esperadas são calculadas, o banco ainda não mandou: diga isso e não some como compra confirmada. Diga sempre de quando é o dado (ultima_sincronizacao) e repasse os avisos. Não invente de quem é uma compra. Use sincronizar_antes apenas quando a pessoa pedir dados novos.',
+    'Fatura de um cartão como está no banco, compra por compra, comparada com o que foi lançado: lancado, lancado_em_outro_mes, so_no_banco e so_no_aerarium. Só mostra, não grava as compras. O mes é o do Aerarium: confira o vencimento na resposta. parcelas_esperadas são calculadas, o banco ainda não mandou: diga isso e não some como compra confirmada. Diga sempre de quando é o dado (ultima_sincronizacao) e repasse os avisos. Não invente de quem é uma compra. Com origem_total manual, diga que o total foi ajustado à mão. Use sincronizar_antes apenas quando a pessoa pedir dados novos.',
     billInput,
     bill,
     readBill,
@@ -130,6 +131,12 @@ export const tools = {
     syncInput,
     sync,
     readSync,
+  ),
+  ajustar_total_banco: tool(
+    'write',
+    'Corrige à mão o total do banco de uma fatura, quando o da Pluggy está atrasado. Só muda a divisão: não cria, edita nem remove lançamento, e o total da Pluggy fica guardado. Confirme antes o cartão, o mês e o total que a pessoa vê no app do banco, e nunca calcule esse total por conta própria. total null desfaz e volta ao da Pluggy. O ajuste sai sozinho quando o banco mandar o mesmo valor.',
+    totalInput,
+    adjustTotal,
   ),
   criar_mes: tool(
     'write',

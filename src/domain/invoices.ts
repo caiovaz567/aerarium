@@ -103,7 +103,7 @@ export function invoiceTotals(invoice: Invoice, context: InvoiceContext) {
   const mine = cents(Math.max(0, total - marked - peopleShare))
   // Before otherBankUntil (owner only), the bank's total has everything, so
   // the other person's part is all of it that is not the owner's.
-  const bank = invoice.bankTotal
+  const bank = bankTotalOf(invoice)
   const otherShare =
     bankFillsOther(invoice.month, context) && bank != null
       ? cents(Math.max(marked, bank - mine - peopleShare))
@@ -121,6 +121,11 @@ export function invoiceTotals(invoice: Invoice, context: InvoiceContext) {
   }
 }
 
+/** The bank's total that counts: the one set by hand, else the bank's. */
+export const bankTotalOf = (
+  invoice: Pick<Invoice, 'bankTotal' | 'bankTotalManual'>,
+): Cents | null => invoice.bankTotalManual ?? invoice.bankTotal ?? null
+
 /**
  * How far what was launched in an invoice is from the bank's total. Above it,
  * something is counted twice or belongs to another month; below it, something
@@ -129,7 +134,7 @@ export function invoiceTotals(invoice: Invoice, context: InvoiceContext) {
  * matches.
  */
 export function bankGap(invoice: Invoice, context: InvoiceContext) {
-  const bank = invoice.bankTotal
+  const bank = bankTotalOf(invoice)
   if (bank == null) return null
   const gap = invoiceTotals(invoice, context).calculatedTotal - bank
   if (gap === 0 || (gap < 0 && bankFillsOther(invoice.month, context)))

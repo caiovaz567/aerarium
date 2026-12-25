@@ -3145,7 +3145,7 @@ function invoiceTotals(invoice, context) {
 	const people = peopleParts(invoice, context);
 	const peopleShare = sumMoney(people.map((item) => item.amount));
 	const mine = cents(Math.max(0, total - marked - peopleShare));
-	const bank = invoice.bankTotal;
+	const bank = bankTotalOf(invoice);
 	const otherShare = bankFillsOther(invoice.month, context) && bank != null ? cents(Math.max(marked, bank - mine - peopleShare)) : marked;
 	return {
 		...fixed,
@@ -3159,6 +3159,8 @@ function invoiceTotals(invoice, context) {
 		mine
 	};
 }
+/** The bank's total that counts: the one set by hand, else the bank's. */
+var bankTotalOf = (invoice) => invoice.bankTotalManual ?? invoice.bankTotal ?? null;
 /** Returns an optimistic state; persistence must still let the DB trigger freeze. */
 function setInvoicePaid(invoice, paid, date, context) {
 	isoDate(date);
@@ -3456,6 +3458,7 @@ function planBankImport(state, input, newId = () => crypto.randomUUID()) {
 		moves: [],
 		invoiceTotals: [],
 		bankTotals: [],
+		settledTotals: [],
 		records: [],
 		notices: [],
 		billChecks: []
@@ -3639,6 +3642,14 @@ function planBankImport(state, input, newId = () => crypto.randomUUID()) {
 		const key = `bill:${bill.id}`;
 		const seen = state.records.get(key);
 		if (!seen) record(key, "bill", invoice.id, bill.total);
+		const manual = invoice.bankTotalManual;
+		if (manual != null) {
+			const which = `${state.cards.find((item) => item.id === account.cardId)?.name ?? "cartão"} de ${monthName(target).toLowerCase()}`;
+			if (manual === bill.total) {
+				result.settledTotals.push(invoice.id);
+				result.notices.push(`O banco confirmou o total que você ajustou na fatura do ${which}.`);
+			} else if (invoice.bankTotal !== bill.total) result.notices.push(`O banco mandou ${formatMoney(bill.total)} pra fatura do ${which}, mas o total ajustado à mão ficou: ${formatMoney(manual)}.`);
+		}
 		if (!(!seen || invoice.bankTotal == null || invoice.bankTotal === seen.amount) || invoice.bankTotal === bill.total) continue;
 		result.bankTotals.push({
 			invoiceId: invoice.id,
@@ -3764,7 +3775,11 @@ var invoiceRecord = (row) => ({
 	other_amount: toDecimal(row.otherAmount),
 	estimated: row.estimated,
 	note: row.note,
-	bank_total: row.bankTotal == null ? null : toDecimal(row.bankTotal)
+	bank_total: row.bankTotal == null ? null : toDecimal(row.bankTotal),
+	...row.bankTotalManual != null && {
+		bank_total_manual: toDecimal(row.bankTotalManual),
+		bank_total_reason: row.bankTotalReason ?? null
+	}
 });
 var expenseRecord = (row) => ({
 	id: row.id,
@@ -3941,6 +3956,25 @@ var ops = {
 			apply: (f) => ({
 				...f,
 				invoices: patch(f.invoices, invoice.id, { bankTotal })
+			})
+		};
+	},
+	/**
+	* A total set over the one the bank sent, which is kept (null brings it
+	* back).
+	*/
+	adjustBankTotal(invoice, bankTotalManual, bankTotalReason = null) {
+		return {
+			run: () => ok(table("invoices").update({
+				bank_total_manual: bankTotalManual === null ? null : toDecimal(bankTotalManual),
+				bank_total_reason: bankTotalReason
+			}).eq("id", invoice.id)),
+			apply: (f) => ({
+				...f,
+				invoices: patch(f.invoices, invoice.id, {
+					bankTotalManual,
+					bankTotalReason
+				})
 			})
 		};
 	},
@@ -4457,6 +4491,10 @@ var bankOps = {
 					estimated: false
 				}).eq("id", invoiceId));
 				for (const [invoiceId, bankTotal] of bankTotals) await ok(table("invoices").update({ bank_total: toDecimal(bankTotal) }).eq("id", invoiceId));
+				for (const invoiceId of result.settledTotals) await ok(table("invoices").update({
+					bank_total_manual: null,
+					bank_total_reason: null
+				}).eq("id", invoiceId));
 				if (result.records.length) await ok(table("bank_records").insert(result.records.map((item) => ({
 					external_id: item.externalId,
 					kind: item.kind,
@@ -4467,15 +4505,18 @@ var bankOps = {
 			apply: (f) => ({
 				...f,
 				invoices: [...f.invoices, ...invoices].map((item) => {
-					const next = totals.has(item.id) ? {
-						...item,
-						otherAmount: totals.get(item.id),
-						estimated: false
-					} : item;
-					return bankTotals.has(item.id) ? {
-						...next,
-						bankTotal: bankTotals.get(item.id)
-					} : next;
+					return {
+						...totals.has(item.id) ? {
+							...item,
+							otherAmount: totals.get(item.id),
+							estimated: false
+						} : item,
+						...bankTotals.has(item.id) && { bankTotal: bankTotals.get(item.id) },
+						...result.settledTotals.includes(item.id) && {
+							bankTotalManual: null,
+							bankTotalReason: null
+						}
+					};
 				}),
 				plans: [...f.plans.map((item) => {
 					const link = result.planLinks.find((row) => row.planId === item.id);
@@ -4541,7 +4582,7 @@ async function loadFinance() {
 		select("months", "id,ref"),
 		select("incomes", "id,month_id,description,amount::text,kind,sort_order,person_id,invoice_id"),
 		select("bills", "id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from,auto_debit_day"),
-		select("invoices", "id,card_id,month_id,other_amount::text,estimated,note,paid,paid_on,closed_total::text,bank_total::text"),
+		select("invoices", "id,card_id,month_id,other_amount::text,estimated,note,paid,paid_on,closed_total::text,bank_total::text,bank_total_manual::text,bank_total_reason"),
 		select("invoice_expenses", "id,invoice_id,description,amount::text,spent_on,category_id,occurred_at,external_id,note,for_other,person_id,created_at,reviewed_at"),
 		select("installment_plans", "id,card_id,description,installment_amount::text,final_adjustment::text,total_installments,first_month,note,category_id,external_key,for_other,person_id,reviewed_at"),
 		select("installment_payments", "id,plan_id,month,paid_on,source,invoice_id"),
@@ -4613,7 +4654,9 @@ async function loadFinance() {
 			paid: Boolean(row.paid),
 			paidOn: date(row.paid_on),
 			closedTotal: row.closed_total == null ? null : money(row.closed_total),
-			bankTotal: row.bank_total == null ? null : money(row.bank_total)
+			bankTotal: row.bank_total == null ? null : money(row.bank_total),
+			bankTotalManual: row.bank_total_manual == null ? null : money(row.bank_total_manual),
+			bankTotalReason: row.bank_total_reason ?? null
 		})),
 		expenses: expenses.map((row) => ({
 			id: text(row.id),

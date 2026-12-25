@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import type { InvoiceRow } from '../../data/finance'
+import type { Finance, InvoiceRow } from '../../data/finance'
 import { ops } from '../../data/financeOps'
 import { useFinanceOp } from '../../data/useFinance'
+import { bankTotalOf } from '../../domain/invoices'
 import { formatMoneyInput } from '../../domain/money'
 import { MoneyField } from '../../ui/controls'
 import { Modal } from '../../ui/Modal'
@@ -10,32 +11,54 @@ import { readMoney } from '../meses/forms'
 
 /**
  * The whole invoice at the bank, typed from the card page. The other person's
- * part is it minus the owner's part.
+ * part is it minus the owner's part. Over a total the bank sent, it is an
+ * adjustment: the bank's is kept, and an empty field brings it back.
  */
 export function BankTotalModal({
+  finance,
   invoice,
   other,
   onClose,
 }: {
+  readonly finance: Finance
   readonly invoice: InvoiceRow
   readonly other: string
   readonly onClose: () => void
 }) {
   const run = useFinanceOp()
   const toast = useToast()
+  const current = bankTotalOf(invoice)
   const [value, setValue] = useState(
-    invoice.bankTotal == null ? '' : formatMoneyInput(invoice.bankTotal),
+    current === null ? '' : formatMoneyInput(current),
   )
+  const adjusts =
+    invoice.bankTotalManual != null ||
+    finance.bankRecords.some(
+      (item) =>
+        item.refId === invoice.id && item.externalId.startsWith('bill:'),
+    )
   const [error, setError] = useState('')
   const save = () => {
     if (!value.trim()) {
-      run(ops.setBankTotal(invoice, null))
+      run(
+        adjusts
+          ? ops.adjustBankTotal(invoice, null)
+          : ops.setBankTotal(invoice, null),
+      )
       onClose()
       return
     }
     const read = readMoney(value)
     if ('error' in read) return setError(read.error)
-    run(ops.setBankTotal(invoice, read.amount))
+    if (read.amount === current) return onClose()
+    run(
+      adjusts
+        ? ops.adjustBankTotal(
+            invoice,
+            read.amount === invoice.bankTotal ? null : read.amount,
+          )
+        : ops.setBankTotal(invoice, read.amount),
+    )
     onClose()
     toast('Salvo')
   }

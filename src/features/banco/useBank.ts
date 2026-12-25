@@ -107,6 +107,7 @@ export function useBankSync() {
         result.records.length ||
         result.bankTotals.length ||
         result.invoiceTotals.length ||
+        result.settledTotals.length ||
         result.moves.length
       )
         run(bankOps.apply(result))

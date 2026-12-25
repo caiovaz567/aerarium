@@ -57,6 +57,7 @@ const result: ImportResult = {
   bankTotals: [],
   records: [],
   notices: [],
+  settledTotals: [],
   billChecks: [
     {
       cardId: 'c1',

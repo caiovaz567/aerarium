@@ -718,6 +718,26 @@ a.row-main {
   font-size: 13.5px;
   font-weight: 600;
 }
+/* The bank's total was set by hand: what the bank said, and the way back. */
+.bank-adjusted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.bank-adjusted p {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.bank-adjusted b {
+  color: var(--ink);
+}
 .statement-link {
   align-self: center;
   min-height: 36px;

@@ -371,6 +371,154 @@ Deno.test('MCP • bank tools with a fictitious Pluggy, rollback', async (t) => 
         assert.equal(Number(row.bank_total), 290)
       })
 
+      await t.step('A total adjusted over the bank’s, and back', async () => {
+        const at = { cartao_id: alfa, mes: closedMonth }
+        const adjust = (args: object, fail = false, pat = token) =>
+          use(
+            'ajustar_total_banco',
+            { ...at, confirmado: true, ...args },
+            pat,
+            fail,
+          )
+        const bill = () => use('fatura_banco', at, reader)
+        const row = async () =>
+          (
+            await sql`select bank_total::float as bank,bank_total_manual::float as manual,bank_total_reason as reason
+ from public.invoices where id=${invoice.id}`
+          )[0]
+        const split = async () => {
+          const { faturas } = await use('faturas', { mes: closedMonth })
+          const { meu, pai, outras_pessoas, total_banco, origem_total } =
+            faturas.find((item: { id: string }) => item.id === invoice.id)
+          return { meu, pai, outras_pessoas, total_banco, origem_total }
+        }
+        const launches = async () =>
+          JSON.stringify([
+            await sql`select * from public.invoice_expenses where user_id=${user} order by id`,
+            await sql`select * from public.installment_plans where user_id=${user} order by id`,
+          ])
+        // Back to what the bank sent.
+        await sql`update public.invoices set bank_total=300 where id=${invoice.id}`
+        await sql`update public.bank_accounts set credit_limit=2000 where user_id=${user} and card_id=${alfa}`
+        const saved = await launches()
+        const original = await split()
+        assert.equal(original.total_banco, 30000)
+        assert.equal(original.origem_total, 'pluggy')
+
+        await adjust({ total: 28000 }, true, reader)
+        await adjust({ total: 28000 }, true, foreign)
+        await adjust({ total: 28000, confirmado: false }, true)
+        for (const total of [-1, 1.5]) await adjust({ total }, true)
+        assert.match(await adjust({ total: 200001 }, true), /limite do cartão/)
+        assert.match(await adjust({ total: null }, true), /não tem ajuste/)
+        assert.match(
+          await adjust({ total: 100, cartao_id: beta }, true),
+          /não tem fatura/,
+        )
+        assert.deepEqual(await split(), original)
+
+        // Adjusted: only the split follows it.
+        const args = {
+          total: 28000,
+          motivo: `Pluggy atrasada ${CPF}`,
+          chave_idempotencia: 'ajuste',
+        }
+        const done = await adjust(args)
+        assert.deepEqual(await adjust(args), done)
+        assert.equal(done.total_anterior, 30000)
+        assert.equal(done.origem_anterior, 'pluggy')
+        assert.equal(done.total_novo, 28000)
+        assert.equal(done.origem_total, 'manual')
+        assert.equal(done.total_pluggy, 30000)
+        const lower = {
+          ...original,
+          pai: original.pai - 2000,
+          total_banco: 28000,
+          origem_total: 'manual',
+        }
+        assert.deepEqual(done.divisao, {
+          eu: lower.meu,
+          pai: lower.pai,
+          outras_pessoas: lower.outras_pessoas,
+        })
+        assert.deepEqual(await split(), lower)
+        assert.equal(await launches(), saved)
+        const shown = await bill()
+        assert.equal(shown.banco.total, 28000)
+        assert.equal(shown.banco.origem_total, 'manual')
+        assert.equal(shown.banco.total_pluggy, 30000)
+        assert.equal(shown.banco.falta_explicar, 3000)
+        assert.equal(shown.divisao.pai, lower.pai)
+        assert.match(
+          shown.avisos.join(' '),
+          /ajustado à mão: R\$\s280,00\. Na Pluggy está R\$\s300,00\. Motivo: Pluggy atrasada \[número oculto\]/,
+        )
+
+        // The bank sends another total: kept, and told.
+        banks.alfa.total = 295
+        const other = await use('sincronizar_pluggy', {
+          ...syncArgs,
+          cartao_id: alfa,
+        })
+        const [conflict] = other.contas[0].conflitos
+        assert.equal(conflict.total_no_aerarium, 28000)
+        assert.equal(conflict.total_no_banco, 29500)
+        assert.match(conflict.resultado, /ajustado à mão foi mantido/)
+        assert.equal((await row()).bank, 295)
+        assert.equal((await row()).manual, 280)
+        assert.deepEqual(await split(), lower)
+
+        // Undone: the bank's, as it is now.
+        const undone = await adjust({ total: null })
+        assert.equal(undone.total_anterior, 28000)
+        assert.equal(undone.total_novo, 29500)
+        assert.equal(undone.origem_total, 'pluggy')
+        assert.deepEqual(await row(), { bank: 295, manual: null, reason: null })
+        assert.equal((await bill()).banco.origem_total, 'pluggy')
+        // The same as the bank's is no adjustment.
+        assert.equal((await adjust({ total: 29500 })).origem_total, 'pluggy')
+        assert.equal((await row()).manual, null)
+
+        const history =
+          await sql`select token_id,before_state,after_state from private.mcp_audit
+ where user_id=${user} and operation='ajustar_total_banco' and outcome='ok' order by id`
+        assert.deepEqual(
+          history.map((entry) => [
+            Number(
+              entry.before_state.bank_total_manual ??
+                entry.before_state.bank_total,
+            ),
+            Number(
+              entry.after_state.bank_total_manual ??
+                entry.after_state.bank_total,
+            ),
+            entry.after_state.origin,
+          ]),
+          [
+            [300, 280, 'manual'],
+            [280, 295, 'pluggy'],
+            [295, 295, 'pluggy'],
+          ],
+        )
+        assert.ok(history.every((entry) => entry.token_id))
+        assert.ok(!JSON.stringify(history).includes('atrasada'))
+      })
+
+      await t.step('The bank agrees: the adjustment goes away', async () => {
+        await sql`update public.invoices set bank_total=300,bank_total_manual=280,bank_total_reason='Teste' where id=${invoice.id}`
+        banks.alfa.total = 280
+        const done = await use('sincronizar_pluggy', {
+          ...syncArgs,
+          cartao_id: alfa,
+        })
+        assert.deepEqual(done.contas[0].conflitos, [])
+        assert.match(done.contas[0].avisos.join(' '), /confirmou o total/)
+        const [row] =
+          await sql`select bank_total_manual as manual,bank_total_reason as reason from public.invoices where id=${invoice.id}`
+        assert.deepEqual(row, { manual: null, reason: null })
+        banks.alfa.total = 300
+      })
+
       await t.step('Already updating: not asked again', async () => {
         calls.length = 0
         banks.alfa.status = 'UPDATING'

@@ -13,6 +13,7 @@ import {
   dateInSaoPaulo,
   daysInMonth,
   isoDate,
+  monthName,
   monthOf,
   monthsBetween,
   type ISODate,
@@ -57,6 +58,7 @@ export interface BankBill {
 
 export interface ImportCard {
   readonly id: string
+  readonly name?: string
   readonly closingDay: number | null
   readonly dueDay?: number | null
 }
@@ -69,6 +71,7 @@ export interface ImportInvoice {
   readonly otherAmount: Cents
   /** The whole invoice at the bank, when known. */
   readonly bankTotal?: Cents | null
+  readonly bankTotalManual?: Cents | null
 }
 export interface ImportExpense {
   readonly id: string
@@ -187,6 +190,8 @@ export interface ImportResult {
     readonly invoiceId: string
     readonly bankTotal: Cents
   }[]
+  /** Totals set by hand that the bank now confirms: they are not needed. */
+  readonly settledTotals: readonly string[]
   readonly records: readonly {
     readonly externalId: string
     readonly kind: RecordKind
@@ -360,6 +365,7 @@ export function planBankImport(
     moves: [] as ImportResult['moves'][number][],
     invoiceTotals: [] as ImportResult['invoiceTotals'][number][],
     bankTotals: [] as ImportResult['bankTotals'][number][],
+    settledTotals: [] as string[],
     records: [] as ImportResult['records'][number][],
     notices: [] as string[],
     billChecks: [] as ImportResult['billChecks'][number][],
@@ -630,6 +636,21 @@ export function planBankImport(
     const key = `bill:${bill.id}`
     const seen = state.records.get(key)
     if (!seen) record(key, 'bill', invoice.id, bill.total)
+    // A total set by hand over the bank's: gone when the bank agrees, kept
+    // when it does not. The bank's own total is still followed underneath.
+    const manual = invoice.bankTotalManual
+    if (manual != null) {
+      const which = `${state.cards.find((item) => item.id === account.cardId)?.name ?? 'cartão'} de ${monthName(target).toLowerCase()}`
+      if (manual === bill.total) {
+        result.settledTotals.push(invoice.id)
+        result.notices.push(
+          `O banco confirmou o total que você ajustou na fatura do ${which}.`,
+        )
+      } else if (invoice.bankTotal !== bill.total)
+        result.notices.push(
+          `O banco mandou ${formatMoney(bill.total)} pra fatura do ${which}, mas o total ajustado à mão ficou: ${formatMoney(manual)}.`,
+        )
+    }
     const fromBank =
       !seen || invoice.bankTotal == null || invoice.bankTotal === seen.amount
     if (!fromBank || invoice.bankTotal === bill.total) continue
