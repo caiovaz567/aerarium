@@ -186,7 +186,12 @@ export function importSummary(result: ImportResult) {
 }
 
 export const bankOps = {
-  /** Bank cards seen for the first time, linked to a card by name if possible. */
+  /**
+   * Bank cards seen for the first time. Before the first import they are linked
+   * to a card by name, and the person checks it in the preview. After it, syncs
+   * save by themselves, so a new card stays out ("Não importar") until the
+   * person picks its card in Ajustes.
+   */
   addAccounts(finance: Finance, data: BankData): FinanceOp | null {
     const known = new Set(
       finance.bankAccounts.map((item) => item.pluggyAccountId),
@@ -199,7 +204,9 @@ export const bankOps = {
         itemId: item.itemId,
         name: item.name,
         number: item.number,
-        cardId: guessCard(item.name, finance.cards),
+        cardId: finance.bankRecords.length
+          ? null
+          : guessCard(item.name, finance.cards),
       }))
     if (!rows.length) return null
     return {

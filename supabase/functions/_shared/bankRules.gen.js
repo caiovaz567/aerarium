@@ -4205,7 +4205,12 @@ function importSummary(result) {
 	};
 }
 var bankOps = {
-	/** Bank cards seen for the first time, linked to a card by name if possible. */
+	/**
+	* Bank cards seen for the first time. Before the first import they are linked
+	* to a card by name, and the person checks it in the preview. After it, syncs
+	* save by themselves, so a new card stays out ("Não importar") until the
+	* person picks its card in Ajustes.
+	*/
 	addAccounts(finance, data) {
 		const known = new Set(finance.bankAccounts.map((item) => item.pluggyAccountId));
 		const rows = data.accounts.filter((item) => !known.has(item.id)).map((item) => ({
@@ -4214,7 +4219,7 @@ var bankOps = {
 			itemId: item.itemId,
 			name: item.name,
 			number: item.number,
-			cardId: guessCard(item.name, finance.cards)
+			cardId: finance.bankRecords.length ? null : guessCard(item.name, finance.cards)
 		}));
 		if (!rows.length) return null;
 		return {
