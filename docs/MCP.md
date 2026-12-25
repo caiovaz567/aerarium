@@ -36,6 +36,7 @@ Os escopos são independentes. Para a IA consultar os IDs antes de escrever, mar
 ```
 
 - **Comparação:** cada compra vem como `lancado`, `lancado_em_outro_mes` ou `so_no_banco`, e `so_no_aerarium` lista o que foi lançado e o banco não tem. O par sai do ID do banco, da parcela, do valor com até 3 dias de diferença, da assinatura ou do valor na mesma fatura (`compareBill` em `src/domain/bankBill.ts`). O banco não sabe quem comprou: `de_quem` só aparece no que foi lançado.
+- **Parcelas esperadas:** alguns bancos (PicPay) só mandam as parcelas da fatura depois do vencimento. `parcelas_esperadas` calcula a próxima de cada uma pela fatura anterior, fora da soma, e `falta_explicar_com_parcelas_esperadas` mostra o que ainda sobra.
 - **Cartão não ligado ao banco:** mande também a `conta_id` de `status_pluggy`. É só consulta: não liga o cartão nem importa nada.
 - **Conferência:** `falta_explicar` é o total da fatura fechada menos compras, mais estornos. Se não for zero, pode ser juros, IOF, anuidade ou compra que a Pluggy não mandou: confira o PDF. Pagamento da fatura aparece como `nao_conta_como_gasto`.
 - **Mês:** a Pluggy só diz a fatura de cada compra depois do vencimento. Até lá vale a data de fechamento, com um aviso. Parcela a partir da segunda pode vir datada no vencimento ou no dia da compra: entra na fatura fechada enquanto couber no total do banco, uma por compra, marcada como `mes_provavel`, e sai da seguinte.

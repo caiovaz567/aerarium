@@ -565,6 +565,14 @@ type Comparison = {
     launched: Launched | null
   }[]
   onlyInApp: Launched[]
+  expected: {
+    name: string
+    amount: number
+    number: number
+    totalInstallments: number
+    launched: Launched | null
+  }[]
+  unexplained: number | null
   purchases: number
   refunds: number
   difference: number | null
@@ -730,9 +738,13 @@ export async function bill(
     avisos.push('O banco não mandou o total desta fatura fechada.')
   if (isOpen)
     avisos.push('A fatura está aberta: o total ainda muda até fechar.')
-  if (result.difference)
+  if (result.expected.length)
     avisos.push(
-      'A soma das compras não bate com o total da fatura. Pode ser juros, IOF, anuidade ou compra que a Pluggy não mandou. Confira o PDF do banco.',
+      'O banco ainda não mandou algumas parcelas desta fatura. Calculei as esperadas pela fatura anterior (parcelas_esperadas). Elas não entram na soma e costumam chegar depois do vencimento.',
+    )
+  if (result.unexplained)
+    avisos.push(
+      'Mesmo com as parcelas esperadas, a soma não bate com o total da fatura. Pode ser juros, IOF, anuidade ou compra que a Pluggy não mandou. Confira o PDF do banco.',
     )
   if (result.lines.length > MAX_LINES)
     avisos.push(`Mostrei as primeiras ${MAX_LINES} linhas.`)
@@ -750,6 +762,7 @@ export async function bill(
         soma_das_compras: result.purchases,
         estornos: result.refunds,
         falta_explicar: result.difference,
+        falta_explicar_com_parcelas_esperadas: result.unexplained,
         vencimento:
           closed?.dueDate ??
           (input.mes === open ? account.dueDate : null) ??
@@ -787,6 +800,12 @@ export async function bill(
                 ? 'lancado'
                 : 'lancado_em_outro_mes',
         no_aerarium: line.launched && launchedOut(line.launched),
+      })),
+      parcelas_esperadas: result.expected.map((part) => ({
+        descricao: rules.hideDocuments(part.name),
+        valor: part.amount,
+        parcela: `${part.number}/${part.totalInstallments}`,
+        no_aerarium: part.launched && launchedOut(part.launched),
       })),
       so_no_aerarium: result.onlyInApp.map(launchedOut),
       outros_gastos_sem_detalhe: invoice?.otherAmount ?? 0,

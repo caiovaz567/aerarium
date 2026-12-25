@@ -313,6 +313,88 @@ describe('fatura do banco contra o que foi lançado', () => {
     })
   })
 
+  describe('parcelas que o banco ainda não mandou', () => {
+    // As PicPay did: November came whole, December without its installments.
+    const nov = { ...bill, id: 'bill-nov', dueDate: isoDate('2026-11-27') }
+    const part = (name: string, amount: number, number: number, of: number) =>
+      tx(name, amount, '2026-11-09', {
+        installmentNumber: number,
+        totalInstallments: of,
+        billId: 'bill-nov',
+      })
+    const november = [
+      part('SHOPEE PARC 07/12', 41666, 7, 12),
+      part('CURSO 04/10', 14500, 4, 10),
+      part('ACABOU 02/02', 900, 2, 2),
+      tx('a vista', 700, '2026-11-08', { billId: 'bill-nov' }),
+      tx('estorno', -700, '2026-11-08', { billId: 'bill-nov' }),
+    ]
+    const see = (
+      ref: string,
+      transactions: BankTransaction[],
+      app: Partial<BillState> = {},
+    ) =>
+      compareBill(
+        state(app),
+        {
+          account,
+          transactions,
+          bills: [nov, { ...bill, total: cents(70000) }],
+        },
+        month(ref),
+      )
+
+    it('saem da fatura anterior e explicam a diferença, sem entrar na soma', () => {
+      const result = see(
+        '2026-12',
+        [...november, tx('mercado', 13000, '2026-12-10')],
+        {
+          plans: [
+            plan({
+              id: 'ipad',
+              installmentAmount: cents(41666),
+              totalInstallments: 7,
+              firstMonth: month('2026-09'),
+            }),
+          ],
+        },
+      )
+      expect(
+        result.expected.map((item) => [
+          item.name,
+          item.number,
+          item.totalInstallments,
+          item.launched?.id ?? null,
+        ]),
+      ).toEqual([
+        ['SHOPEE', 8, 12, 'ipad'],
+        ['CURSO', 5, 10, null],
+      ])
+      expect(result).toMatchObject({
+        purchases: 13000,
+        difference: 57000,
+        unexplained: 57000 - 41666 - 14500,
+      })
+      expect(result.lines).toHaveLength(1)
+      expect(result.onlyInApp).toEqual([])
+    })
+
+    it('a que já chegou não é esperada; a fatura aberta conta duas adiante', () => {
+      const sent = tx('SHOPEE PARC 08/12', 41670, '2026-12-09', {
+        installmentNumber: 8,
+        totalInstallments: 12,
+      })
+      const december = see('2026-12', [...november, sent])
+      expect(december.expected.map((item) => item.name)).toEqual(['CURSO'])
+      const january = see('2027-01', [...november, sent])
+      expect(january.expected.map((item) => [item.name, item.number])).toEqual([
+        ['SHOPEE', 9],
+        ['CURSO', 6],
+      ])
+      expect(january.unexplained).toBeNull()
+    })
+  })
+
   it('a fatura aberta sai do vencimento do banco, ou do fechamento', () => {
     const today = isoDate('2026-12-21')
     expect(openBillMonth(account, card, today)).toBe('2026-12')

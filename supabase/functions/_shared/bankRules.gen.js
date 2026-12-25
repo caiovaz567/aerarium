@@ -3782,7 +3782,7 @@ function openBillMonth(account, card, today, nextMonth = false) {
 }
 var lineKind = (item) => item.amount > 0 ? "purchase" : PAYMENT.test(normalizeText(item.description)) ? "payment" : "refund";
 /** The same purchase in installments: only one of them goes in each bill. */
-var planKey = (item) => `${normalizeText(purchaseText(item.description))}|${item.totalInstallments}`;
+var samePlan = (a, b) => a.totalInstallments === b.totalInstallments && Math.abs(a.amount - b.amount) <= 10 && normalizeText(purchaseText(a.description)) === normalizeText(purchaseText(b.description));
 /**
 * What is in the bill of `month`. The bank only names the bill of each line
 * once it is due; until then the date says. But an installment after the first
@@ -3806,7 +3806,7 @@ function placeLines(state, bank, month, back = 2) {
 		bill
 	};
 	let room = bill.total - sumMoney(lines.filter((line) => lineKind(line.item) !== "payment").map((line) => line.item.amount));
-	const plans = new Set(lines.filter((line) => (line.item.totalInstallments ?? 1) > 1).map((line) => planKey(line.item)));
+	const plans = lines.map((line) => line.item).filter((item) => (item.totalInstallments ?? 1) > 1);
 	const late = mine.filter((item) => {
 		const number = item.installmentNumber ?? 1;
 		if (number < 2 || item.amount <= 0 || named(item)) return false;
@@ -3815,8 +3815,8 @@ function placeLines(state, bank, month, back = 2) {
 		return target === addMonths(month, 1) && monthOf(day) <= monthOf(bill.dueDate) || target < month && addMonths(target, number - 1) === month;
 	}).sort((a, b) => a.installmentNumber - b.installmentNumber);
 	for (const item of late) {
-		if (item.amount > room || plans.has(planKey(item))) continue;
-		plans.add(planKey(item));
+		if (item.amount > room || plans.some((other) => samePlan(item, other))) continue;
+		plans.push(item);
 		room -= item.amount;
 		lines.push({
 			item,
@@ -3827,6 +3827,28 @@ function placeLines(state, bank, month, back = 2) {
 		lines,
 		bill
 	};
+}
+/**
+* The installments this bill should have, from the ones in the bill before
+* (and the ones that one was still missing), without those already here.
+*/
+function expectedParts(state, bank, month, back = 1) {
+	const previous = addMonths(month, -1);
+	const before = [...placeLines(state, bank, previous).lines.map((line) => line.item), ...back > 0 ? expectedParts(state, bank, previous, back - 1) : []];
+	const here = placeLines(state, bank, month).lines.map((line) => line.item);
+	return before.flatMap((item) => {
+		const number = (item.installmentNumber ?? 1) + 1;
+		if (item.amount <= 0 || number > (item.totalInstallments ?? 1)) return [];
+		const sent = here.findIndex((other) => samePlan(item, other));
+		if (sent >= 0) {
+			here.splice(sent, 1);
+			return [];
+		}
+		return [{
+			...item,
+			installmentNumber: number
+		}];
+	});
 }
 function compareBill(state, bank, month) {
 	const { card } = state;
@@ -3904,13 +3926,26 @@ function compareBill(state, bank, month) {
 		used.add(launched);
 		found.set(line.id, launched);
 	}
+	const expected = expectedParts(state, bank, month).map((item) => {
+		const launched = free(installments, (one) => Math.abs(one.amount - item.amount) <= 10) ?? null;
+		if (launched) used.add(launched);
+		return {
+			name: purchaseText(bankText(item.description)),
+			amount: item.amount,
+			number: item.installmentNumber,
+			totalInstallments: item.totalInstallments,
+			launched
+		};
+	});
 	const purchases = sumMoney(lines.filter((item) => item.kind === "purchase").map((item) => item.amount));
 	const refunds = cents(-sumMoney(lines.filter((item) => item.kind === "refund").map((item) => item.amount)));
+	const difference = bill ? cents(bill.total - purchases + refunds) : null;
 	return {
 		lines: lines.map((line) => ({
 			...line,
 			launched: found.get(line.id) ?? null
 		})),
+		expected,
 		onlyInApp: [
 			...inMonth,
 			...installments,
@@ -3919,7 +3954,8 @@ function compareBill(state, bank, month) {
 		bill,
 		purchases,
 		refunds,
-		difference: bill ? cents(bill.total - purchases + refunds) : null
+		difference,
+		unexplained: difference === null ? null : cents(difference - sumMoney(expected.map((item) => item.amount)))
 	};
 }
 //#endregion

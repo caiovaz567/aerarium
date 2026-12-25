@@ -130,6 +130,13 @@ Deno.test('MCP • bank tools with a fictitious Pluggy, rollback', async (t) => 
             purchase('MERCADO', 80, -21, inBill('alfa')),
             purchase(`PIX ${CPF}`, 120, -19, inBill('alfa')),
             purchase('PAGAMENTO RECEBIDO', -500, -18, inBill('alfa')),
+            purchase('CURSO 01/03', 50, -17, {
+              creditCardMetadata: {
+                billId: 'bill-alfa',
+                installmentNumber: 1,
+                totalInstallments: 3,
+              },
+            }),
             purchase('PADARIA', 9.9, -1, { status: 'PENDING' }),
             // Bought a long time ago: never imported by looking at a bill.
             purchase('ANTIGA', 11, -200),
@@ -267,12 +274,13 @@ Deno.test('MCP • bank tools with a fictitious Pluggy, rollback', async (t) => 
             ['MERCADO', 8000, 'lancado'],
             ['PIX [número oculto]', 12000, 'so_no_banco'],
             ['PAGAMENTO RECEBIDO', -50000, 'nao_conta_como_gasto'],
+            ['CURSO 01/03', 5000, 'so_no_banco'],
           ],
         )
         assert.equal(bill.banco.situacao, 'fechada')
         assert.equal(bill.banco.total, 30000)
-        assert.equal(bill.banco.soma_das_compras, 20000)
-        assert.equal(bill.banco.falta_explicar, 10000)
+        assert.equal(bill.banco.soma_das_compras, 25000)
+        assert.equal(bill.banco.falta_explicar, 5000)
         assert.equal(bill.banco.limite_disponivel, 123456)
         assert.equal(bill.banco.vencimento, closedDue)
         assert.deepEqual(
@@ -288,13 +296,24 @@ Deno.test('MCP • bank tools with a fictitious Pluggy, rollback', async (t) => 
         assert.equal(open.banco.total, null)
         assert.equal(open.lancamentos[0].pendente, true)
         assert.equal(open.divisao, null)
+        assert.deepEqual(
+          open.parcelas_esperadas.map(
+            (part: { descricao: string; parcela: string; valor: number }) => [
+              part.descricao,
+              part.parcela,
+              part.valor,
+            ],
+          ),
+          [['CURSO', '2/3', 5000]],
+        )
         assert.equal((await expenses()).length, 2)
       })
 
       await t.step('Sync: one bank failing does not stop another', async () => {
         const done = await use('sincronizar_pluggy', syncArgs)
         assert.equal(done.contas_sincronizadas, 1)
-        assert.equal(done.transacoes_novas, 2)
+        // Two purchases and one plan.
+        assert.equal(done.transacoes_novas, 3)
         assert.equal(done.transacoes_atualizadas, 1)
         const of = (name: string) =>
           done.contas.find((c: { contas: string[] }) => c.contas.includes(name))
@@ -482,7 +501,7 @@ Deno.test('MCP • bank tools with a fictitious Pluggy, rollback', async (t) => 
           audit.some(
             (row) =>
               row.operation === 'sincronizar_pluggy' &&
-              row.after_state?.novas === 2,
+              row.after_state?.novas === 3,
           ),
         )
         assert.ok(!JSON.stringify(audit).includes(CPF))
