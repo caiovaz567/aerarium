@@ -173,7 +173,7 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
             (await rpc('tools/list', {}, reader)).result.tools.length,
             6,
           )
-          assert.equal((await rpc('tools/list')).result.tools.length, 15)
+          assert.equal((await rpc('tools/list')).result.tools.length, 16)
           assert.equal(
             (await rpc('tools/call', { name: 'constructor' })).error.code,
             -32602,
@@ -593,6 +593,110 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
           audited.before_state.occurred_at,
           audited.after_state.occurred_at,
         )
+      })
+      await t.step('A card’s name and days', async () => {
+        await sql`update private.mcp_limits set hits=0`
+        const name = 'editar_cartao'
+        const args = { cartao_id: card.id, confirmado: true }
+        const saved = async () =>
+          (await use('cadastros')).cartoes.find(
+            (item: { id: string }) => item.id === card.id,
+          )
+        // Everything but the card itself.
+        const rest = async () =>
+          JSON.stringify([
+            await sql`select * from public.invoices where user_id=${user} order by id`,
+            await sql`select * from public.invoice_expenses where user_id=${user} order by id`,
+            await sql`select * from public.subscriptions where user_id=${user} order by id`,
+            await sql`select * from public.bank_accounts where user_id=${user} order by id`,
+            await sql`select * from public.cards where user_id<>${user} or id<>${card.id} order by id`,
+          ])
+        await sql`update public.cards set closing_day=25,due_day=3 where id=${card.id}`
+        await sql`insert into public.subscriptions(user_id,card_id,name,amount,charge_day,started_on,first_month)
+ values(${user},${card.id},'Assinatura',10,25,'2026-10-25','2026-11-01')`
+        const before = await rest()
+
+        for (const [extra, message] of [
+          [{}, /Informe o que editar/],
+          [{ dia_fechamento: 0 }, /dia_fechamento: use um dia de 1 a 31/],
+          [{ dia_vencimento: 32 }, /dia_vencimento: use um dia de 1 a 31/],
+          [{ dia_vencimento: 1.5 }, /de 1 a 31/],
+          [{ nome: '  ' }, /nome/],
+          [{ nome: 'x'.repeat(61) }, /nome/],
+          [{ dia_vencimento: 4, confirmado: false }, /confirmado/],
+          [{ dia_vencimento: 4, cartao_id: foreign.id }, /não encontrado/],
+        ] as const)
+          assert.match(
+            await use(name, { ...args, ...extra }, token, true),
+            message,
+          )
+        await use(name, { ...args, dia_vencimento: 4 }, reader, true)
+        const start = await saved()
+        assert.deepEqual([start.fechamento, start.vencimento], [25, 3])
+
+        const change = {
+          ...args,
+          dia_fechamento: 26,
+          dia_vencimento: 4,
+          chave_idempotencia: 'cartao',
+        }
+        const done = await use(name, change)
+        assert.deepEqual(done.antes, {
+          nome: start.nome,
+          fechamento: 25,
+          vencimento: 3,
+        })
+        assert.deepEqual(done.depois, {
+          nome: start.nome,
+          fechamento: 26,
+          vencimento: 4,
+        })
+        assert.match(done.avisos.join(' '), /assinaturas/)
+        // One field leaves the others, and a repeated call changes nothing.
+        await use(name, { ...args, dia_vencimento: 5 })
+        assert.deepEqual(await use(name, change), done)
+        assert.deepEqual(await saved(), {
+          ...start,
+          fechamento: 26,
+          vencimento: 5,
+        })
+        await use(name, { ...args, nome: ' Novo nome ' })
+        assert.deepEqual(await saved(), {
+          ...start,
+          nome: 'Novo nome',
+          fechamento: 26,
+          vencimento: 5,
+        })
+        assert.match(
+          (await use(name, { ...args, dia_vencimento: 5 })).avisos.join(' '),
+          /já estava assim/,
+        )
+        // Due after it closes: the invoice of a purchase moves, and it is told.
+        await sql`update public.user_settings set due_next_month=true where user_id=${user}`
+        await sql`update public.cards set auto_debit=true where id=${card.id}`
+        const flipped = (
+          await use(name, { ...args, dia_vencimento: 28 })
+        ).avisos.join(' ')
+        assert.match(flipped, /uma compra de hoje cai na fatura/)
+        assert.match(flipped, /débito automático/)
+        assert.equal(await rest(), before)
+
+        const history =
+          await sql`select token_id,at,before_state,after_state from private.mcp_audit
+ where user_id=${user} and operation=${name} and outcome='ok' order by id`
+        assert.equal(history.length, 5)
+        assert.equal(history[0].token_id, selector(token))
+        assert.deepEqual(
+          [history[0].before_state, history[0].after_state].map((state) => [
+            state.closing_day,
+            state.due_day,
+          ]),
+          [
+            [25, 3],
+            [26, 4],
+          ],
+        )
+        assert.ok(!JSON.stringify(history).includes('Novo nome'))
       })
       await t.step('Shared IP and token limits', async () => {
         await sql`update private.mcp_limits set hits=60,minute=now()+interval '1 minute' where bucket=${hash('token:' + selector(token))}`

@@ -22,6 +22,7 @@ import {
   type Context,
 } from './bank.ts'
 import { adjustTotal, totalInput } from './bankTotal.ts'
+import { cardInput, editCard } from './card.ts'
 import { createMonth, monthInput } from './month.ts'
 import { convertInput, convertToPlan, createPlan, planInput } from './plan.ts'
 import { create, edit, pay, remove, insertEntry, changeEntry } from './write.ts'
@@ -70,7 +71,9 @@ function tool<T extends z.ZodObject>(
         const field = result.error.issues[0].path[0]
         throw new InputError(
           typeof field === 'string' && properties.includes(field)
-            ? 'Confira o campo ' + field + '.'
+            ? 'Confira o campo ' +
+                field +
+                (field.startsWith('dia_') ? ': use um dia de 1 a 31.' : '.')
             : 'Confira os campos e remova parâmetros extras.',
         )
       }
@@ -137,6 +140,12 @@ export const tools = {
     'Corrige à mão o total do banco de uma fatura, quando o da Pluggy está atrasado. Só muda a divisão: não cria, edita nem remove lançamento, e o total da Pluggy fica guardado. Confirme antes o cartão, o mês e o total que a pessoa vê no app do banco, e nunca calcule esse total por conta própria. total null desfaz e volta ao da Pluggy. O ajuste sai sozinho quando o banco mandar o mesmo valor.',
     totalInput,
     adjustTotal,
+  ),
+  editar_cartao: tool(
+    'write',
+    'Corrige o cadastro de um cartão: nome, dia de fechamento ou dia de vencimento. Muda só o que for enviado, e nunca lançamentos, faturas já criadas nem a ligação com o banco. Os dias valem daqui pra frente. Confirme antes o cartão e os valores novos, mostre antes e depois e repasse os avisos.',
+    cardInput,
+    editCard,
   ),
   criar_mes: tool(
     'write',

@@ -15,7 +15,7 @@ export {
   hideDocuments,
   openBillMonth,
 } from '../../../../src/domain/bankBill'
-export { dueDate } from '../../../../src/domain/cardDates'
+export { dueDate, invoiceMonthForCard } from '../../../../src/domain/cardDates'
 import { dateInSaoPaulo } from '../../../../src/domain/months'
 export { invoiceTotals } from '../../../../src/domain/invoices'
 export {

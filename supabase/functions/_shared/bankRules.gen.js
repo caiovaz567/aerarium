@@ -5280,4 +5280,4 @@ function buildLaunch(finance, input, newId = () => crypto.randomUUID()) {
 //#region supabase/functions/_shared/bankRules/entry.ts
 var today = () => dateInSaoPaulo(/* @__PURE__ */ new Date());
 //#endregion
-export { bankOps, billMonth, buildLaunch, buildNewMonth, compareBill, createMonths, dueDate, hideDocuments, importInput, importSummary, invoiceTotals, loadFinance, monthsUntil, openBillMonth, planSync, syncFrom, today, withClient };
+export { bankOps, billMonth, buildLaunch, buildNewMonth, compareBill, createMonths, dueDate, hideDocuments, importInput, importSummary, invoiceMonthForCard, invoiceTotals, loadFinance, monthsUntil, openBillMonth, planSync, syncFrom, today, withClient };
