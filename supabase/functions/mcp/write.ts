@@ -1,4 +1,6 @@
 import { z } from 'npm:zod@4.1.12'
+import * as rules from '../_shared/bankRules.gen.js'
+import { dateProblem } from '../_shared/entryDate.ts'
 import { hash, uuid, type Tx } from '../_shared/mcpSecurity.ts'
 import { ensureMonth } from './month.ts'
 import { checkReferences, InputError, month, summary } from './read.ts'
@@ -27,6 +29,14 @@ export const descricao = z
   .refine((value) => !value.includes(String.fromCharCode(0)))
 export const de_quem = z.enum(['eu', 'pai'])
 const categoria_id = uuid.nullable().optional()
+// Checked by `checkDate`, which says what is wrong with it.
+const data = z
+  .string()
+  .meta({ format: 'date' })
+  .describe(
+    'Dia da compra ou conta em AAAA-MM-DD. Não muda o mês nem a fatura: quem manda é mes',
+  )
+  .optional()
 export const create = z.strictObject({
   ...confirmed,
   tipo,
@@ -35,6 +45,7 @@ export const create = z.strictObject({
   cartao_id: uuid.optional(),
   categoria_id,
   de_quem,
+  data,
   criar_mes_se_nao_existir: z
     .boolean()
     .default(false)
@@ -48,6 +59,7 @@ export const edit = z.strictObject({
   descricao: descricao.optional(),
   categoria_id,
   de_quem: de_quem.optional(),
+  data,
 })
 export const remove = z.strictObject({
   ...common,
@@ -62,6 +74,26 @@ export const pay = z.strictObject({
 })
 
 type Row = Record<string, unknown>
+
+const today = () => rules.today() as string
+/** The day in São Paulo of an instant the database gave. */
+const dayOf = (at: unknown) =>
+  at instanceof Date
+    ? at.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+    : null
+
+/** Only purchases and bills keep a day; incomes only have their month. */
+function checkDate(tipo: string, value: string | undefined) {
+  if (value === undefined) return
+  if (tipo !== 'compra' && tipo !== 'conta')
+    throw new InputError(
+      'Só compra e conta têm data. Entrada, repasse e parcelado têm só o mês.',
+    )
+  const problem = dateProblem(value, today())
+  if (problem) throw new InputError(problem)
+}
+/** A bill keeps an instant, not a day: noon stands for a day with no time. */
+const noon = (day: string) => new Date(day + 'T12:00:00-03:00')
 function snapshot(row?: Row) {
   if (!row) return null
   // Never persist free text, notes or bank identifiers in the audit trail.
@@ -76,6 +108,8 @@ function snapshot(row?: Row) {
     paid: row.paid,
     paid_on: row.paid_on,
     for_other: row.for_other,
+    spent_on: row.spent_on,
+    occurred_at: row.occurred_at,
     kind: row.kind,
     installment_amount: row.installment_amount,
     final_adjustment: row.final_adjustment,
@@ -113,6 +147,7 @@ export async function insertEntry(
   user: string,
   input: z.infer<typeof create>,
 ) {
+  checkDate(input.tipo, input.data)
   // In the same transaction: a launch that fails leaves no month behind.
   const { criados } = input.criar_mes_se_nao_existir
     ? await ensureMonth(sql, user, input.mes)
@@ -130,6 +165,8 @@ export async function insertEntry(
       'Use pai para compras dele ou repasse e eu para conta ou entrada.',
     )
   const amount = sql`${valor}::numeric/100`
+  // Today keeps the time of the launch; another day has no known time.
+  const day = input.data === today() ? undefined : input.data
   let row
   if (tipo === 'compra') {
     await refuseBankCard(sql, user, cartao_id!)
@@ -139,12 +176,13 @@ export async function insertEntry(
       await sql`select id from public.invoices where user_id=${user} and month_id=${monthId} and card_id=${cartao_id!} and not paid for update`
     if (!invoice) throw new InputError('Fatura indisponível ou já paga.')
     ;[row] =
-      await sql`insert into public.invoice_expenses(user_id,invoice_id,description,amount,category_id,for_other,occurred_at)
-    values(${user},${invoice.id},${descricao},${amount},${categoria_id ?? null},${isFather},now()) returning *`
+      await sql`insert into public.invoice_expenses(user_id,invoice_id,description,amount,category_id,for_other,spent_on,occurred_at)
+    values(${user},${invoice.id},${descricao},${amount},${categoria_id ?? null},${isFather},
+    ${day ?? today()}::date,${day ? null : sql`now()`}) returning *`
   } else if (tipo === 'conta') {
     ;[row] =
       await sql`insert into public.bills(user_id,month_id,description,amount,category_id,occurred_at,sort_order)
-    select ${user},${monthId},${descricao},${amount},${categoria_id ?? null},now(),coalesce(max(sort_order),-1)+1
+    select ${user},${monthId},${descricao},${amount},${categoria_id ?? null},${day ? noon(day) : sql`now()`},coalesce(max(sort_order),-1)+1
     from public.bills where user_id=${user} and month_id=${monthId} returning *`
   } else {
     if (categoria_id) throw new InputError('Categoria só vale para saídas.')
@@ -180,6 +218,7 @@ async function changePlan(
   action: 'edit' | 'remove',
 ) {
   const { id, mes } = input
+  if ('data' in input) checkDate('parcelado', input.data)
   const [before] = await sql`select * from public.installment_plans
  where id=${id} and user_id=${user} and person_id is null for update`
   const [schedule] = await sql`select count(*)::int as count,
@@ -238,6 +277,14 @@ async function changePlan(
   }
 }
 
+/** The new day. The time is only known, and kept, when the day is the same. */
+function datePatch(tipo: string, day: string, before: Row) {
+  const same = dayOf(before.occurred_at) === day
+  if (tipo === 'conta')
+    return { occurred_at: same ? before.occurred_at : noon(day) }
+  return { spent_on: day, ...(!same && { occurred_at: null }) }
+}
+
 export async function changeEntry(
   sql: Tx,
   user: string,
@@ -289,6 +336,10 @@ export async function changeEntry(
     ;[after] = await sql`update ${table} set paid=true ${where}`
   } else {
     const changes = input as z.infer<typeof edit>
+    checkDate(tipo, changes.data)
+    // The app moves a bank purchase to another invoice by its day.
+    if (changes.data && before.external_id)
+      throw new InputError('Esta compra veio do banco, com a data dele.')
     if (changes.de_quem && tipo !== 'compra')
       throw new InputError('Só compras podem trocar de pessoa.')
     if (changes.de_quem === 'pai') await father(sql, user)
@@ -315,6 +366,7 @@ export async function changeEntry(
         category_id: changes.categoria_id,
       }),
       ...(changes.de_quem && { for_other: changes.de_quem === 'pai' }),
+      ...(changes.data && datePatch(tipo, changes.data, before)),
     }
     if (!Object.keys(patch).length)
       throw new InputError('Informe o que editar.')

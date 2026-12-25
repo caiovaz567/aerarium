@@ -451,6 +451,147 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
           assert.equal((await balance()).pai_deve, 951)
         },
       )
+      await t.step('The day of a launch, apart from its month', async () => {
+        // This step alone is close to the limit of calls in a minute.
+        await sql`update private.mcp_limits set hits=0`
+        const now = new Date()
+        const dayAt = (days: number) =>
+          new Date(now.getTime() + days * 86_400_000).toLocaleDateString(
+            'en-CA',
+            { timeZone: 'America/Sao_Paulo' },
+          )
+        const today = dayAt(0),
+          past = dayAt(-22),
+          older = dayAt(-40)
+        // A month still open: the one above is paid.
+        const open = '2026-11'
+        await sql`insert into public.months(user_id,ref) values(${user},'2026-11-01')`
+        const base = {
+          ...purchase,
+          mes: open,
+          chave_idempotencia: undefined,
+        }
+        const find = async (id: string) =>
+          (await use(list, { mes: open })).lancamentos.find(
+            (item: { id: string }) => item.id === id,
+          )
+        const stored = async (id: string) =>
+          (
+            await sql`select spent_on::text as day,occurred_at as at,invoice_id,amount,description,category_id,for_other
+ from public.invoice_expenses where id=${id}`
+          )[0]
+
+        // Without a date, as before: today, with the time.
+        const plain = await use(create, base)
+        assert.equal((await find(plain.id)).data, today)
+        assert.ok((await stored(plain.id)).at)
+        const same = await use(create, { ...base, data: today })
+        assert.ok((await stored(same.id)).at)
+
+        // A past day: only the day, in the month and invoice asked for.
+        const dated = {
+          ...base,
+          data: past,
+          chave_idempotencia: 'data-passada',
+        }
+        const made = await use(create, dated)
+        assert.deepEqual(await use(create, dated), made)
+        await use(create, { ...dated, data: older }, token, true)
+        const row = await find(made.id)
+        assert.equal(row.data, past)
+        assert.equal(row.mes, open)
+        const before = await stored(made.id)
+        assert.equal(before.at, null)
+        assert.equal(before.invoice_id, (await stored(plain.id)).invoice_id)
+        const total = await use('resumo_mensal', { mes: open })
+
+        // Changing the day changes nothing else.
+        const change = {
+          id: plain.id,
+          tipo: 'compra',
+          mes: open,
+          data: older,
+          confirmado: true,
+        }
+        const original = await stored(plain.id)
+        await use(edit, change)
+        assert.deepEqual(await stored(plain.id), {
+          ...original,
+          day: older,
+          at: null,
+        })
+        assert.deepEqual(await use('resumo_mensal', { mes: open }), total)
+        // The same day keeps the time; another field keeps the day.
+        const timed = await stored(same.id)
+        await use(edit, { ...change, id: same.id, data: today })
+        assert.deepEqual(await stored(same.id), timed)
+        await use(edit, { ...change, data: undefined, valor: 1000 })
+        assert.equal((await stored(plain.id)).day, older)
+        // Newest day first.
+        assert.deepEqual(
+          (await use(list, { mes: open, cartao_id: card.id })).lancamentos.map(
+            (item: { id: string }) => item.id,
+          ),
+          [same.id, made.id, plain.id],
+        )
+
+        // A bill has a day too; an income only its month.
+        const bill = await use(create, {
+          ...base,
+          tipo: 'conta',
+          cartao_id: undefined,
+          data: past,
+        })
+        assert.equal((await find(bill.id)).data, past)
+        await use(edit, { ...change, id: bill.id, tipo: 'conta' })
+        assert.equal((await find(bill.id)).data, older)
+        const income = {
+          mes: open,
+          tipo: 'entrada',
+          descricao: 'Entrada',
+          valor: 100,
+          de_quem: 'eu',
+          confirmado: true,
+        }
+        assert.match(
+          await use(create, { ...income, data: past }, token, true),
+          /têm data/,
+        )
+        assert.equal((await find((await use(create, income)).id)).data, null)
+
+        for (const [data, message] of [
+          ['03/12/2026', /AAAA-MM-DD/],
+          ['2026-02-30', /não existe/],
+          [dayAt(-800), /fora do intervalo/],
+          [dayAt(40), /fora do intervalo/],
+        ] as const) {
+          assert.match(
+            await use(create, { ...base, data }, token, true),
+            message,
+          )
+          assert.match(
+            await use(edit, { ...change, data }, token, true),
+            message,
+          )
+        }
+        assert.equal((await stored(plain.id)).day, older)
+
+        // A purchase from the bank keeps the bank's day.
+        await sql`update public.invoice_expenses set external_id='tx-data' where id=${made.id}`
+        assert.match(
+          await use(edit, { ...change, id: made.id }, token, true),
+          /veio do banco/,
+        )
+
+        const [audited] =
+          await sql`select fields,before_state,after_state from private.mcp_audit
+ where user_id=${user} and operation=${edit} and after_state->>'id'=${bill.id}`
+        assert.ok(audited.fields.includes('data'))
+        assert.notEqual(
+          audited.before_state.occurred_at,
+          audited.after_state.occurred_at,
+        )
+      })
       await t.step('Shared IP and token limits', async () => {
         await sql`update private.mcp_limits set hits=60,minute=now()+interval '1 minute' where bucket=${hash('token:' + selector(token))}`
         assert.equal((await send({})).status, 429)

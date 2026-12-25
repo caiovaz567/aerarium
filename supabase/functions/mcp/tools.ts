@@ -100,7 +100,7 @@ export const tools = {
   ),
   listar_lancamentos: tool(
     'read',
-    'Compras, parcelas, contas, entradas, sobras e repasses. Uma parcela traz parcela (atual, total e o que falta pagar), e o id dela é o do parcelado, o mesmo em todos os meses. Filtre por mês, cartão, categoria ou pessoa. Página inicial 1.',
+    'Compras, parcelas, contas, entradas, sobras e repasses. data é o dia da compra ou da conta (nula nos outros). Uma parcela traz parcela (atual, total e o que falta pagar), e o id dela é o do parcelado, o mesmo em todos os meses. Filtre por mês, cartão, categoria ou pessoa. Página inicial 1.',
     filters,
     async (s, u, i) => ({ data: await entries(s, u, i) }),
   ),
@@ -151,13 +151,13 @@ export const tools = {
   ),
   criar_lancamento: tool(
     'write',
-    'Compra exige cartao_id e de_quem eu ou pai. Conta ou entrada usa eu. Devolução do Pai usa repasse e pai. Nunca lance pagamento de fatura como gasto, nem parcela (use criar_parcelado). Use mês cadastrado ou, se a pessoa confirmar o mês novo, criar_mes_se_nao_existir: cria o mês (como criar_mes) e lança, ou não faz nada.',
+    'Compra exige cartao_id e de_quem eu ou pai. Conta ou entrada usa eu. Devolução do Pai usa repasse e pai. Nunca lance pagamento de fatura como gasto, nem parcela (use criar_parcelado). Compra ou conta aceita data: ao lançar a partir da fatura do banco, mande a data do banco; sem ela, vale hoje. Use mês cadastrado ou, se a pessoa confirmar o mês novo, criar_mes_se_nao_existir: cria o mês (como criar_mes) e lança, ou não faz nada.',
     create,
     insertEntry,
   ),
   editar_lancamento: tool(
     'write',
-    'Altere valor, descrição, categoria ou de_quem de uma compra. Conta aceita valor, descrição e categoria. Entrada aceita valor e descrição. Repasse aceita descrição. Parcelado aceita descrição, categoria e de_quem, com um mes em que ele tem parcela, e muda em todos os meses: para outro valor, parcelas, cartão ou mês, remova e crie de novo.',
+    'Altere valor, descrição, categoria, data ou de_quem de uma compra. Conta aceita valor, descrição, categoria e data. A data não muda o mês nem a fatura. Entrada aceita valor e descrição. Repasse aceita descrição. Parcelado aceita descrição, categoria e de_quem, com um mes em que ele tem parcela, e muda em todos os meses: para outro valor, parcelas, cartão ou mês, remova e crie de novo.',
     edit,
     (s, u, i) => changeEntry(s, u, i, 'edit'),
   ),

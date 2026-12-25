@@ -127,26 +127,26 @@ export async function entries(
  ), entries as (
  select e.id,'compra' as tipo,i.month_id,i.card_id,e.category_id,e.description,e.amount,i.paid,
  case when e.person_id is not null then 'outra_pessoa' when e.for_other then 'pai' else 'eu' end as who,
- e.created_at,e.external_id is not null as imported,e.note,
+ e.created_at,e.spent_on as day,e.external_id is not null as imported,e.note,
  null::int as number,null::int as total,null::int as unpaid,null::numeric as owed
  from public.invoice_expenses e join public.invoices i on i.id=e.invoice_id and i.user_id=e.user_id
  where e.user_id=${user}
  union all
- select id,'conta',month_id,null,category_id,description,amount,paid,'eu',created_at,false,null,null,null,null,null
+ select id,'conta',month_id,null,category_id,description,amount,paid,'eu',created_at,(occurred_at at time zone 'America/Sao_Paulo')::date,false,null,null,null,null,null
  from public.bills where user_id=${user}
  union all
  select n.id,case n.kind when 'from_other' then 'repasse' when 'carryover' then 'sobra' else 'entrada' end,
  n.month_id,i.card_id,null,n.description,n.amount,null,
- case when n.person_id is not null then 'outra_pessoa' when n.kind='from_other' then 'pai' else 'eu' end,n.created_at,false,null,null,null,null,null
+ case when n.person_id is not null then 'outra_pessoa' when n.kind='from_other' then 'pai' else 'eu' end,n.created_at,null,false,null,null,null,null,null
  from public.incomes n left join public.invoices i on i.id=n.invoice_id and i.user_id=n.user_id where n.user_id=${user}
  union all
  select p.id,'parcela',m.id,p.card_id,p.category_id,p.description,s.amount,s.paid,
  case when p.person_id is not null then 'outra_pessoa' when p.for_other then 'pai' else 'eu' end,
- p.created_at,p.external_key is not null,p.note,s.number,s.total_installments,s.unpaid,s.owed
+ p.created_at,null,p.external_key is not null,p.note,s.number,s.total_installments,s.unpaid,s.owed
  from schedule s join public.installment_plans p on p.id=s.plan_id and p.user_id=${user}
  join public.months m on m.ref=s.month and m.user_id=${user}
  )
- select e.id,e.tipo,to_char(m.ref,'YYYY-MM') as mes,e.card_id as cartao_id,e.category_id as categoria_id,
+ select e.id,e.tipo,to_char(m.ref,'YYYY-MM') as mes,to_char(e.day,'YYYY-MM-DD') as data,e.card_id as cartao_id,e.category_id as categoria_id,
  e.description as descricao,e.note as observacao,(e.amount*100)::bigint as valor,e.paid as pago,e.who as de_quem,e.imported as importado,
  e.number,e.total,e.unpaid,(e.owed*100)::bigint as owed
  from entries e join public.months m on m.id=e.month_id and m.user_id=${user}
@@ -154,7 +154,7 @@ export async function entries(
  and (${input.cartao_id ?? null}::uuid is null or e.card_id=${input.cartao_id ?? null})
  and (${input.categoria_id ?? null}::uuid is null or e.category_id=${input.categoria_id ?? null})
  and (${input.de_quem ?? null}::text is null or e.who=${input.de_quem ?? null})
- order by m.ref desc,e.created_at desc,e.tipo,e.id limit ${limite + 1} offset ${(pagina - 1) * limite}`
+ order by m.ref desc,coalesce(e.day,(e.created_at at time zone 'America/Sao_Paulo')::date) desc,e.created_at desc,e.tipo,e.id limit ${limite + 1} offset ${(pagina - 1) * limite}`
   return {
     lancamentos: rows
       .slice(0, limite)
