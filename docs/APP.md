@@ -62,6 +62,12 @@ Tabelas, todas com `user_id` e RLS "cada um só o seu": `cards`, `months`, `inco
 - **Ajustes** (conta no topo e abas com endereço próprio, `/config?aba=`): **Geral** (categorias; baixar JSON; privacidade), **Bancos** (só o dono do Open Finance: cartões do banco, e-mail das 18h, atualizar), **Conta** (formas de entrar, sair, apagar conta em vermelho: Edge Function, digitar APAGAR). O tema (claro, escuro, automático) fica na área principal, não em Ajustes.
 - Excel no cabeçalho. Aviso "Nova versão disponível" quando há deploy.
 
+## Acesso por IA (MCP, 25/12/2026)
+
+Em **Ajustes → Conta → Acesso por IA**, cada pessoa cria, lista e revoga tokens por assistente. O padrão é leitura por 30 dias. Escrita e remoção são permissões independentes. O token só aparece na criação. Veja [instruções, exemplos e recuperação](MCP.md).
+
+A Edge Function `mcp-tokens` valida a sessão do app. A `mcp` recebe JSON-RPC por POST com token pessoal e executa as oito ferramentas sob RLS do dono. O resumo e as faturas usam as views atuais. Compras do Pai usam `for_other`, repasses usam `from_other` sem `person_id`, marcar pago usa os gatilhos. A integração usa meses existentes. A migration `20261225000100_mcp.sql` cria tabelas privadas para tokens, auditoria e limites. A remoção MCP preenche `removed_at` em `bills`, `incomes` ou `invoice_expenses`. A política restritiva esconde as linhas no app. As views e o e-mail também as desconsideram. Testes de integração com rollback no Supabase local em `npm run test:mcp`.
+
 ## Open Finance (Meu Pluggy)
 
 Só para a conta do dono. Compras dos cartões chegam do banco pelo Meu Pluggy (grátis para uso pessoal, até 5 bancos, os dados atualizam uma vez por dia).

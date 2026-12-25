@@ -202,7 +202,7 @@ async function sendFor(owner: string, test: boolean): Promise<number> {
           lower(trim(e.description)) as key, c.name, c.color
         from public.invoice_expenses e
         join public.categories c on c.id = e.category_id and c.user_id = e.user_id
-        where e.user_id = ${owner}
+        where e.user_id = ${owner} and e.removed_at is null
         order by lower(trim(e.description)), e.created_at desc`
     ).map((row) => [row.key, { name: row.name, color: row.color }]),
   )

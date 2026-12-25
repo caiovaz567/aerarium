@@ -435,3 +435,10 @@ verify_jwt = false
 # people checks the session token itself (auth.getUser).
 [functions.people]
 verify_jwt = false
+
+# MCP verifies personal tokens. Token management verifies the Supabase session.
+[functions.mcp]
+verify_jwt = false
+
+[functions.mcp-tokens]
+verify_jwt = false

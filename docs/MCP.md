@@ -1,0 +1,100 @@
+# Aerarium com MCP
+
+O servidor usa [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) sem sessão. Escolha um cliente que aceite URL remota e um cabeçalho Bearer personalizado. Clientes que exigem OAuth precisam de outro fluxo de autenticação. Nenhuma ferramenta executa SQL enviado pelo cliente.
+
+## Criar e revogar um token
+
+1. Entre no Aerarium do ambiente desejado. Abra **Ajustes → Conta → Acesso por IA**.
+2. Dê um nome, escolha a validade e marque só as permissões necessárias. O padrão é leitura por 30 dias. Crie um token por cliente.
+3. Toque em **Criar token** e copie o valor para o gerenciador de segredos do cliente. O valor aparece uma vez. Evite colar em conversa, URL, arquivo versionado ou histórico do terminal.
+4. Para cortar o acesso, volte à mesma tela, confira o nome, a criação, o último uso e a validade. Toque em **Revogar** e **Confirmar**. Para trocar de token, crie outro e revogue o antigo. A revogação vale para novas chamadas e preserva os demais tokens.
+
+Quem tiver o token tem as permissões concedidas. Deixe a confirmação de ferramentas ligada no cliente. Os campos de confirmação representam o que o cliente declara. O servidor não tem acesso à conversa para provar que foi você quem confirmou.
+
+| Escopo   | Ferramentas                                                   | Uso                                           |
+| -------- | ------------------------------------------------------------- | --------------------------------------------- |
+| `read`   | `cadastros`, `resumo_mensal`, `listar_lancamentos`, `faturas` | Consultar apenas a própria conta              |
+| `write`  | `criar_lancamento`, `editar_lancamento`, `marcar_como_pago`   | Registrar após conferir os dados              |
+| `delete` | `remover_lancamento`                                          | Ocultar um lançamento, só após “pode remover” |
+
+Os escopos são independentes. Para a IA consultar os IDs antes de escrever, marque também `read`.
+
+## Conectar
+
+Copie o **Endereço MCP** da tela. Cada ambiente tem seus próprios tokens.
+
+| Ambiente                    | URL depois da instalação                                    |
+| --------------------------- | ----------------------------------------------------------- |
+| Local com dados fictícios   | `http://127.0.0.1:54321/functions/v1/mcp`                   |
+| Desenvolvimento             | `https://idvbrfbudoxvubxpqdzs.supabase.co/functions/v1/mcp` |
+| Produção, só após aprovação | `https://kpzupvajcjhjoarxjcvq.supabase.co/functions/v1/mcp` |
+
+Configure o transporte Streamable HTTP e o cabeçalho `Authorization: Bearer <token>`. Se o cliente tiver um campo próprio para o token Bearer, informe apenas o valor. Use HTTPS fora do Docker local. O cliente manda um POST por mensagem com os cabeçalhos abaixo.
+
+```http
+Authorization: Bearer <token>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+```
+
+Exemplos com dados fictícios. Envie cada linha separadamente. Após a inicialização, inclua `MCP-Protocol-Version` com a versão negociada. As respostas são JSON. Notificações aceitas retornam 202 sem corpo. GET retorna 405.
+
+```jsonl
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"exemplo","version":"1.0"},"capabilities":{}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"ping"}
+{"jsonrpc":"2.0","id":3,"method":"tools/list"}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"cadastros","arguments":{}}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"resumo_mensal","arguments":{"mes":"2026-10"}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"listar_lancamentos","arguments":{"mes":"2026-10","de_quem":"pai","pagina":1,"limite":20}}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"faturas","arguments":{"mes":"2026-10"}}}
+```
+
+Use os IDs e meses de `cadastros`. A lista aceita também `cartao_id` e `categoria_id`, até 100 itens por página. Siga `proxima_pagina` até receber `null`. Os dados ficam em `result.content[0].text`. Verifique `result.isError` antes de interpretar o texto como JSON.
+
+## Escrever com confirmação
+
+**Dinheiro é sempre em centavos inteiros.** R$ 12,34 vira `1234`. Confirme valor, descrição, cartão e mês com o usuário antes de qualquer alteração. Use uma `chave_idempotencia` nova por operação. Se a conexão cair, repita os mesmos argumentos com a mesma chave e o mesmo token. Uma chave já usada com outros dados dá erro. O ID JSON-RPC identifica a mensagem e não evita duplicações.
+
+Exemplos independentes de argumentos para `tools/call`. Substitua os IDs fictícios. Envie a confirmação somente depois de recebê-la.
+
+```jsonl
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"criar_lancamento","arguments":{"tipo":"compra","descricao":"Padaria","valor":1234,"mes":"2026-10","cartao_id":"11111111-1111-4111-8111-111111111111","de_quem":"pai","confirmado":true,"chave_idempotencia":"exemplo-8"}}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"editar_lancamento","arguments":{"tipo":"compra","id":"22222222-2222-4222-8222-222222222222","mes":"2026-10","valor":1250,"confirmado":true,"chave_idempotencia":"exemplo-9"}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"marcar_como_pago","arguments":{"tipo":"fatura","id":"33333333-3333-4333-8333-333333333333","mes":"2026-10","confirmado":true,"chave_idempotencia":"exemplo-10"}}}
+{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"remover_lancamento","arguments":{"tipo":"conta","id":"44444444-4444-4444-8444-444444444444","mes":"2026-10","confirmacao":"pode remover","chave_idempotencia":"exemplo-11"}}}
+```
+
+- `compra` usa cartão e `de_quem` igual a `eu` ou `pai`. O perfil do Pai precisa estar ativo. O servidor cria a fatura ausente em um mês já cadastrado. Cartões que importam compras não recebem novas compras manuais. Em compras importadas, editar a descrição altera a observação e preserva o nome do banco.
+- `conta` representa Pix, boleto ou dinheiro. `entrada` representa renda. Ambas usam `eu`. Categorias são opcionais, só nas saídas. Para desfazer a categoria, edite com `categoria_id: null`.
+- `repasse` com `pai` registra uma devolução mensal até o saldo da dívida, fora da renda. A dívida inclui as parcelas avulsas dele. O total da fatura soma sua parte, a do Pai e as de outras pessoas, inclusive quando a regra do banco atribui o restante ao Pai.
+- O pagamento usa o ID de uma conta ou da fatura inteira. Os gatilhos cuidam da data, das parcelas e do congelamento. Não registre o pagamento como outro gasto.
+- O MCP não altera compras em faturas pagas, sobras, lançamentos de terceiros da lista, planos ou assinaturas. Parcelas e assinaturas entram nos totais, sem virar compras individuais na listagem. Crie meses pelo app. Recarregue o app para atualizar dados em cache.
+
+## Segurança e recuperação
+
+`mcp-tokens` valida a sessão Supabase do app. `mcp` aceita somente o PAT. O gateway usa `verify_jwt = false` nessas funções porque cada uma verifica sua credencial. O PAT leva um UUID aleatório como seletor e salt, mais 32 bytes aleatórios. A verificação compara o SHA-256 do token completo em tempo constante, inclusive com um digest fictício para seletores ausentes.
+
+O servidor usa a conexão interna do Supabase. Para acessar finanças, troca o papel da transação para `authenticated`, define o dono verificado e filtra por ele com RLS. As tabelas privadas de tokens, limites e auditoria ficam fora da API. A linha do token serializa revogação e reenvios. Alteração, comprovante e auditoria são gravados na mesma transação. O histórico inclui horário, ID do token, operação, nomes dos campos, resultado e retratos das alterações. Textos livres têm só hash. O histórico autenticado acompanha a conta. Falhas anônimas expiram após sete dias, contadores antigos após um dia.
+
+O limite por minuto é de 60 chamadas por token e 120 por IP. HTTP 401 indica falha de autenticação, 403 indica origem ou transporte recusado e 429 indica limite atingido. Use somente atrás do gateway confiável do Supabase. Confirme no desenvolvimento que o gateway sobrescreve `CF-Connecting-IP` ou acrescenta o endereço correto ao final de `X-Forwarded-For`. IPs ausentes compartilham um limite. O banco recebe só o hash do identificador do limite.
+
+A remoção MCP marca `removed_at`. Para recuperar, o dono confere o ID no comprovante ou em `private.mcp_audit` e, no SQL Editor do ambiente correto, limpa a marca pelo par dono e ID. Exemplo para uma compra em fatura aberta, com marcadores para substituir.
+
+```sql
+update public.invoice_expenses e set removed_at = null
+where e.user_id = '<UUID_DO_DONO>' and e.id = '<UUID_DA_COMPRA>'
+  and e.removed_at is not null
+  and exists (select 1 from public.invoices i where i.id = e.invoice_id
+    and i.user_id = e.user_id and not i.paid)
+returning e.id;
+```
+
+Para contas use `public.bills`, para entradas e repasses use `public.incomes`, com os mesmos filtros de dono, ID e marca, sem o filtro de fatura. A exclusão definitiva do registro pai pelo app, como apagar o mês, continua seguindo as cascatas do banco.
+
+## Testar e aprovar a publicação
+
+1. Com Docker, rode `npm run local`. Se o banco local já existia, rode `npx supabase migration up --local` em outro terminal. Se o processo das funções já estava rodando antes da instalação, reinicie-o com `npx supabase functions serve`.
+2. Rode `npm run test:mcp` para os testes com duas contas fictícias e rollback no PostgreSQL local. Rode `npm run check`. Confira a tela e o cliente com um token de leitura. Revogue o token após o teste.
+3. Com o desenvolvimento reativado e o CLI vinculado a `idvbrfbudoxvubxpqdzs`, configure `MCP_APP_ORIGIN` nos secrets do desenvolvimento com a origem exata da interface de teste. Depois execute `npm run db:dev`. Repita a validação com dados fictícios. A origem padrão em produção é `https://aerarium-delta.vercel.app`. Clientes MCP sem Origin funcionam por padrão. Para clientes com Origin, configure `MCP_ORIGINS` com origens HTTPS exatas separadas por vírgula, sem caminho. Nunca use curinga.
+4. Só após sua aprovação visual e funcional, **o dono** executa `npm run db:prod`, revisa as migrations pendentes e confirma a aplicação antes das funções. O comando publica também as demais funções do projeto. Confira que o vínculo voltou ao desenvolvimento. Só depois aprove a integração em `main`, que publica a interface na Vercel.

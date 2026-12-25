@@ -18,6 +18,8 @@ _Personal finance PWA (React 19 + TypeScript + Supabase), in Brazilian Portugues
 
 Os prints usam uma conta de demonstração, com dados inventados.
 
+Para conectar uma IA, consulte o [guia da integração MCP](docs/MCP.md). Ele explica como gerar e revogar tokens, escolher permissões e testar as ferramentas.
+
 ## O que o app faz
 
 - **Mês a mês:** entradas, contas, faturas, parcelas e assinaturas. Mostra o disponível, o que falta pagar e quanto do que entrou já está comprometido. Um mês novo começa sozinho, copiando o que se repete.

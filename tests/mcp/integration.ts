@@ -1,0 +1,419 @@
+import assert from 'node:assert/strict'
+import postgres from 'npm:postgres@3.4.5'
+import { server } from '../../supabase/functions/mcp/server.ts'
+import { manage, hash } from '../../supabase/functions/_shared/mcpSecurity.ts'
+
+Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
+  const url = Deno.env.get('MCP_TEST_DB')!
+  assert.equal(new URL(url).host, '127.0.0.1:54322')
+  const db = postgres(url, { prepare: false, max: 1 })
+  const rollback = new Error('rollback')
+  try {
+    await db.begin(async (sql) => {
+      const user = crypto.randomUUID(),
+        other = crypto.randomUUID()
+      await sql`insert into auth.users(id) values (${user}),(${other})`
+      const [month] =
+        await sql`insert into public.months(user_id,ref) values(${user},'2026-10-01'),(${other},'2026-10-01') returning id`
+      const [card, foreign] =
+        await sql`insert into public.cards(user_id,name) values(${user},'Teste'),(${other},'Outro') returning id`
+      const [cat, hidden] =
+        await sql`insert into public.categories(user_id,name,color) values(${user},'Teste','#abcdef'),(${other},'Outro','#123456') returning id`
+      await sql`insert into public.user_settings(user_id,other_person,other_bank_until) values(${user},'Pai','2100-01-01')`
+      const issue = async (owner: string, scopes: string[]) => {
+        const result = await manage(sql, owner, {
+          action: 'create',
+          name: 'Teste',
+          days: null,
+          scopes,
+        })
+        assert.ok(result.token)
+        return result.token
+      }
+      const token = await issue(user, ['read', 'write', 'delete']),
+        reader = await issue(user, ['read']),
+        second = await issue(other, ['read', 'write', 'delete'])
+      const expired = await issue(user, ['read']),
+        revoked = await issue(user, ['read'])
+      const selector = (pat: string) => pat.slice(4, 40)
+      await sql`update private.mcp_tokens set expires_at=now()-interval '1 day' where user_id=${user} and id=${selector(expired)}`
+      await manage(sql, user, { action: 'revoke', id: selector(revoked) })
+      await manage(sql, other, { action: 'revoke', id: selector(token) })
+      // Every HTTP request gets its own savepoint inside the test transaction.
+      const serve = server(
+        Object.assign(sql, { begin: sql.savepoint }) as unknown as postgres.Sql,
+        false,
+      )
+      const ip = '192.0.2.22'
+      const send = (
+        body: unknown,
+        pat = token,
+        headers: Record<string, string> = {},
+      ) =>
+        serve(
+          new Request('https://localhost/mcp', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            headers: {
+              'content-type': 'application/json',
+              authorization: 'Bearer ' + pat,
+              'cf-connecting-ip': ip,
+              ...headers,
+            },
+          }),
+        )
+      const rpc = async (method: string, params: unknown = {}, pat = token) => {
+        const response = await send(
+          { jsonrpc: '2.0', id: 1, method, params },
+          pat,
+        )
+        assert.equal(response.status, 200)
+        return response.json()
+      }
+      const use = async (
+        name: string,
+        args: unknown = {},
+        pat = token,
+        fail = false,
+      ) => {
+        const { result } = await rpc(
+          'tools/call',
+          { name, arguments: args },
+          pat,
+        )
+        assert.ok(result)
+        const text = result.content[0].text
+        assert.equal(result.isError, fail, name + ' ' + text)
+        if (fail) {
+          assert.doesNotMatch(text, /Não consegui concluir/)
+          return text
+        }
+        return JSON.parse(text)
+      }
+      const mes = '2026-10',
+        period = { mes }
+      const purchase = {
+        mes,
+        tipo: 'compra',
+        descricao: 'Descrição de teste',
+        cartao_id: card.id,
+        categoria_id: cat.id,
+        valor: 1234,
+        de_quem: 'eu',
+        confirmado: true,
+        chave_idempotencia: 'teste',
+      }
+      const create = 'criar_lancamento',
+        list = 'listar_lancamentos',
+        edit = 'editar_lancamento',
+        remove = 'remover_lancamento',
+        paid = 'marcar_como_pago'
+      const balance = () => use('resumo_mensal', period)
+      await t.step(
+        'Authentication, negotiation, scope filtering and transport',
+        async () => {
+          for (const bad of [
+            'invalid',
+            expired,
+            revoked,
+            token.slice(0, -2) + 'zz',
+            token.slice(0, 41) + '0'.repeat(64),
+          ]) {
+            const response = await send({}, bad)
+            assert.equal(response.status, 401)
+            assert.deepEqual(await response.json(), {
+              error: 'Não autorizado.',
+            })
+          }
+          assert.equal(
+            (await send({}, reader, { origin: 'https://invalid.test' })).status,
+            403,
+          )
+          assert.equal(
+            (await send({}, reader, { 'x-forwarded-proto': 'http' })).status,
+            403,
+          )
+          assert.equal(
+            (await send({}, reader, { 'mcp-protocol-version': 'invalid' }))
+              .status,
+            400,
+          )
+          assert.equal(
+            (
+              await send({
+                jsonrpc: '2.0',
+                method: 'notifications/initialized',
+              })
+            ).status,
+            202,
+          )
+          assert.equal(
+            (
+              await rpc('initialize', {
+                protocolVersion: '2025-06-18',
+                capabilities: {},
+                clientInfo: { name: 'test', version: '1' },
+              })
+            ).result.protocolVersion,
+            '2025-06-18',
+          )
+          assert.equal((await rpc('other')).error.code, -32601)
+          assert.deepEqual((await rpc('ping')).result, {})
+          assert.equal(
+            (await rpc('tools/list', {}, reader)).result.tools.length,
+            4,
+          )
+          assert.equal((await rpc('tools/list')).result.tools.length, 8)
+          assert.equal(
+            (await rpc('tools/call', { name: 'constructor' })).error.code,
+            -32602,
+          )
+          await use(create, purchase, reader, true)
+          const data = await manage(sql, user, { action: 'list' })
+          assert.ok(
+            !JSON.stringify(data).includes(hash(token)) &&
+              !JSON.stringify(data).includes(token),
+          )
+        },
+      )
+      await t.step(
+        'Input validation, references and two accounts',
+        async () => {
+          for (const changes of [
+            { valor: -1 },
+            { valor: 1.2 },
+            { descricao: '   ' },
+            { mes: '2026-13' },
+            { mes: '2026-09' },
+            { cartao_id: foreign.id },
+            { categoria_id: hidden.id },
+            { user_id: other },
+            { confirmado: false },
+          ]) {
+            await use(create, { ...purchase, ...changes }, token, true)
+          }
+          const data = await use('cadastros')
+          assert.deepEqual(
+            data.cartoes.map((c: { id: string }) => c.id),
+            [card.id],
+          )
+          assert.deepEqual(
+            data.categorias.map((c: { id: string }) => c.id),
+            [cat.id],
+          )
+          assert.deepEqual(
+            (await use('cadastros', {}, second)).cartoes.map(
+              (c: { id: string }) => c.id,
+            ),
+            [foreign.id],
+          )
+        },
+      )
+      const own = await use(create, purchase)
+      const target = { id: own.id, mes, tipo: 'compra' }
+      await t.step(
+        'Stable receipt, no duplicate, no cross-account access',
+        async () => {
+          assert.deepEqual(await use(create, purchase), own)
+          await use(create, { ...purchase, valor: 333 }, token, true)
+          assert.equal((await use(list)).lancamentos.length, 1)
+          assert.equal((await use(list, {}, second)).lancamentos.length, 0)
+          await use(
+            edit,
+            { ...target, valor: 10, confirmado: true },
+            second,
+            true,
+          )
+          await use(
+            remove,
+            { ...target, confirmacao: 'pode remover' },
+            second,
+            true,
+          )
+          await use(edit, {
+            ...target,
+            valor: 1550,
+            descricao: 'Alteração',
+            confirmado: true,
+          })
+          assert.equal((await balance()).saidas, 1550)
+        },
+      )
+      const dad = await use(create, {
+        ...purchase,
+        de_quem: 'pai',
+        valor: 500,
+        chave_idempotencia: 'pai',
+      })
+      const invoice = (await use('faturas', period)).faturas[0]
+      await t.step(
+        'Father, other people, bank remainder and repayments',
+        async () => {
+          assert.equal(invoice.pai, 500)
+          assert.equal(invoice.meu, 1550)
+          const [person] =
+            await sql`insert into public.people(user_id,name) values(${user},'Pessoa') returning id`
+          await sql`insert into public.invoice_expenses(user_id,invoice_id,description,person_id,amount) values (${user},${invoice.id},'Outra',${person.id},2)`
+          await sql`update public.invoices set bank_total=30 where user_id=${user} and id=${invoice.id}`
+          await sql`insert into public.incomes(user_id,month_id,description,amount,kind,person_id) values(${user},${month.id},'Pessoa',2,'from_other',${person.id})`
+          await use(create, {
+            tipo: 'repasse',
+            mes,
+            descricao: 'Pai',
+            valor: 400,
+            de_quem: 'pai',
+            confirmado: true,
+          })
+          await use(create, {
+            tipo: 'entrada',
+            mes,
+            descricao: 'Entrada',
+            valor: 2000,
+            de_quem: 'eu',
+            confirmado: true,
+          })
+          assert.deepEqual(await balance(), {
+            mes,
+            entradas: 2000,
+            saidas: 1550,
+            disponivel: 450,
+            falta_pagar: 1550,
+            pai_deve: 850,
+          })
+          assert.deepEqual((await use('faturas', period)).faturas[0], {
+            ...invoice,
+            total: 3000,
+            outras_pessoas: 200,
+            pai: 1250,
+          })
+          assert.equal(
+            (
+              await use(list, {
+                mes,
+                de_quem: 'pai',
+                cartao_id: card.id,
+                categoria_id: cat.id,
+              })
+            ).lancamentos[0].id,
+            dad.id,
+          )
+          assert.equal((await use(list, { limite: 1 })).proxima_pagina, 2)
+        },
+      )
+      await t.step(
+        'Separate delete, recovery, payments without double spend, audit',
+        async () => {
+          const deletion = { ...target, confirmacao: 'pode remover' }
+          await use(remove, deletion, await issue(user, ['write']), true)
+          await use(remove, { ...deletion, confirmacao: 'sim' }, token, true)
+          await use(remove, deletion)
+          assert.equal((await balance()).saidas, 0)
+          const [restored] =
+            await sql`update public.invoice_expenses set removed_at=null where user_id=${user} and id=${own.id} and removed_at is not null returning id`
+          assert.equal(restored.id, own.id)
+          const bill = await use(create, {
+            mes,
+            tipo: 'conta',
+            descricao: 'Luz',
+            valor: 22,
+            de_quem: 'eu',
+            confirmado: true,
+          })
+          await use(
+            edit,
+            { mes, tipo: 'conta', id: bill.id, confirmado: true },
+            token,
+            true,
+          )
+          await use(paid, { mes, tipo: 'conta', id: bill.id, confirmado: true })
+          await use(paid, {
+            mes,
+            tipo: 'fatura',
+            id: invoice.id,
+            confirmado: true,
+          })
+          assert.equal((await balance()).saidas, 1572)
+          assert.equal((await balance()).falta_pagar, 0)
+          await use(remove, deletion, token, true)
+          const rows =
+            await sql`select * from private.mcp_audit where user_id=${user} and token_id=${selector(token)}`
+          assert.ok(
+            rows.some(
+              (r) =>
+                r.operation === edit &&
+                r.before_state?.amount === '12.34' &&
+                r.after_state?.amount === '15.50',
+            ),
+          )
+          assert.ok(
+            !JSON.stringify(rows).includes(token) &&
+              !JSON.stringify(rows).includes(purchase.descricao),
+          )
+        },
+      )
+      await t.step(
+        'Bills and incomes stay recoverable and hidden from app views',
+        async () => {
+          for (const tipo of ['conta', 'entrada']) {
+            const created = await use(create, {
+              tipo,
+              mes,
+              descricao: 'Exemplo',
+              valor: 100,
+              de_quem: 'eu',
+              confirmado: true,
+            })
+            const target = { tipo, mes, id: created.id }
+            const patch = {
+              ...target,
+              valor: 1,
+              confirmado: true,
+              chave_idempotencia: 'edit-' + tipo,
+            }
+            assert.deepEqual(await use(edit, patch), await use(edit, patch))
+            const deletion = {
+              ...target,
+              confirmacao: 'pode remover',
+              chave_idempotencia: 'remove-' + tipo,
+            }
+            assert.deepEqual(
+              await use(remove, deletion),
+              await use(remove, deletion),
+            )
+            const table = sql(
+              tipo === 'conta' ? 'public.bills' : 'public.incomes',
+            )
+            const [record] =
+              await sql`select removed_at,amount from ${table} where id=${created.id} and user_id=${user}`
+            assert.ok(record.removed_at)
+            assert.equal(record.amount, '0.01')
+            assert.ok(
+              !(await use(list)).lancamentos.some(
+                (item: { id: string }) => item.id === created.id,
+              ),
+            )
+          }
+          const [row] =
+            await sql`select incomes,outflows from public.v_month_summary where user_id=${user} and month_id=${month.id}`
+          assert.equal(Number(row.incomes), 20)
+          assert.equal(Number(row.outflows), 15.72)
+          await sql`insert into public.installment_plans(user_id,description,installment_amount,total_installments,first_month,for_other)
+        values(${user},'Teste',1.01,2,'2026-10-01',true)`
+          assert.equal((await balance()).pai_deve, 951)
+        },
+      )
+      await t.step('Shared IP and token limits', async () => {
+        await sql`update private.mcp_limits set hits=60,minute=now()+interval '1 minute' where bucket=${hash('token:' + selector(token))}`
+        assert.equal((await send({})).status, 429)
+        assert.deepEqual((await rpc('ping', {}, reader)).result, {})
+        await sql`update private.mcp_limits set hits=120,minute=now()+interval '1 minute' where bucket=${hash('ip:' + ip)}`
+        assert.equal((await send({}, reader)).status, 429)
+      })
+      throw rollback
+    })
+  } catch (e) {
+    if (e !== rollback) throw e
+  } finally {
+    await db.end()
+  }
+})

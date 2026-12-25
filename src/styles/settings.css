@@ -495,3 +495,60 @@
 .bank-item.ok small {
   color: var(--pos);
 }
+
+.mcp-panel {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 15px;
+}
+.mcp-panel p,
+.mcp-panel h3,
+.mcp-panel fieldset {
+  margin: 0;
+}
+.mcp-panel fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.mcp-panel legend,
+.mcp-token small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.mcp-panel legend {
+  font-weight: 600;
+}
+.mcp-panel .check-field {
+  margin-top: 6px;
+}
+.mcp-panel select,
+.mcp-value {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.mcp-panel select {
+  font-size: 16px;
+}
+.mcp-value {
+  overflow-wrap: anywhere;
+  user-select: all;
+  font-size: 13px;
+}
+.mcp-token {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.mcp-token small {
+  display: block;
+  margin-top: 4px;
+}

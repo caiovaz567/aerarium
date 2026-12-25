@@ -1,0 +1,221 @@
+import { z } from 'npm:zod@4.1.12'
+import { hash, uuid, type Tx } from '../_shared/mcpSecurity.ts'
+import { checkReferences, InputError, month, summary } from './read.ts'
+
+const common = {
+  mes: month,
+  chave_idempotencia: z.string().trim().min(1).max(128).optional(),
+}
+const confirmed = {
+  ...common,
+  confirmado: z.literal(true).describe('Somente após confirmação do usuário'),
+}
+const tipo = z.enum(['compra', 'conta', 'entrada', 'repasse'])
+const valor = z
+  .int()
+  .positive()
+  .max(999999999999)
+  .describe('Valor positivo em centavos inteiros')
+const descricao = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => !value.includes(String.fromCharCode(0)))
+const de_quem = z.enum(['eu', 'pai'])
+const categoria_id = uuid.nullable().optional()
+export const create = z.strictObject({
+  ...confirmed,
+  tipo,
+  valor,
+  descricao,
+  cartao_id: uuid.optional(),
+  categoria_id,
+  de_quem,
+})
+export const edit = z.strictObject({
+  ...confirmed,
+  id: uuid,
+  tipo,
+  valor: valor.optional(),
+  descricao: descricao.optional(),
+  categoria_id,
+  de_quem: de_quem.optional(),
+})
+export const remove = z.strictObject({
+  ...common,
+  id: uuid,
+  tipo,
+  confirmacao: z.literal('pode remover'),
+})
+export const pay = z.strictObject({
+  ...confirmed,
+  id: uuid,
+  tipo: z.enum(['fatura', 'conta']),
+})
+
+type Row = Record<string, unknown>
+function snapshot(row?: Row) {
+  if (!row) return null
+  // Never persist free text, notes or bank identifiers in the audit trail.
+  return {
+    id: row.id,
+    month_id: row.month_id,
+    invoice_id: row.invoice_id,
+    card_id: row.card_id,
+    category_id: row.category_id,
+    amount: row.amount,
+    closed_total: row.closed_total,
+    paid: row.paid,
+    paid_on: row.paid_on,
+    for_other: row.for_other,
+    kind: row.kind,
+    removed_at: row.removed_at,
+    description_hash:
+      typeof row.description === 'string' ? hash(row.description) : undefined,
+    note_hash: typeof row.note === 'string' ? hash(row.note) : undefined,
+  }
+}
+function receipt(tipo: string, after: Row, before?: Row) {
+  return {
+    data: { id: after.id as string, tipo, ok: true },
+    before: snapshot(before),
+    after: snapshot(after),
+  }
+}
+async function father(sql: Tx, user: string) {
+  const [row] =
+    await sql`select other_person from public.user_settings where user_id=${user} and other_person is not null for share`
+  if (!row) throw new InputError('O perfil do Pai não está ativo.')
+}
+
+export async function insertEntry(
+  sql: Tx,
+  user: string,
+  input: z.infer<typeof create>,
+) {
+  const monthId = await checkReferences(sql, user, input)
+  const { tipo, valor, descricao, cartao_id, categoria_id, de_quem } = input
+  const isFather = de_quem === 'pai'
+  if ((tipo === 'compra') !== Boolean(cartao_id))
+    throw new InputError(
+      'Informe cartão somente para compras. Para pagar uma fatura use marcar_como_pago.',
+    )
+  if (isFather) await father(sql, user)
+  if (tipo !== 'compra' && isFather !== (tipo === 'repasse'))
+    throw new InputError(
+      'Use pai para compras dele ou repasse e eu para conta ou entrada.',
+    )
+  const amount = sql`${valor}::numeric/100`
+  let row
+  if (tipo === 'compra') {
+    const [fed] =
+      await sql`select 1 from public.bank_accounts a where a.user_id=${user} and a.card_id=${cartao_id!}
+    and coalesce((select bank_purchases from public.user_settings where user_id=${user}),true)`
+    if (fed) throw new InputError('Este cartão já importa as compras do banco.')
+    await sql`insert into public.invoices(user_id,month_id,card_id) values(${user},${monthId},${cartao_id!})
+    on conflict (card_id,month_id) do nothing`
+    const [invoice] =
+      await sql`select id from public.invoices where user_id=${user} and month_id=${monthId} and card_id=${cartao_id!} and not paid for update`
+    if (!invoice) throw new InputError('Fatura indisponível ou já paga.')
+    ;[row] =
+      await sql`insert into public.invoice_expenses(user_id,invoice_id,description,amount,category_id,for_other,occurred_at)
+    values(${user},${invoice.id},${descricao},${amount},${categoria_id ?? null},${isFather},now()) returning *`
+  } else if (tipo === 'conta') {
+    ;[row] =
+      await sql`insert into public.bills(user_id,month_id,description,amount,category_id,occurred_at,sort_order)
+    select ${user},${monthId},${descricao},${amount},${categoria_id ?? null},now(),coalesce(max(sort_order),-1)+1
+    from public.bills where user_id=${user} and month_id=${monthId} returning *`
+  } else {
+    if (categoria_id) throw new InputError('Categoria só vale para saídas.')
+    if (tipo === 'repasse') {
+      await sql`select id from public.months where id=${monthId} and user_id=${user} for update`
+      const balance = await summary(sql, user, input)
+      if (valor > balance.pai_deve)
+        throw new InputError('O repasse supera a dívida do mês.')
+    }
+    ;[row] =
+      await sql`insert into public.incomes(user_id,month_id,description,amount,kind,sort_order)
+    select ${user},${monthId},${descricao},${amount},${tipo === 'repasse' ? 'from_other' : 'normal'},coalesce(max(sort_order),-1)+1
+    from public.incomes where user_id=${user} and month_id=${monthId} returning *`
+  }
+  return receipt(tipo, row)
+}
+
+export async function changeEntry(
+  sql: Tx,
+  user: string,
+  input: z.infer<typeof edit> | z.infer<typeof remove> | z.infer<typeof pay>,
+  action: 'edit' | 'remove' | 'pay',
+) {
+  const monthId = await checkReferences(sql, user, input)
+  const { tipo, id } = input
+  // Identifiers are selected from this fixed mapping, never from client strings.
+  const table = sql(
+    {
+      compra: 'public.invoice_expenses',
+      conta: 'public.bills',
+      fatura: 'public.invoices',
+      entrada: 'public.incomes',
+      repasse: 'public.incomes',
+    }[tipo],
+  )
+  const [before] =
+    tipo === 'compra'
+      ? await sql`select e.* from public.invoice_expenses e join public.invoices i on i.user_id=e.user_id and i.id=e.invoice_id
+ where e.user_id=${user} and e.id=${id} and i.month_id=${monthId} and not i.paid
+ and e.person_id is null for update of e,i`
+      : await sql`select * from ${table} where id=${id} and user_id=${user} and month_id=${monthId} for update`
+  if (
+    !before ||
+    (tipo === 'entrada' && before.kind !== 'normal') ||
+    (tipo === 'repasse' && (before.kind !== 'from_other' || before.person_id))
+  )
+    throw new InputError(
+      'Lançamento indisponível. Confira o tipo, o mês e se a fatura está aberta.',
+    )
+  const where = sql`where user_id=${user} and id=${id} returning *`
+  let after
+  if (action === 'remove') {
+    await sql`select set_config('aerarium.removing',${before.id},true)`
+    ;[after] = await sql`update ${table} set removed_at=now() ${where}`
+    await sql`select set_config('aerarium.removing','',true)`
+  } else if (action === 'pay') {
+    if (tipo !== 'fatura' && tipo !== 'conta')
+      throw new InputError('Informe o que editar.')
+    ;[after] = await sql`update ${table} set paid=true ${where}`
+  } else {
+    const changes = input as z.infer<typeof edit>
+    if (changes.de_quem && tipo !== 'compra')
+      throw new InputError('Só compras podem trocar de pessoa.')
+    if (changes.de_quem === 'pai') await father(sql, user)
+    if (
+      changes.categoria_id !== undefined &&
+      tipo !== 'compra' &&
+      tipo !== 'conta'
+    )
+      throw new InputError('Categoria só vale para saídas.')
+    if (tipo === 'repasse' && changes.valor)
+      throw new InputError('Ajuste o valor do repasse no app.')
+    const patch = {
+      ...(changes.descricao &&
+        (before.external_id
+          ? { note: changes.descricao }
+          : { description: changes.descricao })),
+      ...(changes.valor && {
+        amount:
+          (BigInt(changes.valor) / 100n).toString() +
+          '.' +
+          String(changes.valor % 100).padStart(2, '0'),
+      }),
+      ...(changes.categoria_id !== undefined && {
+        category_id: changes.categoria_id,
+      }),
+      ...(changes.de_quem && { for_other: changes.de_quem === 'pai' }),
+    }
+    if (!Object.keys(patch).length)
+      throw new InputError('Informe o que editar.')
+    ;[after] = await sql`update ${table} set ${sql(patch)} ${where}`
+  }
+  return receipt(tipo, after, before)
+}

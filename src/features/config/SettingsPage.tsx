@@ -20,6 +20,7 @@ import { BankSection } from '../banco/BankSection'
 import { useBankEnabled } from '../banco/useBank'
 import { CategoriesModal } from './CategoriesModal'
 import { DeleteAccountModal } from './DeleteAccountModal'
+import { McpTokensModal } from './McpTokensModal'
 
 type Tone = 'accent' | 'pos' | 'neg' | 'muted' | 'google'
 
@@ -71,6 +72,7 @@ export function SettingsPage() {
   )
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [tokens, setTokens] = useState(false)
   const [editingCategories, setEditingCategories] = useState(false)
   const finance = useFinance().data
   const user = auth.status === 'signed-in' ? auth.session.user : null
@@ -296,6 +298,29 @@ export function SettingsPage() {
                 </ul>
               </section>
 
+              <section aria-labelledby="ajustes-integracoes">
+                <h3 id="ajustes-integracoes" className="settings-label">
+                  Integrações
+                </h3>
+                <ul className="settings-card">
+                  <li>
+                    <button
+                      type="button"
+                      className="settings-row action"
+                      onClick={() => setTokens(true)}
+                    >
+                      <Row
+                        icon={<ShieldIcon />}
+                        tone="accent"
+                        title="Acesso por IA"
+                        detail="Criar e revogar tokens MCP"
+                        end={<Chevron />}
+                      />
+                    </button>
+                  </li>
+                </ul>
+              </section>
+
               <section aria-labelledby="ajustes-sair">
                 <h3 id="ajustes-sair" className="settings-label">
                   Neste aparelho
@@ -359,6 +384,13 @@ export function SettingsPage() {
         />
       )}
       {deleting && <DeleteAccountModal onClose={() => setDeleting(false)} />}
+      {tokens && user && (
+        <McpTokensModal
+          key={user.id}
+          userId={user.id}
+          onClose={() => setTokens(false)}
+        />
+      )}
     </div>
   )
 }
