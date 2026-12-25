@@ -242,31 +242,42 @@ function placeLines(
 }
 
 /**
- * The installments this bill should have, from the ones in the bill before
- * (and the ones that one was still missing), without those already here.
+ * The installments this bill should have: each purchase once, from the last
+ * installment the bank sent in this bill or in the two before. An older bill
+ * can list the same one twice, or under another name; the month the purchase
+ * started, the count and the value tell it is the same.
  */
-function expectedParts(
-  state: BillState,
-  bank: BankSide,
-  month: Month,
-  back = 1,
-): Part[] {
-  const previous = addMonths(month, -1)
-  const before: Part[] = [
-    ...placeLines(state, bank, previous).lines.map((line) => line.item),
-    ...(back > 0 ? expectedParts(state, bank, previous, back - 1) : []),
-  ]
-  const here = placeLines(state, bank, month).lines.map((line) => line.item)
-  return before.flatMap((item) => {
-    const number = (item.installmentNumber ?? 1) + 1
-    if (item.amount <= 0 || number > (item.totalInstallments ?? 1)) return []
-    const sent = here.findIndex((other) => samePlan(item, other))
-    if (sent >= 0) {
-      here.splice(sent, 1)
-      return []
+function expectedParts(state: BillState, bank: BankSide, month: Month): Part[] {
+  const seen: { readonly item: Part; readonly start: Month }[] = []
+  const expected: Part[] = []
+  for (const ahead of [0, 1, 2]) {
+    const sent = addMonths(month, -ahead)
+    const parts = placeLines(state, bank, sent)
+      .lines.map((line) => line.item)
+      .filter((item) => item.amount > 0 && (item.totalInstallments ?? 1) > 1)
+      .map((item) => ({
+        item,
+        start: addMonths(sent, 1 - (item.installmentNumber ?? 1)),
+      }))
+      .filter(
+        ({ item, start }) =>
+          !seen.some(
+            (other) =>
+              samePlan(item, other.item) ||
+              (other.start === start &&
+                other.item.totalInstallments === item.totalInstallments &&
+                Math.abs(other.item.amount - item.amount) <= 10),
+          ),
+      )
+    seen.push(...parts)
+    if (ahead === 0) continue
+    for (const { item } of parts) {
+      const number = (item.installmentNumber ?? 1) + ahead
+      if (number <= item.totalInstallments!)
+        expected.push({ ...item, installmentNumber: number })
     }
-    return [{ ...item, installmentNumber: number }]
-  })
+  }
+  return expected
 }
 
 export function compareBill(

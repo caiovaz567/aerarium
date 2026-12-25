@@ -379,6 +379,51 @@ describe('fatura do banco contra o que foi lançado', () => {
       expect(result.onlyInApp).toEqual([])
     })
 
+    it('cada compra uma vez, mesmo repetida ou com outro nome em outubro', () => {
+      const oct = { ...bill, id: 'bill-oct', dueDate: isoDate('2026-10-27') }
+      const october = (
+        id: string,
+        name: string,
+        amount: number,
+        number: number,
+        of: number,
+      ) =>
+        tx(id, amount, '2026-10-09', {
+          description: name,
+          installmentNumber: number,
+          totalInstallments: of,
+          billId: 'bill-oct',
+        })
+      const result = compareBill(
+        state(),
+        {
+          account,
+          transactions: [
+            ...november,
+            // No number: taken as the first one.
+            tx('SEM NUMERO', 3000, '2026-11-08', {
+              totalInstallments: 3,
+              billId: 'bill-nov',
+            }),
+            // Twice in October, as PicPay did.
+            october('a', 'CURSO 03/10', 14500, 3, 10),
+            october('b', 'CURSO 03/10', 14500, 3, 10),
+            october('c', 'SHP*LOJA DO IPAD', 41666, 6, 12),
+            // Not in November at all: still owed.
+            october('d', 'SUMIU 01/05', 2000, 1, 5),
+          ],
+          bills: [oct, nov, { ...bill, total: cents(70000) }],
+        },
+        DEC,
+      )
+      expect(result.expected.map((item) => [item.name, item.number])).toEqual([
+        ['SHOPEE', 8],
+        ['CURSO', 5],
+        ['SEM NUMERO', 2],
+        ['SUMIU', 3],
+      ])
+    })
+
     it('a que já chegou não é esperada; a fatura aberta conta duas adiante', () => {
       const sent = tx('SHOPEE PARC 08/12', 41670, '2026-12-09', {
         installmentNumber: 8,
