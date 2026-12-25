@@ -862,7 +862,8 @@ a.row-main {
   }
   .card-strip button {
     flex: 1 1 150px;
-    min-width: 0;
+    /* Never narrower than the card's name: a full row wraps instead. */
+    min-width: max-content;
   }
   .card-strip .strip-new {
     flex: none;
