@@ -171,9 +171,9 @@ Deno.test('MCP • local Postgres, real owner RLS, rollback', async (t) => {
           assert.deepEqual((await rpc('ping')).result, {})
           assert.equal(
             (await rpc('tools/list', {}, reader)).result.tools.length,
-            6,
+            7,
           )
-          assert.equal((await rpc('tools/list')).result.tools.length, 16)
+          assert.equal((await rpc('tools/list')).result.tools.length, 19)
           assert.equal(
             (await rpc('tools/call', { name: 'constructor' })).error.code,
             -32602,

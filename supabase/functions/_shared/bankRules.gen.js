@@ -4945,6 +4945,190 @@ function compareBill(state, bank, month) {
 	};
 }
 //#endregion
+//#region src/data/editOps.ts
+var subscriptionRecord = (row) => ({
+	id: row.id,
+	card_id: row.cardId,
+	name: row.name,
+	amount: toDecimal(row.amount),
+	charge_day: row.chargeDay,
+	note: row.note,
+	active: row.active,
+	category_id: row.categoryId ?? null,
+	started_on: row.startedOn ?? null,
+	first_month: row.firstMonth ? monthDate(row.firstMonth) : null
+});
+var cardRecord = (card) => ({
+	id: card.id,
+	name: card.name,
+	color: card.color,
+	closing_day: card.closingDay,
+	due_day: card.dueDay ?? null,
+	bank: card.bank ?? null,
+	sort_order: card.sortOrder,
+	auto_debit: card.autoDebit ?? false
+});
+var editOps = {
+	addSubscription(row) {
+		return {
+			run: () => ok(table("subscriptions").insert(subscriptionRecord(row))),
+			apply: (f) => ({
+				...f,
+				subscriptions: [...f.subscriptions, row]
+			})
+		};
+	},
+	updateSubscription(row) {
+		const { id, ...record } = subscriptionRecord(row);
+		return {
+			run: () => ok(table("subscriptions").update(record).eq("id", id)),
+			apply: (f) => ({
+				...f,
+				subscriptions: patch(f.subscriptions, row.id, row)
+			})
+		};
+	},
+	removeSubscription(row) {
+		return {
+			run: () => ok(table("subscriptions").delete().eq("id", row.id)),
+			apply: (f) => ({
+				...f,
+				subscriptions: without(f.subscriptions, row.id)
+			})
+		};
+	},
+	addCard(card) {
+		return {
+			run: () => ok(table("cards").insert(cardRecord(card))),
+			apply: (f) => ({
+				...f,
+				cards: [...f.cards, card]
+			})
+		};
+	},
+	/**
+	* New closing or due days also move the first month of the card's
+	* subscriptions that have a start date.
+	*/
+	updateCard(card, finance) {
+		const { id, ...record } = cardRecord(card);
+		const moved = finance ? movedSubscriptions(finance.subscriptions, card, finance.dueNextMonth ?? false) : [];
+		return {
+			run: async () => {
+				await ok(table("cards").update(record).eq("id", id));
+				for (const item of moved) await ok(table("subscriptions").update({ first_month: monthDate(item.firstMonth) }).eq("id", item.id));
+			},
+			apply: (f) => ({
+				...f,
+				cards: patch(f.cards, card.id, card),
+				subscriptions: f.subscriptions.map((item) => moved.find((row) => row.id === item.id) ?? item)
+			})
+		};
+	},
+	/** Its invoices go with it; plans and subscriptions stay, without a card. */
+	removeCard(snapshot) {
+		const invoiceIds = new Set(snapshot.invoices.map((item) => item.id));
+		return {
+			run: () => ok(table("cards").delete().eq("id", snapshot.card.id)),
+			apply: (f) => ({
+				...f,
+				cards: without(f.cards, snapshot.card.id),
+				invoices: f.invoices.filter((item) => !invoiceIds.has(item.id)),
+				expenses: f.expenses.filter((item) => !invoiceIds.has(item.invoiceId)),
+				payments: f.payments.filter((item) => !item.invoiceId || !invoiceIds.has(item.invoiceId)),
+				plans: f.plans.map((item) => item.cardId === snapshot.card.id ? {
+					...item,
+					cardId: null
+				} : item),
+				subscriptions: f.subscriptions.map((item) => item.cardId === snapshot.card.id ? {
+					...item,
+					cardId: null
+				} : item)
+			})
+		};
+	},
+	/** Puts the card back, links its plans again, then its invoices (paid ones last). */
+	restoreCard(snapshot, today) {
+		const cardId = snapshot.card.id;
+		const plans = new Set(snapshot.planIds);
+		const subscriptions = new Set(snapshot.subscriptionIds);
+		return {
+			run: async () => {
+				await ok(table("cards").insert(cardRecord(snapshot.card)));
+				if (snapshot.planIds.length) await ok(table("installment_plans").update({ card_id: cardId }).in("id", [...snapshot.planIds]));
+				if (snapshot.subscriptionIds.length) await ok(table("subscriptions").update({ card_id: cardId }).in("id", [...snapshot.subscriptionIds]));
+				await insertInvoices(snapshot.invoices, snapshot.expenses);
+			},
+			apply: (f) => {
+				let restored = {
+					...f,
+					cards: [...f.cards, snapshot.card],
+					plans: f.plans.map((item) => plans.has(item.id) ? {
+						...item,
+						cardId
+					} : item),
+					subscriptions: f.subscriptions.map((item) => subscriptions.has(item.id) ? {
+						...item,
+						cardId
+					} : item),
+					invoices: [...f.invoices, ...snapshot.invoices.map((item) => ({
+						...item,
+						paid: false
+					}))],
+					expenses: [...f.expenses, ...snapshot.expenses]
+				};
+				for (const invoice of snapshot.invoices.filter((item) => item.paid)) restored = withInvoicePaid(restored, invoice.id, true, invoice.paidOn ?? today);
+				return restored;
+			}
+		};
+	},
+	updatePlan(plan) {
+		return {
+			run: () => ok(table("installment_plans").update({
+				card_id: plan.cardId,
+				description: plan.description,
+				installment_amount: toDecimal(plan.installmentAmount),
+				final_adjustment: toDecimal(plan.finalAdjustment),
+				total_installments: plan.totalInstallments,
+				first_month: monthDate(plan.firstMonth),
+				note: plan.note,
+				category_id: plan.categoryId ?? null,
+				for_other: plan.forOther ?? false,
+				person_id: plan.personId ?? null
+			}).eq("id", plan.id)),
+			apply: (f) => ({
+				...f,
+				plans: patch(f.plans, plan.id, plan)
+			})
+		};
+	},
+	/** A payment registered by hand on the plan, with its date and month. */
+	addPayment(payment) {
+		return {
+			run: () => ok(table("installment_payments").insert({
+				id: payment.id,
+				plan_id: payment.planId,
+				month: monthDate(payment.month),
+				paid_on: payment.paidOn,
+				source: "manual"
+			})),
+			apply: (f) => ({
+				...f,
+				payments: [...f.payments, payment]
+			})
+		};
+	},
+	removePayment(payment) {
+		return {
+			run: () => ok(table("installment_payments").delete().eq("id", payment.id)),
+			apply: (f) => ({
+				...f,
+				payments: without(f.payments, payment.id)
+			})
+		};
+	}
+};
+//#endregion
 //#region src/domain/balance.ts
 function monthBalance(target, data) {
 	month(target);
@@ -5280,4 +5464,4 @@ function buildLaunch(finance, input, newId = () => crypto.randomUUID()) {
 //#region supabase/functions/_shared/bankRules/entry.ts
 var today = () => dateInSaoPaulo(/* @__PURE__ */ new Date());
 //#endregion
-export { bankOps, billMonth, buildLaunch, buildNewMonth, compareBill, createMonths, dueDate, hideDocuments, importInput, importSummary, invoiceMonthForCard, invoiceTotals, loadFinance, monthsUntil, openBillMonth, planSync, syncFrom, today, withClient };
+export { bankOps, billMonth, buildLaunch, buildNewMonth, compareBill, createMonths, dueDate, editOps, hideDocuments, importInput, importSummary, invoiceMonthForCard, invoiceTotals, loadFinance, monthsUntil, normalizeText, openBillMonth, planSync, subscriptionFirstMonth, syncFrom, today, withClient };

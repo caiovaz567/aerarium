@@ -15,7 +15,13 @@ export {
   hideDocuments,
   openBillMonth,
 } from '../../../../src/domain/bankBill'
-export { dueDate, invoiceMonthForCard } from '../../../../src/domain/cardDates'
+export { editOps } from '../../../../src/data/editOps'
+export { normalizeText } from '../../../../src/domain/categories'
+export {
+  dueDate,
+  invoiceMonthForCard,
+  subscriptionFirstMonth,
+} from '../../../../src/domain/cardDates'
 import { dateInSaoPaulo } from '../../../../src/domain/months'
 export { invoiceTotals } from '../../../../src/domain/invoices'
 export {

@@ -25,6 +25,14 @@ import { adjustTotal, totalInput } from './bankTotal.ts'
 import { cardInput, editCard } from './card.ts'
 import { createMonth, monthInput } from './month.ts'
 import { convertInput, convertToPlan, createPlan, planInput } from './plan.ts'
+import {
+  createSubscription,
+  endInput,
+  endSubscription,
+  listInput,
+  listSubscriptions,
+  subscriptionInput,
+} from './subscription.ts'
 import { create, edit, pay, remove, insertEntry, changeEntry } from './write.ts'
 
 type Result = { data: unknown; before?: unknown; after?: unknown }
@@ -114,6 +122,12 @@ export const tools = {
     period,
     async (s, u, i) => ({ data: await invoices(s, u, i) }),
   ),
+  listar_assinaturas: tool(
+    'read',
+    'Assinaturas ativas: o que é cobrado todo mês e já entra sozinho na fatura do cartão. mes_inicio nulo conta em todos os meses. Consulte antes de criar uma.',
+    listInput,
+    async (s, u, i) => ({ data: await listSubscriptions(s, u, i) }),
+  ),
   status_pluggy: tool(
     'read',
     'Contas conectadas ao banco: cartão ligado, situação, última sincronização e erro. Se pedir reconexão, avise a pessoa e nunca peça a senha do banco.',
@@ -164,6 +178,18 @@ export const tools = {
     'Troca uma compra ou conta lançada inteira por um parcelado: remove a antiga (recuperável) e cria o parcelado, ou não faz nada. Confira que o valor removido combina com o parcelado. Exige confirmação literal.',
     convertInput,
     convertToPlan,
+  ),
+  criar_assinatura: tool(
+    'write',
+    'Cadastra uma cobrança que se repete todo mês, como mensalidade ou streaming. Ela entra sozinha na fatura do cartão a partir de mes_inicio: não a lance também em criar_lancamento. É sempre do dono (eu). mes_inicio é o mês do Aerarium em que a primeira cobrança conta: depois do fechamento, é o seguinte. Veja antes em listar_assinaturas se ela já existe. Confirme também o mês de início e repasse os avisos.',
+    subscriptionInput,
+    createSubscription,
+  ),
+  remover_assinatura: tool(
+    'delete',
+    'Desliga uma assinatura pelo id de listar_assinaturas, sem apagar o registro. Fatura paga não muda. Se ela já conta em fatura aberta de um mês que começou, recusa e diz qual. Exige confirmação literal.',
+    endInput,
+    endSubscription,
   ),
   criar_lancamento: tool(
     'write',
