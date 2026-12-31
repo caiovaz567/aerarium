@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLook } from '../app/look'
-import { Lens } from '../glass/Lens'
 import { leave } from '../glass/spring'
 import { TOAST_MS, ToastContext, type ToastAction } from './toastContext'
 
@@ -43,7 +42,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={toast.id}
             ref={box}
           >
-            <Lens />
             <span>{toast.message}</span>
             {toast.action && (
               <button

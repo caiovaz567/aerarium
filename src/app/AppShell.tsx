@@ -203,7 +203,6 @@ function WalletFrame({
           aria-label="Lançar gasto ou entrada"
           onClick={onLaunch}
         >
-          <Lens />
           <PlusIcon />
           Lançar
         </button>

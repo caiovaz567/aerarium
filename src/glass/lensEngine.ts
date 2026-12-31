@@ -164,8 +164,12 @@ let drawn = new WeakMap<HTMLCanvasElement, string>()
  * same at rest and scrolling: glass that changes when it stops looks broken.
  */
 const TOUCH = '(hover: none) and (pointer: coarse)'
-/** These do not scroll with the page: their lens is never late. */
-const STILL = '.modal, .wallet-launch-pill, .app-toast'
+/**
+ * These do not scroll with the page: their lens is never late. What floats over
+ * the cards (Lançar, a toast) has no lens at all: this one only knows the
+ * picture, and glass has to show what goes by under it (.wallet-launch-pill).
+ */
+const STILL = '.modal'
 /** How far in a piece bends, in points: all of it, or only the rim. */
 const BEND = { whole: 150, rim: 56, least: 30 }
 /** From a drawing here to it showing, the phone has scrolled on this long. */

@@ -2717,9 +2717,6 @@ button.bank-card:active {
 .app-toast.glass:not(:has(button)) {
   padding-right: 22px;
 }
-.app-toast.glass:not([data-lens]) {
-  background: color-mix(in srgb, var(--solid) 88%, transparent);
-}
 .app-toast.glass button {
   flex: none;
   height: 40px;
@@ -3312,8 +3309,7 @@ button.bank-card:active {
   .bank-card[data-lens]:not(.big) {
     background: var(--cc);
   }
-  :root[data-look]
-    .glass[data-lens]:not(.modal, .wallet-launch-pill, .app-toast) {
+  :root[data-look] .glass[data-lens]:not(.modal) {
     background: var(--lens-tint, transparent);
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
@@ -3323,12 +3319,11 @@ button.bank-card:active {
       [data-look='cristal'],
       [data-look='ambar']
     )
-    .glass[data-lens]:not(.modal, .wallet-launch-pill, .app-toast) {
+    .glass[data-lens]:not(.modal) {
     backdrop-filter: blur(3px) brightness(1.02);
     -webkit-backdrop-filter: blur(3px) brightness(1.02);
   }
-  :root[data-look='grafite'][data-shade='light']
-    .glass[data-lens]:not(.modal, .wallet-launch-pill, .app-toast) {
+  :root[data-look='grafite'][data-shade='light'] .glass[data-lens]:not(.modal) {
     backdrop-filter: blur(3px) brightness(1.13);
     -webkit-backdrop-filter: blur(3px) brightness(1.13);
   }
@@ -3828,4 +3823,65 @@ a.row-button {
 /* Notices of a computer, one under the other above the month */
 .desk-page > .look-tip {
   margin-bottom: 16px;
+}
+
+/*
+ * What floats over everything: glass that shows what goes by under it. The
+ * browser does it (backdrop-filter), in two layers that lie side by side, never
+ * one in the other: the middle, and a brighter ring where thick glass gathers
+ * the light.
+ */
+:is(.wallet-launch-pill, .app-toast).glass {
+  --float: rgb(6 20 34 / 26%);
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 14px 30px -10px rgb(0 8 20 / 60%);
+}
+:is(.wallet-launch-pill, .app-toast).glass::before,
+:is(.wallet-launch-pill, .app-toast).glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+:is(.wallet-launch-pill, .app-toast).glass::before {
+  background:
+    linear-gradient(rgb(255 255 255 / 14%), transparent 45%), var(--float);
+  backdrop-filter: blur(7px) saturate(1.4);
+  -webkit-backdrop-filter: blur(7px) saturate(1.4);
+}
+:is(.wallet-launch-pill, .app-toast).glass::after {
+  padding: 3px;
+  box-shadow:
+    inset 0 1.5px 1px -0.5px rgb(255 255 255 / 85%),
+    inset 0 -1.5px 1px -0.5px rgb(255 255 255 / 50%),
+    inset 0 0 0 1px rgb(255 255 255 / 30%);
+  backdrop-filter: brightness(1.2);
+  -webkit-backdrop-filter: brightness(1.2);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+[data-shade='light']:not([data-look='paisagem'], [data-look='cidade'])
+  :is(.wallet-launch-pill, .app-toast).glass {
+  --float: rgb(255 255 255 / 58%);
+}
+/* A message is read at once: more color under it */
+.app-toast.glass {
+  --float: color-mix(in srgb, var(--solid) 66%, transparent);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.wallet-launch-pill, .app-toast).glass {
+    background: var(--solid);
+  }
+  :is(.wallet-launch-pill, .app-toast).glass::before,
+  :is(.wallet-launch-pill, .app-toast).glass::after {
+    display: none;
+  }
 }
