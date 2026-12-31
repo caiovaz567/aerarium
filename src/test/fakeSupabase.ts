@@ -90,8 +90,31 @@ export function fakeSupabase() {
       })
     },
   }
+  // The line the database tells changes through; a test calls `tell`.
+  const lines = new Set<() => void>()
+  const channel = () => {
+    let heard = () => {}
+    const line = {
+      on(_type: string, _what: unknown, listener: () => void) {
+        heard = listener
+        return line
+      },
+      subscribe() {
+        lines.add(heard)
+        return line
+      },
+      close: () => lines.delete(heard),
+    }
+    return line
+  }
+  const removeChannel = (line: ReturnType<typeof channel>) => {
+    line.close()
+    return Promise.resolve('ok')
+  }
   return {
-    client: { from, functions },
+    client: { from, functions, channel, removeChannel },
+    tell: () => lines.forEach((heard) => heard()),
+    lines,
     tableResults,
     functionResults,
     functionCalls,

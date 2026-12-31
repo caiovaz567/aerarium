@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveLook } from '../../app/look'
 import { financeKey, type Finance } from '../../data/finance'
+import { loadSharedWithMe } from '../../data/shared'
 import { fakeSupabase } from '../../test/fakeSupabase'
 import { renderApp as render } from '../../test/renderApp'
 import { sharedFixture } from '../../test/sharedFixture'
@@ -127,6 +128,90 @@ describe('"Você deve", na home de quem usa os cartões', () => {
     )
     expect(await screen.findByText('Mercado 2026-08')).toBeVisible()
     expect(screen.queryByText('Mercado 2026-09')).toBeNull()
+  })
+
+  it('o que o dono marcou aparece como pago, sem nada pra tocar', async () => {
+    const base = share('2026-09')
+    const other = { ...base.data.cards[0]!, id: 'c2', name: 'Inter' }
+    const pix = {
+      month: '2026-09',
+      amount: '30.00',
+      occurredAt: null,
+      categoryId: null,
+    }
+    fake.current!.tableResults.shares = [
+      {
+        ...base,
+        data: {
+          cards: [...base.data.cards, other],
+          expenses: [
+            ...base.data.expenses,
+            { ...base.data.expenses[0]!, id: 'x', cardId: 'c2' },
+          ],
+          lent: [
+            { ...pix, id: 'l1', description: 'Gás', paidBackOn: '2026-09-12' },
+            { ...pix, id: 'l2', description: 'Farmácia', paidBackOn: null },
+          ],
+          paidBack: [{ month: '2026-09', amount: '50.00', cardId: 'c1' }],
+        },
+      },
+    ]
+    open('/meses/2026-09')
+    fireEvent.click(within(await owed()).getByRole('link', { name: /^Ver / }))
+    await screen.findByRole('region', { name: 'Suas compras no Nubank' })
+    const card = (name: string) =>
+      text(screen.getByRole('region', { name }).firstElementChild!)
+    expect(card('Suas compras no Nubank')).toContain('Pago')
+    expect(card('Suas compras no Inter')).not.toContain('Pago')
+    // One of the two Pix is still open: the block is not paid, the line is.
+    expect(card('Por Pix ou dinheiro')).not.toContain('Pago')
+    const line = (name: string) => text(screen.getByText(name).closest('li')!)
+    expect(line('Gás')).toContain('Pago')
+    expect(line('Farmácia')).not.toContain('Pago')
+    expect(
+      screen.queryByRole('button', { name: /^(Pago|Marcar como pago)/ }),
+    ).toBeNull()
+  })
+
+  it('o dono marca com a tela aberta: aparece na hora, sem recarregar', async () => {
+    const saved = (at: string, paidBack: unknown[]) => {
+      const base = share('2026-09')
+      return [{ ...base, updated_at: at, data: { ...base.data, paidBack } }]
+    }
+    fake.current!.tableResults.shares = saved('10:00', [])
+    open('/meses/2026-09')
+    const pane = await owed()
+    expect(text(pane)).toContain('R$ 50,00')
+    await waitFor(() => expect(fake.current!.lines.size).toBe(1))
+    fake.current!.tableResults.shares = saved('10:01', [
+      { month: '2026-09', amount: '20.00', cardId: 'c1' },
+    ])
+    act(() => fake.current!.tell())
+    await waitFor(() => expect(text(pane)).toContain('R$ 30,00'))
+  })
+
+  it('quem não acompanha ninguém não fica escutando', async () => {
+    fake.current!.tableResults.shares = []
+    open('/meses/2026-09')
+    await settle()
+    expect(fake.current!.lines.size).toBe(0)
+  })
+
+  it('pergunta só se mudou, e traz tudo quando mudou', async () => {
+    const saved = (at: string, month: string) => [
+      { ...share(month), viewer_id: 'u1', updated_at: at },
+    ]
+    fake.current!.tableResults.shares = saved('10:00', '2026-08')
+    const first = await loadSharedWithMe('u1')
+    // Same time: what is known stays, whatever else came.
+    fake.current!.tableResults.shares = saved('10:00', '2026-09')
+    expect(await loadSharedWithMe('u1', first)).toBe(first)
+    fake.current!.tableResults.shares = saved('10:01', '2026-09')
+    const next = await loadSharedWithMe('u1', first)
+    expect(next[0]!.expenses[0]!.month).toBe('2026-09')
+    // No longer shared: nothing is left on the screen.
+    fake.current!.tableResults.shares = []
+    expect(await loadSharedWithMe('u1', next)).toEqual([])
   })
 
   it('ninguém compartilha: nada na home', async () => {

@@ -95,6 +95,7 @@ export function sharedFinance(view: SharedView, today?: Month): Finance {
     description: 'Pagou',
     amount: item.amount,
     kind: 'from_other',
+    ...(item.cardId && { invoiceId: invoiceId(item.cardId, item.month) }),
     sortOrder: index,
   }))
   return {

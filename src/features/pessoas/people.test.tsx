@@ -904,7 +904,9 @@ describe('quem aceitou vê só o que é dele', () => {
     expect(vini.rests).toEqual([])
     expect(vini.forPerson).toBe('vini')
     expect(pai).not.toHaveProperty('forPerson')
-    expect(vini.paidBack).toEqual([{ month: '2026-09', amount: '5.00' }])
+    expect(vini.paidBack).toEqual([
+      { month: '2026-09', amount: '5.00', cardId: null },
+    ])
     expect(ana.paidBack).toEqual([])
     expect(pai.paidBack).toEqual([])
     expect(canonical(vini)).not.toContain('Compra do Pai')

@@ -188,7 +188,9 @@ describe('a cópia que o dono grava', () => {
     expect(data.rests).toEqual([])
     expect(data.cards.map((card) => card.name)).toEqual(['Nubank Teste'])
     expect(data.categories.map((item) => item.name)).toEqual(['Transporte'])
-    expect(data.paidBack).toEqual([{ month: '2026-09', amount: '10.00' }])
+    expect(data.paidBack).toEqual([
+      { month: '2026-09', amount: '10.00', cardId: null },
+    ])
     // Keys in any order read the same.
     expect(canonical({ b: 1, a: [{ d: null, c: 'x' }] })).toBe(
       canonical({ a: [{ c: 'x', d: null }], b: 1 }),

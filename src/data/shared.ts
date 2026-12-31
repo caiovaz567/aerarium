@@ -18,6 +18,8 @@ export interface SharedView {
   /** One Pix key to pay it all back, and the bank it is at. */
   readonly pixKey: string | null
   readonly pixBank: string | null
+  /** When the owner's app last saved this copy. */
+  readonly savedAt: string | null
   readonly cards: readonly {
     readonly id: string
     readonly name: string
@@ -67,6 +69,8 @@ export interface SharedView {
   readonly paidBack: readonly {
     readonly month: Month
     readonly amount: Cents
+    /** The card it was for; null when it was for the whole month. */
+    readonly cardId: string | null
   }[]
 }
 
@@ -84,6 +88,7 @@ export function parseShared(raw: unknown): SharedView {
     personId: orNull(view.personId),
     pixKey: orNull(view.pixKey),
     pixBank: orNull(view.pixBank),
+    savedAt: orNull(view.savedAt),
     cards: list(view.cards).map((row) => ({
       id: text(row.id),
       name: text(row.name),
@@ -137,15 +142,49 @@ export function parseShared(raw: unknown): SharedView {
     paidBack: list(view.paidBack).map((row) => ({
       month: month(text(row.month)),
       amount: fromDecimal(text(row.amount)),
+      cardId: orNull(row.cardId),
     })),
   }
 }
 
-/** The other person: the owners who share with them (usually none or one). */
-export async function loadSharedWithMe(userId: string): Promise<SharedView[]> {
+/** Which copies there are and when each was saved: all but the purchases. */
+const stamp = (views: readonly SharedView[]) =>
+  views
+    .map((view) =>
+      JSON.stringify([
+        view.ownerId,
+        view.personId,
+        view.ownerName,
+        view.pixKey,
+        view.pixBank,
+        view.savedAt,
+      ]),
+    )
+    .sort()
+    .join()
+
+/**
+ * The other person: the owners who share with them (usually none or one). With
+ * what is `known`, it first asks only when each copy was saved, and brings the
+ * purchases again just when something changed: light enough to ask often.
+ */
+export async function loadSharedWithMe(
+  userId: string,
+  known?: readonly SharedView[],
+): Promise<readonly SharedView[]> {
+  if (known?.length && known.every((view) => view.savedAt)) {
+    const now = await readShares(userId, HEAD)
+    if (stamp(now) === stamp(known)) return known
+  }
+  return readShares(userId, `${HEAD},data`)
+}
+
+const HEAD = 'owner_id,person_id,owner_name,pix_key,pix_bank,updated_at'
+
+async function readShares(userId: string, columns: string) {
   const { data, error } = await supabase()
     .from('shares')
-    .select('owner_id,person_id,owner_name,pix_key,pix_bank,data')
+    .select(columns)
     .eq('viewer_id', userId)
   if (error) throw error
   return list(data).map((row) =>
@@ -156,6 +195,7 @@ export async function loadSharedWithMe(userId: string): Promise<SharedView[]> {
       personId: row.person_id,
       pixKey: row.pix_key,
       pixBank: row.pix_bank,
+      savedAt: row.updated_at,
     }),
   )
 }

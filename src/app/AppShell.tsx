@@ -12,6 +12,7 @@ import {
 import { categoryOps } from '../data/categoryOps'
 import { useBankAutoSync } from '../features/banco/useBank'
 import { useShareSync } from '../features/compartilhado/useShareSync'
+import { useSharedLive } from '../data/useShared'
 import { pendingReview } from '../features/banco/review'
 import { ReviewModal } from '../features/banco/ReviewModal'
 import type { Finance } from '../data/finance'
@@ -273,6 +274,7 @@ export function AppShell() {
   const toast = useToast()
   useBankAutoSync(finance.data, toast)
   useShareSync(finance.data)
+  useSharedLive()
   useEffect(() => watchSlidingPills(document.body), [])
   useMonthStart(finance.data, toast)
   useAutoDebit(finance.data, toast)

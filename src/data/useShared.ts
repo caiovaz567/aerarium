@@ -1,9 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
-import { loadMyShares, loadSharedWithMe } from './shared'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { loadMyShares, loadSharedWithMe, type SharedView } from './shared'
+import { supabase } from './supabase'
 import { useUserId } from './useFinance'
 
-// What the owner changes shows up for the other person when they open the
-// app, come back to it, or within a minute while the app is open.
+// The database tells right away what changed (useSharedLive); asking every
+// minute is only for when that notice is lost, on a bad connection.
 const EVERY_MINUTE = 60_000
 
 export const sharedKey = (userId: string) => ['shared', userId] as const
@@ -15,13 +17,51 @@ export const sharedKey = (userId: string) => ['shared', userId] as const
  */
 export function useSharedWithMe(live = true) {
   const userId = useUserId()
+  const client = useQueryClient()
   return useQuery({
     queryKey: sharedKey(userId),
-    queryFn: () => loadSharedWithMe(userId),
-    refetchOnWindowFocus: true,
+    queryFn: () =>
+      loadSharedWithMe(
+        userId,
+        client.getQueryData<readonly SharedView[]>(sharedKey(userId)),
+      ),
+    refetchOnWindowFocus: 'always',
     refetchInterval: (query) =>
       live || query.state.data?.length ? EVERY_MINUTE : false,
   })
+}
+
+/**
+ * The other person: the database tells this app the moment an owner's copy is
+ * saved, so what they mark shows up by itself. One line open per account, and
+ * only for who follows someone's cards. The phone drops it when the app is
+ * away; on coming back it opens again and looks at what was missed.
+ */
+export function useSharedLive() {
+  const userId = useUserId()
+  const client = useQueryClient()
+  const follows = Boolean(useSharedWithMe(false).data?.length)
+  useEffect(() => {
+    if (!follows) return
+    const look = () =>
+      void client.invalidateQueries({ queryKey: sharedKey(userId) })
+    const line = supabase()
+      .channel(`shares:${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'shares',
+          filter: `viewer_id=eq.${userId}`,
+        },
+        look,
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') look()
+      })
+    return () => void supabase().removeChannel(line)
+  }, [follows, userId, client])
 }
 
 export const mySharesKey = (userId: string) => ['my-shares', userId] as const

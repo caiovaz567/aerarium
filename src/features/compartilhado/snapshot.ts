@@ -115,7 +115,14 @@ export function shareData(finance: Finance, personId: string | null = null) {
         (item) =>
           item.kind === 'from_other' && (item.personId ?? null) === personId,
       )
-      .map((item) => ({ month: item.month, amount: toDecimal(item.amount) })),
+      .map((item) => ({
+        month: item.month,
+        amount: toDecimal(item.amount),
+        // Marked on one card; null when it was for the whole month.
+        cardId: item.invoiceId
+          ? (invoiceOf.get(item.invoiceId)?.cardId ?? null)
+          : null,
+      })),
   }
 }
 

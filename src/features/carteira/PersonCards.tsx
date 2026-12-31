@@ -10,7 +10,7 @@ import type { Cents } from '../../domain/money'
 import { formatMoney } from '../../domain/money'
 import { Lens } from '../../glass/Lens'
 import { CardArt } from '../../ui/CardArt'
-import { WalletIcon } from '../../ui/icons'
+import { CheckIcon, WalletIcon } from '../../ui/icons'
 import type { PersonCard, WalletItem } from './walletView'
 
 const many = (count: number, one: string, more: string) =>
@@ -32,6 +32,14 @@ const tuck = () => {
   }
 }
 
+/** Only says it: whoever is owed is who marks it. */
+export const Paid = () => (
+  <span className="card-paid">
+    <CheckIcon />
+    Pago
+  </span>
+)
+
 /** What was not on a card: a Pix made for them, an installment apart. */
 const LOOSE = 'fora'
 const LOOSE_COLOR = '#33476b'
@@ -47,6 +55,7 @@ export function PersonCards({
   nameOf,
   row,
   check,
+  isPaid,
 }: {
   readonly cards: readonly PersonCard[]
   readonly loose: {
@@ -58,6 +67,8 @@ export function PersonCards({
   readonly row: (item: WalletItem, alone: boolean) => ReactNode
   /** Its paid circle, for who can mark it. */
   readonly check?: ((part: PersonCard) => ReactNode) | undefined
+  /** What was already paid, for who can only see it; null is off the cards. */
+  readonly isPaid?: (cardId: string | null, total: Cents) => boolean
 }) {
   const [open, setOpen] = useState<readonly string[]>([])
   const byPix = loose.items.some((item) => item.source === 'bill')
@@ -71,6 +82,7 @@ export function PersonCards({
       items: part.items,
       total: part.total,
       check: check?.(part),
+      paid: isPaid?.(part.card.id, part.total) ?? false,
     })),
     ...(loose.items.length
       ? [
@@ -87,6 +99,7 @@ export function PersonCards({
             items: loose.items,
             total: loose.total,
             check: null,
+            paid: isPaid?.(null, loose.total) ?? false,
           },
         ]
       : []),
@@ -153,7 +166,12 @@ export function PersonCards({
                   .join(' e ')}
               </small>
             </span>
-            <strong>{formatMoney(place.total)}</strong>
+            <span className="person-end">
+              <strong>{formatMoney(place.total)}</strong>
+              <span data-on={place.paid || undefined}>
+                {place.paid && <Paid />}
+              </span>
+            </span>
           </button>
           {place.check}
         </div>

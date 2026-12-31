@@ -45,7 +45,7 @@ export function useShareSync(finance: Finance | undefined) {
           .catch(() => {
             /* offline: the next change or visit tries again */
           })
-    }, 1500)
+    }, 600)
     return () => window.clearTimeout(timer)
   }, [changed, userId, client])
 

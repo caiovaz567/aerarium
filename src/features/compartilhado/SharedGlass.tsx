@@ -11,7 +11,8 @@ import { OTHER } from '../../domain/people'
 import { PixLine } from './PixLine'
 import { BigMoney } from '../carteira/BigMoney'
 import { OwedMonths } from '../carteira/OwedMonths'
-import { PersonCards } from '../carteira/PersonCards'
+import { Paid, PersonCards } from '../carteira/PersonCards'
+import { cardPayback } from '../meses/paidBack'
 import { Line, Section } from '../carteira/parts'
 import { personCards, type WalletItem } from '../carteira/walletView'
 import { describeOutflow } from '../meses/outflowText'
@@ -50,7 +51,16 @@ export function SharedGlass({
   const { owed, paid, due } = sharedMonth(view, finance, ref)
   const { cards, loose, looseTotal } = personCards(finance, ref, OTHER)
   const name = monthName(ref).toLowerCase()
+  // Seen here, marked only by the owner: a card, a Pix, or the whole month.
+  const payback = cardPayback(finance, ref)
+  const isBack = (item: WalletItem) =>
+    item.source === 'bill' &&
+    (due === 0 ||
+      Boolean(finance.bills.find((entry) => entry.id === item.id)?.paidBackOn))
+  const isPaid = (cardId: string | null, total: number) =>
+    due === 0 || (cardId ? payback.isPaid(cardId, total) : loose.every(isBack))
   const row = (item: WalletItem, alone = false) => {
+    const back = isBack(item)
     const text = describeOutflow(finance, item)
     const category = finance.categories.find(
       (entry) => entry.id === item.categoryId,
@@ -65,16 +75,14 @@ export function SharedGlass({
         name={text.title}
         detail={[
           itemWhen(finance, item),
-          item.source === 'bill' &&
-            finance.bills.find((entry) => entry.id === item.id)?.paidBackOn &&
-            'já devolveu',
           whenLabel(null, plan?.occurredAt, today()),
           plan && `parcela ${item.number} de ${plan.totalInstallments}`,
           category?.name,
         ]
           .filter(Boolean)
           .join(' · ')}
-        {...(alone ? {} : { value: formatMoney(item.amount) })}
+        {...(alone && !back ? {} : { value: formatMoney(item.amount) })}
+        {...(back && { under: <Paid /> })}
       />
     )
   }
@@ -129,6 +137,7 @@ export function SharedGlass({
                   loose={{ items: loose, total: looseTotal }}
                   nameOf={({ card }) => `Suas compras no ${card.name}`}
                   row={row}
+                  isPaid={isPaid}
                 />
               </>
             )}

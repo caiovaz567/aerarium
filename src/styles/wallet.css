@@ -4070,6 +4070,43 @@ a.row-button {
 .bank-card.person strong {
   font-size: 16.5px;
 }
+.line .latest-end:has(> .card-paid) {
+  gap: 3px;
+}
+.person-end {
+  display: grid;
+  flex: none;
+  justify-items: end;
+}
+/* Paid while the page is open: the value makes room, the word fades in */
+.person-end > span {
+  height: 0;
+}
+.person-end > span[data-on] {
+  height: 23px;
+  padding-top: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .person-end > span {
+    transition: height 0.32s cubic-bezier(0.45, 0, 0.15, 1);
+  }
+  .person-end .card-paid,
+  .line .card-paid {
+    animation: paid-in 0.32s ease-out;
+  }
+}
+@keyframes paid-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+.bank-card.person .card-paid,
+.line .card-paid {
+  height: 20px;
+  margin-top: 0;
+  font-size: 12.5px;
+}
 .bank-card.person > .check {
   flex: none;
   margin: 0 14px 0 -2px;
