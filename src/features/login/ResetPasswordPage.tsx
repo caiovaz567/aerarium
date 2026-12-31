@@ -4,6 +4,7 @@ import { useAuth } from '../../app/authContext'
 import { currentMonth, monthPath } from '../../app/paths'
 import { updatePassword } from '../../data/auth'
 import { Brand } from '../../ui/Brand'
+import { DoorCard } from '../../ui/DoorCard'
 import { PasswordField } from '../../ui/PasswordField'
 import { useToast } from '../../ui/toastContext'
 
@@ -34,7 +35,7 @@ export function ResetPasswordPage() {
 
   return (
     <main id="conteudo" className="login" tabIndex={-1}>
-      <div className="login-card">
+      <DoorCard>
         <Brand />
         {auth.status === 'loading' ? null : auth.status === 'signed-out' ? (
           <>
@@ -62,7 +63,7 @@ export function ResetPasswordPage() {
             </button>
           </form>
         )}
-      </div>
+      </DoorCard>
     </main>
   )
 }

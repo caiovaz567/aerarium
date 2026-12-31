@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { autoColor, CARD_PALETTE, cardColor, inkFor } from './cardColor'
+import {
+  autoColor,
+  CARD_PALETTE,
+  cardColor,
+  inkFor,
+  deepColor,
+} from './cardColor'
 
 describe('cor do cartão', () => {
   it.each([
@@ -51,5 +57,20 @@ describe('cor do cartão', () => {
     expect(inkFor('#FFD500')).toBe('#161A26')
     expect(inkFor('#820AD1')).toBe('#FFFFFF')
     expect(inkFor('ruim')).toBe('#FFFFFF')
+  })
+
+  it('cor funda: o mesmo tom, escuro o bastante pra texto branco', () => {
+    // Already deep: untouched.
+    expect(deepColor('#820AD1')).toBe('#820ad1')
+    expect(deepColor('#191C1F')).toBe('#191c1f')
+    // Orange stays orange (red over green over blue), only darker.
+    const inter = deepColor('#FF7A00')
+    const [r, g, b] = [1, 3, 5].map((at) =>
+      parseInt(inter.slice(at, at + 2), 16),
+    ) as [number, number, number]
+    expect(r).toBeLessThan(255)
+    expect(r / g).toBeCloseTo(255 / 122, 1)
+    expect(b).toBe(0)
+    expect(deepColor('ruim')).toBe('#374151')
   })
 })

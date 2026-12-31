@@ -7,7 +7,16 @@ import { normalizeText } from '../../domain/categories'
 import { formatMoneyInput } from '../../domain/money'
 import { isoDate, monthLabel, type ISODate } from '../../domain/months'
 import { CategoryPicker } from '../../ui/CategoryPicker'
-import { ArmedButton, MoneyField, TextField } from '../../ui/controls'
+import { useLook } from '../../app/look'
+import { MoneyField, TextField } from '../../ui/controls'
+import { FormActions, FormSide } from '../../ui/FormParts'
+import {
+  PickCard,
+  PickCategory,
+  PickDate,
+  PickDay,
+  PickList,
+} from '../../ui/PickRow'
 import { DateInput } from '../../ui/DateInput'
 import { Modal } from '../../ui/Modal'
 import { useToast } from '../../ui/toastContext'
@@ -22,6 +31,7 @@ export function SubscriptionModal({
   readonly subscription: SubscriptionRow | null
   readonly onClose: () => void
 }) {
+  const { glass } = useLook()
   const run = useFinanceOp()
   const toast = useToast()
   const ids = { day: useId(), card: useId(), start: useId() }
@@ -105,85 +115,127 @@ export function SubscriptionModal({
       onClose={onClose}
     >
       <form className="modal-form" onSubmit={submit} noValidate>
-        <TextField
-          label="Assinatura"
-          value={name}
-          onChange={setName}
-          placeholder="Ex.: Netflix"
-        />
-        <div className="two">
-          <div className="field">
-            <label htmlFor={ids.day}>Dia da cobrança</label>
-            <input
-              id={ids.day}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="10"
-              value={day}
-              onChange={(event) =>
-                setDay(event.target.value.replace(/\D/g, ''))
-              }
+        {glass ? (
+          <>
+            <FormSide>
+              <TextField
+                label="Assinatura"
+                value={name}
+                onChange={setName}
+                placeholder="Ex.: Netflix"
+              />
+              <MoneyField label="Valor" value={value} onChange={setValue} />
+              <TextField
+                label="Observação (opcional)"
+                value={note}
+                onChange={setNote}
+              />
+            </FormSide>
+            <FormSide>
+              <PickList>
+                <PickCard
+                  label="Cartão"
+                  cards={finance.cards}
+                  value={cardId}
+                  onChange={setCardId}
+                  none="Nenhum"
+                />
+                <PickDay label="Cobrança" value={day} onChange={setDay} />
+                <PickCategory
+                  categories={finance.categories}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                />
+                <PickDate
+                  label="Começou em"
+                  value={start}
+                  onChange={setStart}
+                />
+              </PickList>
+              <p className="launch-hint">
+                {shown
+                  ? card
+                    ? `Entra na fatura de ${monthLabel(shown)} em diante.`
+                    : `Começa em ${monthLabel(shown)}.`
+                  : 'Sem data, conta em todos os meses.'}
+              </p>
+            </FormSide>
+          </>
+        ) : (
+          <>
+            <TextField
+              label="Assinatura"
+              value={name}
+              onChange={setName}
+              placeholder="Ex.: Netflix"
             />
-          </div>
-          <MoneyField label="Valor" value={value} onChange={setValue} />
-        </div>
-        <div className="field">
-          <label htmlFor={ids.card}>Cartão</label>
-          <select
-            id={ids.card}
-            value={cardId}
-            onChange={(event) => setCardId(event.target.value)}
-          >
-            <option value="">Nenhum</option>
-            {finance.cards.map((card) => (
-              <option key={card.id} value={card.id}>
-                {card.name}
-              </option>
-            ))}
-          </select>
-          <small>A assinatura entra na conta da fatura desse cartão.</small>
-        </div>
-        <div className="field">
-          <label htmlFor={ids.start}>Começou em</label>
-          <DateInput
-            id={ids.start}
-            value={start}
-            onChange={setStart}
-            describedBy={`${ids.start}-dica`}
-          />
-          <small id={`${ids.start}-dica`}>
-            {shown
-              ? card
-                ? `Entra na fatura de ${monthLabel(shown)} em diante.`
-                : `Começa em ${monthLabel(shown)}.`
-              : 'Sem data, conta em todos os meses.'}
-          </small>
-        </div>
-        <CategoryPicker
-          categories={finance.categories}
-          value={categoryId}
-          onChange={setCategoryId}
-        />
-        <TextField
-          label="Observação (opcional)"
-          value={note}
-          onChange={setNote}
-        />
+            <div className="two">
+              <div className="field">
+                <label htmlFor={ids.day}>Dia da cobrança</label>
+                <input
+                  id={ids.day}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="10"
+                  value={day}
+                  onChange={(event) =>
+                    setDay(event.target.value.replace(/\D/g, ''))
+                  }
+                />
+              </div>
+              <MoneyField label="Valor" value={value} onChange={setValue} />
+            </div>
+            <div className="field">
+              <label htmlFor={ids.card}>Cartão</label>
+              <select
+                id={ids.card}
+                value={cardId}
+                onChange={(event) => setCardId(event.target.value)}
+              >
+                <option value="">Nenhum</option>
+                {finance.cards.map((card) => (
+                  <option key={card.id} value={card.id}>
+                    {card.name}
+                  </option>
+                ))}
+              </select>
+              <small>A assinatura entra na conta da fatura desse cartão.</small>
+            </div>
+            <div className="field">
+              <label htmlFor={ids.start}>Começou em</label>
+              <DateInput
+                id={ids.start}
+                value={start}
+                onChange={setStart}
+                describedBy={`${ids.start}-dica`}
+              />
+              <small id={`${ids.start}-dica`}>
+                {shown
+                  ? card
+                    ? `Entra na fatura de ${monthLabel(shown)} em diante.`
+                    : `Começa em ${monthLabel(shown)}.`
+                  : 'Sem data, conta em todos os meses.'}
+              </small>
+            </div>
+            <CategoryPicker
+              categories={finance.categories}
+              value={categoryId}
+              onChange={setCategoryId}
+            />
+            <TextField
+              label="Observação (opcional)"
+              value={note}
+              onChange={setNote}
+            />
+          </>
+        )}
         <p className="form-error" role="alert">
           {error}
         </p>
-        <div className="modal-actions">
-          {subscription && (
-            <ArmedButton onConfirm={remove}>Excluir</ArmedButton>
-          )}
-          <span className="spacer" />
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn primary">
-            Salvar
-          </button>
-        </div>
+        <FormActions
+          onDelete={subscription ? remove : undefined}
+          onClose={onClose}
+        />
       </form>
     </Modal>
   )

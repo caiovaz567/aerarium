@@ -1,4 +1,6 @@
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { Lens } from '../glass/Lens'
+import { useLook } from './look'
 
 /** How often an open app asks the server for a new version. */
 const CHECK_MS = 60 * 60 * 1000
@@ -29,8 +31,13 @@ export function UpdatePrompt() {
 }
 
 export function UpdateBanner({ onUpdate }: { readonly onUpdate: () => void }) {
+  const { glass } = useLook()
   return (
-    <div className="app-toast update-toast" role="status">
+    <div
+      className={`app-toast update-toast${glass ? ' glass' : ''}`}
+      role="status"
+    >
+      <Lens />
       <span>Nova versão disponível.</span>
       <button type="button" onClick={onUpdate}>
         Atualizar

@@ -1,7 +1,11 @@
 import { PageColumns } from '../../ui/PageColumns'
 import { HeaderSlot } from '../../app/headerSlot'
+import { useWide } from '../../app/headerSlotContext'
+import { useLook } from '../../app/look'
+import { Lens } from '../../glass/Lens'
+import { SharedGlass } from './SharedGlass'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { currentMonth, parseMonth } from '../../app/paths'
 import { answerInvitation, invitationsKey } from '../../data/people'
@@ -78,10 +82,14 @@ function PixBlock({
 function SharedMonths({
   view,
   base,
+  leave,
 }: {
   readonly view: SharedView
   readonly base: string
+  /** Glass looks: the way out of the list closes the page. */
+  readonly leave?: ReactNode
 }) {
+  const { glass } = useLook()
   const [params] = useSearchParams()
   const [tab, setTab] = useState<View>('tipo')
   const finance = sharedFinance(view, currentMonth())
@@ -100,6 +108,17 @@ function SharedMonths({
   const month = sharedMonth(view, finance, selected)
   const pathFor = (ref: Month) =>
     `${base}${base.includes('?') ? '&' : '?'}mes=${ref}`
+  if (glass)
+    return (
+      <SharedGlass
+        view={view}
+        finance={finance}
+        month={selected}
+        pathFor={pathFor}
+      >
+        {leave}
+      </SharedGlass>
+    )
   return (
     <>
       <HeaderSlot>
@@ -193,6 +212,7 @@ function LeaveList({
   readonly view: SharedView
   readonly personId: string
 }) {
+  const { glass } = useLook()
   const userId = useUserId()
   const client = useQueryClient()
   const toast = useToast()
@@ -200,7 +220,7 @@ function LeaveList({
   return (
     <p className="shared-leave">
       <ArmedButton
-        className="link-button"
+        className={glass ? 'row-button danger' : 'link-button'}
         onConfirm={() =>
           void answerInvitation(personId, false)
             .then(() => {
@@ -228,6 +248,8 @@ function LeaveList({
  */
 export function SharedPage() {
   const [params] = useSearchParams()
+  const { glass } = useLook()
+  const wide = useWide()
   const query = useSharedWithMe()
   if (query.isPending) return <Loading />
   if (!query.data) return <LoadError onRetry={() => query.refetch()} />
@@ -240,14 +262,27 @@ export function SharedPage() {
         Quando alguém compartilhar os cartões com a sua conta, aparece aqui.
       </EmptyState>
     )
+  const base = owner ? `/compartilhado?de=${owner}` : '/compartilhado'
+  const leave = view.personId && (
+    <LeaveList view={view} personId={view.personId} />
+  )
+  if (glass) {
+    const months = <SharedMonths view={view} base={base} leave={leave} />
+    return wide ? (
+      <section className="glass desk-pane shared-pane">
+        <Lens />
+        <h2>Cartões do {view.ownerName}</h2>
+        {months}
+      </section>
+    ) : (
+      months
+    )
+  }
   return (
     <>
       <h2 className="page-title">Cartões do {view.ownerName}</h2>
-      <SharedMonths
-        view={view}
-        base={owner ? `/compartilhado?de=${owner}` : '/compartilhado'}
-      />
-      {view.personId && <LeaveList view={view} personId={view.personId} />}
+      <SharedMonths view={view} base={base} />
+      {leave}
     </>
   )
 }

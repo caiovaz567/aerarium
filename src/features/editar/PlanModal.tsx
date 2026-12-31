@@ -17,7 +17,18 @@ import {
   type Month,
 } from '../../domain/months'
 import { keptAdjustment, planEditError } from '../../domain/planEdit'
-import { ArmedButton, MoneyField, TextField, WhoField } from '../../ui/controls'
+import { useLook } from '../../app/look'
+import { MoneyField, TextField, WhoField } from '../../ui/controls'
+import { FormActions, FormSide } from '../../ui/FormParts'
+import { FileIcon, LayersIcon } from '../../ui/icons'
+import {
+  PickCard,
+  PickCategory,
+  PickDate,
+  PickList,
+  PickRow,
+  PickWho,
+} from '../../ui/PickRow'
 import { DateInput } from '../../ui/DateInput'
 import { Modal } from '../../ui/Modal'
 import { useToast } from '../../ui/toastContext'
@@ -35,6 +46,7 @@ export function PlanModal({
   readonly presetCardId: string | null
   readonly onClose: () => void
 }) {
+  const { glass } = useLook()
   const run = useFinanceOp()
   const toast = useToast()
   const ids = {
@@ -154,85 +166,156 @@ export function PlanModal({
       onClose={onClose}
     >
       <form className="modal-form" onSubmit={submit} noValidate>
-        <TextField
-          label="O que é"
-          value={description}
-          onChange={setDescription}
-          placeholder="Ex.: PS5 Pro"
-        />
-        <div className="field">
-          <label htmlFor={ids.card}>Cobrado em</label>
-          <select
-            id={ids.card}
-            value={cardId}
-            onChange={(event) => setCardId(event.target.value)}
-          >
-            <option value="">Nenhum, pago à parte</option>
-            {/* A new plan goes only on cards the bank does not feed. */}
-            {(plan ? finance.cards : launchCards(finance)).map((card) => (
-              <option key={card.id} value={card.id}>
-                {card.name}
-              </option>
-            ))}
-          </select>
-          <small>
-            No cartão, a parcela é paga junto quando você marca a fatura como
-            paga nos Meses.
-          </small>
-        </div>
-        <CategoryPicker
-          categories={finance.categories}
-          value={categoryId}
-          onChange={setCategoryId}
-        />
-        {Boolean(finance.otherPerson || finance.people?.length) && (
-          <WhoField
-            other={finance.otherPerson}
-            people={finance.people}
-            value={who}
-            onChange={setWho}
-          />
-        )}
-        <TextField
-          label="Observação (opcional)"
-          value={note}
-          onChange={setNote}
-          placeholder="Ex.: pra Tia, Pai paga 230"
-        />
-        <div className="two">
-          <MoneyField
-            label="Valor da parcela"
-            value={value}
-            onChange={setValue}
-          />
-          <div className="field">
-            <label htmlFor={ids.count}>Total de parcelas</label>
-            <input
-              id={ids.count}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="10"
-              value={count}
-              onChange={(event) =>
-                setCount(event.target.value.replace(/\D/g, ''))
-              }
+        {glass ? (
+          <>
+            <FormSide>
+              <TextField
+                label="O que é"
+                value={description}
+                onChange={setDescription}
+                placeholder="Ex.: PS5 Pro"
+              />
+              <MoneyField
+                label="Valor da parcela"
+                value={value}
+                onChange={setValue}
+              />
+              <TextField
+                label="Observação (opcional)"
+                value={note}
+                onChange={setNote}
+                placeholder="Ex.: pra Tia, Pai paga 230"
+              />
+            </FormSide>
+            <FormSide>
+              <PickList>
+                <PickCard
+                  label="Cobrado em"
+                  cards={plan ? finance.cards : launchCards(finance)}
+                  value={cardId}
+                  onChange={setCardId}
+                  none="Pago à parte"
+                />
+                <PickRow
+                  mark={<LayersIcon />}
+                  label="Parcelas"
+                  value={count}
+                  options={[
+                    ...(count ? [] : [['', 'Escolha'] as const]),
+                    ...Array.from(
+                      { length: Math.max(48, Number(count)) - 1 },
+                      (_, index) =>
+                        [String(index + 2), `${index + 2} vezes`] as const,
+                    ),
+                  ]}
+                  onChange={setCount}
+                />
+                <PickRow
+                  mark={<FileIcon />}
+                  label="Começa em"
+                  value={first}
+                  options={firstOptions.map((ref) => [ref, monthLabel(ref)])}
+                  onChange={(next) => setFirst(next as Month)}
+                />
+                <PickCategory
+                  categories={finance.categories}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                />
+                {Boolean(finance.otherPerson || finance.people?.length) && (
+                  <PickWho
+                    other={finance.otherPerson}
+                    people={finance.people}
+                    value={who}
+                    onChange={setWho}
+                  />
+                )}
+              </PickList>
+            </FormSide>
+          </>
+        ) : (
+          <>
+            <TextField
+              label="O que é"
+              value={description}
+              onChange={setDescription}
+              placeholder="Ex.: PS5 Pro"
             />
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor={ids.first}>Mês da primeira</label>
-          <select
-            id={ids.first}
-            value={first}
-            onChange={(event) => setFirst(event.target.value as Month)}
-          >
-            {firstOptions.map((ref) => (
-              <option key={ref} value={ref}>
-                {monthLabel(ref)}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div className="field">
+              <label htmlFor={ids.card}>Cobrado em</label>
+              <select
+                id={ids.card}
+                value={cardId}
+                onChange={(event) => setCardId(event.target.value)}
+              >
+                <option value="">Nenhum, pago à parte</option>
+                {/* A new plan goes only on cards the bank does not feed. */}
+                {(plan ? finance.cards : launchCards(finance)).map((card) => (
+                  <option key={card.id} value={card.id}>
+                    {card.name}
+                  </option>
+                ))}
+              </select>
+              <small>
+                No cartão, a parcela é paga junto quando você marca a fatura
+                como paga nos Meses.
+              </small>
+            </div>
+            <CategoryPicker
+              categories={finance.categories}
+              value={categoryId}
+              onChange={setCategoryId}
+            />
+            {Boolean(finance.otherPerson || finance.people?.length) && (
+              <WhoField
+                other={finance.otherPerson}
+                people={finance.people}
+                value={who}
+                onChange={setWho}
+              />
+            )}
+            <TextField
+              label="Observação (opcional)"
+              value={note}
+              onChange={setNote}
+              placeholder="Ex.: pra Tia, Pai paga 230"
+            />
+            <div className="two">
+              <MoneyField
+                label="Valor da parcela"
+                value={value}
+                onChange={setValue}
+              />
+              <div className="field">
+                <label htmlFor={ids.count}>Total de parcelas</label>
+                <input
+                  id={ids.count}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="10"
+                  value={count}
+                  onChange={(event) =>
+                    setCount(event.target.value.replace(/\D/g, ''))
+                  }
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor={ids.first}>Mês da primeira</label>
+              <select
+                id={ids.first}
+                value={first}
+                onChange={(event) => setFirst(event.target.value as Month)}
+              >
+                {firstOptions.map((ref) => (
+                  <option key={ref} value={ref}>
+                    {monthLabel(ref)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
 
         {plan && (
           <div className="history">
@@ -261,30 +344,50 @@ export function PlanModal({
             )}
             {unpaid.length > 0 && (
               <div className="register">
-                <div className="field">
-                  <label htmlFor={ids.date}>Quando você pagou</label>
-                  <DateInput
-                    id={ids.date}
-                    value={payDate}
-                    onChange={setPayDate}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor={ids.month}>Referente a</label>
-                  <select
-                    id={ids.month}
-                    value={chosenMonth}
-                    onChange={(event) =>
-                      setPayMonth(event.target.value as Month)
-                    }
-                  >
-                    {unpaid.map((ref) => (
-                      <option key={ref} value={ref}>
-                        {monthLabel(ref)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {glass ? (
+                  <PickList>
+                    <PickDate
+                      label="Paguei em"
+                      value={payDate}
+                      onChange={setPayDate}
+                      required
+                    />
+                    <PickRow
+                      mark={<FileIcon />}
+                      label="Referente a"
+                      value={chosenMonth ?? ''}
+                      options={unpaid.map((ref) => [ref, monthLabel(ref)])}
+                      onChange={(next) => setPayMonth(next as Month)}
+                    />
+                  </PickList>
+                ) : (
+                  <>
+                    <div className="field">
+                      <label htmlFor={ids.date}>Quando você pagou</label>
+                      <DateInput
+                        id={ids.date}
+                        value={payDate}
+                        onChange={setPayDate}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor={ids.month}>Referente a</label>
+                      <select
+                        id={ids.month}
+                        value={chosenMonth}
+                        onChange={(event) =>
+                          setPayMonth(event.target.value as Month)
+                        }
+                      >
+                        {unpaid.map((ref) => (
+                          <option key={ref} value={ref}>
+                            {monthLabel(ref)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
                 <button
                   type="button"
                   className="btn ghost"
@@ -300,16 +403,7 @@ export function PlanModal({
         <p className="form-error" role="alert">
           {error}
         </p>
-        <div className="modal-actions">
-          {plan && <ArmedButton onConfirm={remove}>Excluir</ArmedButton>}
-          <span className="spacer" />
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn primary">
-            Salvar
-          </button>
-        </div>
+        <FormActions onDelete={plan ? remove : undefined} onClose={onClose} />
       </form>
     </Modal>
   )

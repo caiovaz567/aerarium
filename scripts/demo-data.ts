@@ -6,6 +6,13 @@
 import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { DEFAULT_CATEGORIES } from '../src/domain/categories'
+import {
+  addMonths,
+  dateInSaoPaulo,
+  month,
+  monthOf,
+  monthsBetween,
+} from '../src/domain/months'
 
 const EMAIL = 'aerarium.demo@example.test'
 
@@ -51,6 +58,12 @@ const id = (n: number) =>
 const category = (name: string) =>
   id(40 + DEFAULT_CATEGORIES.findIndex((item) => item.name === name))
 const money = (value: number) => value.toFixed(2)
+// Written as if October 2026 were the current month, then moved to today's.
+const shift = monthsBetween(
+  month('2026-10'),
+  monthOf(dateInSaoPaulo(new Date())),
+)
+const moved = (ref: string) => addMonths(month(ref.slice(0, 7)), shift)
 
 for (const table of [
   'months',
@@ -91,7 +104,7 @@ await ok(
 )
 
 // Four months; the last one is the current month.
-const months = ['2026-07', '2026-08', '2026-09', '2026-10']
+const months = ['2026-07', '2026-08', '2026-09', '2026-10'].map(moved)
 const monthId = (index: number) => id(10 + index)
 await ok(
   db
@@ -115,7 +128,7 @@ await ok(
       description,
       installment_amount: money(amount as number),
       total_installments: total,
-      first_month: first,
+      first_month: `${moved(first as string)}-01`,
       category_id: category(cat as string),
     })),
   ),
@@ -252,13 +265,82 @@ for (const index of [0, 1, 2])
     )
 await ok(
   db.from('installment_payments').insert(
-    ['2026-08-01', '2026-09-01'].map((month) => ({
+    ['2026-08', '2026-09'].map(moved).map((ref) => ({
       plan_id: id(24),
-      month,
-      paid_on: month.replace('-01', '-12'),
+      month: `${ref}-01`,
+      paid_on: `${ref}-12`,
     })),
   ),
 )
+
+// On this computer only: other people using the cards, each on more than one at
+// the same time, to try the person's month.
+if (local) {
+  const VINI = id(900)
+  await ok(
+    db
+      .from('user_settings')
+      .upsert(
+        { user_id: login.data.user!.id, other_person: 'Pai' },
+        { onConflict: 'user_id' },
+      ),
+  )
+  await ok(db.from('people').delete().not('id', 'is', null))
+  await ok(
+    db
+      .from('people')
+      .insert({ id: VINI, user_id: login.data.user!.id, name: 'Vini' }),
+  )
+  const ref = months[3]!
+  const bought = (
+    card: number,
+    description: string,
+    amount: number,
+    cat: string,
+    day: string,
+    whose: object,
+  ) => ({
+    invoice_id: invoiceId(3, card),
+    description,
+    amount: money(amount),
+    spent_on: `${ref}-${day}`,
+    occurred_at: `${ref}-${day}T14:20:00-03:00`,
+    category_id: category(cat),
+    ...whose,
+  })
+  const pai = { for_other: true }
+  const vini = { person_id: VINI }
+  await ok(
+    db
+      .from('invoice_expenses')
+      .insert([
+        bought(1, 'Posto de gasolina', 180, 'Transporte', '04', pai),
+        bought(1, 'Loja de ferramentas', 96.4, 'Compras', '02', pai),
+        bought(2, 'Farmácia', 92.1, 'Saúde', '05', pai),
+        bought(3, 'Churrascaria', 154.9, 'Alimentação', '06', pai),
+      ]),
+  )
+  await ok(
+    db
+      .from('invoice_expenses')
+      .insert([
+        bought(3, 'Tênis de corrida', 159.9, 'Compras', '03', vini),
+        bought(1, 'Ingresso de show', 220, 'Lazer', '07', vini),
+      ]),
+  )
+  await ok(
+    db.from('installment_plans').insert({
+      id: id(26),
+      card_id: id(1),
+      description: 'Pneus',
+      installment_amount: '210.00',
+      total_installments: 4,
+      first_month: `${moved('2026-09')}-01`,
+      category_id: category('Transporte'),
+      for_other: true,
+    }),
+  )
+}
 
 console.log(
   `Conta demo pronta: ${EMAIL} (senha: E2E_PASSWORD em .env.local). ${expenses.length} compras em ${months.length} meses.`,

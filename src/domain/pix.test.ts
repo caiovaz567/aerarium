@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pixKeyKind, pixKeyText, pixKeyValue } from './pix'
+import { pixKeyKind, pixKeyText, pixKeyValue, sharedPix } from './pix'
 
 describe('chave Pix', () => {
   it('CPF e CNPJ com pontos pra ler, só números pra copiar', () => {
@@ -17,5 +17,28 @@ describe('chave Pix', () => {
     expect(pixKeyText('+55 21 99999-0000')).toBe('+55 21 99999-0000')
     expect(pixKeyText('123')).toBe('123')
     expect(pixKeyKind('123')).toBe('Chave')
+  })
+})
+
+describe('uma chave só pra todo mundo', () => {
+  const none = { pixKey: null, pixBank: null }
+  const vini = { personId: 'vini', pixKey: 'b@example.test', pixBank: null }
+
+  it('vale a da outra pessoa, mesmo quando foi apagada', () => {
+    const pai = { personId: null, pixKey: 'a@example.test', pixBank: 'itau' }
+    expect(sharedPix([vini, pai])).toEqual({
+      pixKey: 'a@example.test',
+      pixBank: 'itau',
+    })
+    expect(sharedPix([vini, { personId: null, ...none }])).toEqual(none)
+  })
+
+  it('sem outra pessoa, a primeira que tiver chave', () => {
+    expect(sharedPix([{ personId: 'ana', ...none }, vini])).toEqual({
+      pixKey: 'b@example.test',
+      pixBank: null,
+    })
+    expect(sharedPix([{ personId: 'ana', ...none }])).toEqual(none)
+    expect(sharedPix([])).toEqual(none)
   })
 })

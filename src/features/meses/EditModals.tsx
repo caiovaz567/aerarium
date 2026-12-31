@@ -3,13 +3,20 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import type { BillRow, ExpenseRow, IncomeRow } from '../../data/finance'
 import type { Category } from '../../domain/categories'
 import { formatMoneyInput, type Cents } from '../../domain/money'
+import { useLook } from '../../app/look'
+import { FormActions, FormSide } from '../../ui/FormParts'
+import { FileIcon } from '../../ui/icons'
 import {
-  ArmedButton,
-  CheckField,
-  MoneyField,
-  TextField,
-  WhoField,
-} from '../../ui/controls'
+  PickCategory,
+  PickDate,
+  PickDay,
+  PickList,
+  PickPaidFrom,
+  PickRow,
+  PickSwitch,
+  PickWho,
+} from '../../ui/PickRow'
+import { CheckField, MoneyField, TextField, WhoField } from '../../ui/controls'
 import { CategoryPicker } from '../../ui/CategoryPicker'
 import { WhenField } from '../../ui/WhenField'
 import { instantToSaoPaulo, saoPauloToInstant } from '../../domain/timeline'
@@ -44,16 +51,7 @@ function FormModal({
         <p className="form-error" role="alert">
           {error}
         </p>
-        <div className="modal-actions">
-          {onDelete && <ArmedButton onConfirm={onDelete}>Excluir</ArmedButton>}
-          <span className="spacer" />
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn primary">
-            Salvar
-          </button>
-        </div>
+        <FormActions onDelete={onDelete} onClose={onClose} />
       </form>
     </Modal>
   )
@@ -146,6 +144,7 @@ export function BillModal({
   const [auto, setAuto] = useState(Boolean(bill.autoDebitDay))
   const [autoDay, setAutoDay] = useState(String(bill.autoDebitDay ?? ''))
   const autoDayId = useId()
+  const { glass } = useLook()
   const [error, setError] = useState('')
   return (
     <FormModal
@@ -178,42 +177,85 @@ export function BillModal({
         })
       }}
     >
-      <TextField
-        label="Descrição"
-        value={description}
-        onChange={setDescription}
-        placeholder="Ex.: Conta de luz"
-      />
-      <MoneyField label="Valor (R$)" value={value} onChange={setValue} />
-      <CheckField label="Já paguei" checked={paid} onChange={setPaid} />
-      <PaidFromField cards={cards} value={paidFrom} onChange={setPaidFrom} />
-      <CheckField
-        label="Débito automático"
-        hint="Fica paga sozinha no dia, todo mês."
-        checked={auto}
-        onChange={setAuto}
-      />
-      {auto && (
-        <div className="field">
-          <label htmlFor={autoDayId}>Dia do débito</label>
-          <input
-            id={autoDayId}
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="Ex.: 10"
-            value={autoDay}
-            onChange={(event) =>
-              setAutoDay(event.target.value.replace(/\D/g, '').slice(0, 2))
-            }
+      <FormSide>
+        <TextField
+          label="Descrição"
+          value={description}
+          onChange={setDescription}
+          placeholder="Ex.: Conta de luz"
+        />
+        <MoneyField label="Valor (R$)" value={value} onChange={setValue} />
+      </FormSide>
+      {glass ? (
+        <FormSide>
+          <PickList>
+            <PickSwitch label="Já paguei" checked={paid} onChange={setPaid} />
+            <PickPaidFrom
+              cards={cards}
+              value={paidFrom}
+              onChange={setPaidFrom}
+            />
+            <PickCategory
+              categories={categories}
+              value={categoryId}
+              onChange={setCategoryId}
+            />
+            <PickDate label="Quando" time value={when} onChange={setWhen} />
+            <PickDay
+              label="Débito automático"
+              value={auto ? autoDay : ''}
+              none="Não"
+              onChange={(next) => {
+                setAuto(next !== '')
+                setAutoDay(next)
+              }}
+            />
+          </PickList>
+          {auto && (
+            <p className="launch-hint">Fica paga sozinha no dia, todo mês.</p>
+          )}
+        </FormSide>
+      ) : (
+        <>
+          <CheckField label="Já paguei" checked={paid} onChange={setPaid} />
+          <PaidFromField
+            cards={cards}
+            value={paidFrom}
+            onChange={setPaidFrom}
           />
-        </div>
+          <CheckField
+            label="Débito automático"
+            hint="Fica paga sozinha no dia, todo mês."
+            checked={auto}
+            onChange={setAuto}
+          />
+          {auto && (
+            <div className="field">
+              <label htmlFor={autoDayId}>Dia do débito</label>
+              <input
+                id={autoDayId}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Ex.: 10"
+                value={autoDay}
+                onChange={(event) =>
+                  setAutoDay(event.target.value.replace(/\D/g, '').slice(0, 2))
+                }
+              />
+            </div>
+          )}
+          <WhenField
+            label="Quando (opcional)"
+            value={when}
+            onChange={setWhen}
+          />
+          <CategoryPicker
+            categories={categories}
+            value={categoryId}
+            onChange={setCategoryId}
+          />
+        </>
       )}
-      <WhenField label="Quando (opcional)" value={when} onChange={setWhen} />
-      <CategoryPicker
-        categories={categories}
-        value={categoryId}
-        onChange={setCategoryId}
-      />
     </FormModal>
   )
 }
@@ -252,6 +294,7 @@ export function ExpenseModal({
   }) => void
   readonly onDelete: () => void
 }) {
+  const { glass } = useLook()
   const [who, setWho] = useState<Who>(whoOf(expense))
   const showWho = Boolean(otherPerson || people?.length)
   const [invoiceMonth, setInvoiceMonth] = useState(month)
@@ -296,66 +339,110 @@ export function ExpenseModal({
         })
       }}
     >
-      {fromBank ? (
-        <>
-          <div className="field">
-            <span>Nome no banco</span>
-            <p className="bank-name">{expense.description}</p>
-          </div>
+      <FormSide>
+        {fromBank ? (
+          <>
+            <div className="field">
+              <span>Nome no banco</span>
+              <p className="bank-name">{expense.description}</p>
+            </div>
+            <TextField
+              label="Descrição (opcional)"
+              value={note}
+              onChange={setNote}
+              placeholder="Ex.: presente da Ana"
+            />
+          </>
+        ) : (
           <TextField
-            label="Descrição (opcional)"
-            value={note}
-            onChange={setNote}
-            placeholder="Ex.: presente da Ana"
+            label="Descrição"
+            value={description}
+            onChange={setDescription}
+            placeholder="Ex.: Uber"
+          />
+        )}
+        {!glass && showWho && (
+          <WhoField
+            other={otherPerson}
+            people={people}
+            value={who}
+            onChange={setWho}
+          />
+        )}
+        <MoneyField label="Valor (R$)" value={value} onChange={setValue} />
+      </FormSide>
+      {glass ? (
+        <FormSide>
+          <PickList>
+            <PickCategory
+              categories={categories}
+              value={categoryId}
+              onChange={setCategoryId}
+            />
+            {showWho && (
+              <PickWho
+                other={otherPerson}
+                people={people}
+                value={who}
+                onChange={setWho}
+              />
+            )}
+            <PickDate
+              label="Quando"
+              time
+              value={when}
+              onChange={setWhen}
+              empty={`${dayMonth(expense.spentOn)}, sem hora`}
+            />
+            {months.length > 1 && (
+              <PickRow
+                mark={<FileIcon />}
+                label="Fatura"
+                value={invoiceMonth ?? ''}
+                options={months.map((ref) => [ref, monthLabel(ref)])}
+                onChange={(next) => setInvoiceMonth(next as Month)}
+              />
+            )}
+          </PickList>
+        </FormSide>
+      ) : (
+        <>
+          <WhenField
+            label="Quando (opcional)"
+            value={when}
+            onChange={setWhen}
+            hint={
+              when
+                ? undefined
+                : `Sem hora; o dia é ${dayMonth(expense.spentOn)}.`
+            }
+          />
+          {months.length > 1 && (
+            <div className="field">
+              <label htmlFor={monthId}>Fatura</label>
+              <select
+                id={monthId}
+                value={invoiceMonth}
+                onChange={(event) =>
+                  setInvoiceMonth(event.target.value as Month)
+                }
+              >
+                {months.map((ref) => (
+                  <option key={ref} value={ref}>
+                    {monthLabel(ref)}
+                  </option>
+                ))}
+              </select>
+              <small>Troca se a compra caiu na fatura do mês errado.</small>
+            </div>
+          )}
+          <CategoryPicker
+            categories={categories}
+            value={categoryId}
+            onChange={setCategoryId}
           />
         </>
-      ) : (
-        <TextField
-          label="Descrição"
-          value={description}
-          onChange={setDescription}
-          placeholder="Ex.: Uber"
-        />
       )}
-      {showWho && (
-        <WhoField
-          other={otherPerson}
-          people={people}
-          value={who}
-          onChange={setWho}
-        />
-      )}
-      <MoneyField label="Valor (R$)" value={value} onChange={setValue} />
-      <WhenField
-        label="Quando (opcional)"
-        value={when}
-        onChange={setWhen}
-        hint={
-          when ? undefined : `Sem hora; o dia é ${dayMonth(expense.spentOn)}.`
-        }
-      />
-      {months.length > 1 && (
-        <div className="field">
-          <label htmlFor={monthId}>Fatura</label>
-          <select
-            id={monthId}
-            value={invoiceMonth}
-            onChange={(event) => setInvoiceMonth(event.target.value as Month)}
-          >
-            {months.map((ref) => (
-              <option key={ref} value={ref}>
-                {monthLabel(ref)}
-              </option>
-            ))}
-          </select>
-          <small>Troca se a compra caiu na fatura do mês errado.</small>
-        </div>
-      )}
-      <CategoryPicker
-        categories={categories}
-        value={categoryId}
-        onChange={setCategoryId}
-      />
     </FormModal>
   )
 }

@@ -59,14 +59,34 @@ const status = () => {
   )
 }
 
+// Docker brings the containers back by itself, and the database takes a few
+// seconds to answer: asking before that fails, so wait for it.
+const DB = 'supabase_db_aerarium'
+const dbStarting = () =>
+  run('docker', ['inspect', '-f', '"{{.State.Health.Status}}"', DB])
+    .stdout?.trim()
+    .replaceAll('"', '') === 'starting'
+const dbReady = async () => {
+  if (dbStarting()) console.log('O banco está acordando, só um instante…')
+  for (let i = 0; i < 45 && dbStarting(); i++) await wait(2000)
+}
+
+await dbReady()
 let env = status()
-if (!env?.API_URL) {
+for (let attempt = 1; !env?.API_URL; attempt++) {
   console.log('Ligando o Supabase local (a primeira vez demora)…')
   const started = run('npx', ['supabase', 'start', '-x', SKIP], {
     stdio: 'inherit',
   })
-  if (started.status !== 0) process.exit(started.status ?? 1)
+  // It may have been caught still waking up: wait and look again.
+  await dbReady()
   env = status()
+  if (env?.API_URL) break
+  if (attempt === 3) {
+    console.error('O banco local não ligou. Espere um minuto e rode de novo.')
+    process.exit(started.status || 1)
+  }
+  await wait(3000)
 }
 const url = env?.API_URL
 const publishable = env?.PUBLISHABLE_KEY || env?.ANON_KEY
@@ -74,6 +94,14 @@ const secret = env?.SECRET_KEY || env?.SERVICE_ROLE_KEY
 if (!url || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) {
   console.error('O Supabase local não respondeu. Rode: npx supabase status')
   process.exit(1)
+}
+
+// A database from before may lack the newest migrations (local only).
+const migrated = run('npx', ['supabase', 'migration', 'up', '--local'])
+if (migrated.status !== 0) {
+  console.error(migrated.stderr || migrated.stdout)
+  console.error('Não consegui atualizar o banco local.')
+  process.exit(migrated.status ?? 1)
 }
 
 // Only the app's address and public key; the secret key stays in this script.

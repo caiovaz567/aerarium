@@ -24,6 +24,8 @@ export function BankLogo({
       alt=""
       aria-hidden="true"
       draggable={false}
+      // Small and already known: painted with the rest, never a moment later.
+      decoding="sync"
       onError={() => setFailed(true)}
     />
   )

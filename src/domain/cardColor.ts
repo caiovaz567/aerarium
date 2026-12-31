@@ -76,3 +76,28 @@ export function inkFor(hex: string): string {
     255
   return luminance > 0.62 ? '#161A26' : '#FFFFFF'
 }
+
+/** WCAG relative luminance of a color, each channel from 0 to 255. */
+const luminance = (channels: readonly number[]) => {
+  const [r, g, b] = channels.map((value) => {
+    const part = value / 255
+    return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+  }) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * A card's color deep enough for white text on it (5,5:1): the same hue, only
+ * darker. Colors already deep stay as they are.
+ */
+export function deepColor(hex: string): string {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex)
+  if (!match) return '#374151'
+  const value = parseInt(match[1]!, 16)
+  let channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+  while (1.05 / (luminance(channels) + 0.05) < 5.5)
+    channels = channels.map((channel) => channel * 0.96)
+  return `#${channels
+    .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
+    .join('')}`
+}

@@ -155,6 +155,20 @@ export function buildTimeline(
   return { days, fixed: [...fixed].sort((a, b) => b.amount - a.amount) }
 }
 
+/**
+ * Every dated outflow of these months in one list, newest day first. What counts
+ * is the day it was bought, not the month of the invoice it falls in.
+ */
+export function latestOutflows(
+  months: readonly Month[],
+  data: TimelineData,
+): readonly TimelineDay[] {
+  return buildTimeline(
+    months.flatMap((target) => timedItems(target, data).dated),
+    [],
+  ).days
+}
+
 /** Card id, NO_CARD_FILTER for outside cards, or null for all. */
 export const NO_CARD_FILTER = 'fora-do-cartao'
 

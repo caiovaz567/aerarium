@@ -28,9 +28,12 @@ function place(group: HTMLElement) {
 /** Keeps every highlight under `root` in place; returns the way to stop. */
 export function watchSlidingPills(root: HTMLElement) {
   let frame = 0
+  // One is enough per frame; putting it off would wait for a number that is
+  // still counting on the screen.
   const update = () => {
-    cancelAnimationFrame(frame)
+    if (frame) return
     frame = requestAnimationFrame(() => {
+      frame = 0
       root.querySelectorAll<HTMLElement>(GROUPS).forEach(place)
     })
   }

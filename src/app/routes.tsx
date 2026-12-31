@@ -1,4 +1,11 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useSearchParams,
+} from 'react-router'
 import { CardRedirect, CardsPage } from '../features/cartoes/CardsPage'
 import { SharedPage } from '../features/compartilhado/SharedPage'
 import { SettingsPage } from '../features/config/SettingsPage'
@@ -10,6 +17,8 @@ import { SubscriptionsPage } from '../features/assinaturas/SubscriptionsPage'
 import { PrivacyPage } from '../features/privacidade/PrivacyPage'
 import { AppShell } from './AppShell'
 import { useAuth } from './authContext'
+import { useLook } from './look'
+import { monthPath, parseMonth } from './paths'
 
 function RequireAuth() {
   const auth = useAuth()
@@ -27,6 +36,34 @@ function RequireAuth() {
   return <Outlet />
 }
 
+/**
+ * Cartões and Assinaturas are pages of "Atual" only. In the glass looks the
+ * month has both: their addresses open the invoice or the list over it.
+ */
+function CardsRoute() {
+  const { glass } = useLook()
+  const [params] = useSearchParams()
+  if (!glass) return <CardsPage />
+  const month = parseMonth(params.get('mes'))
+  const id = params.get('cartao')
+  return (
+    <Navigate
+      to={month ? monthPath(month) : '/meses'}
+      state={id ? { open: { at: 'cartao', id } } : null}
+      replace
+    />
+  )
+}
+
+function SubscriptionsRoute() {
+  const { glass } = useLook()
+  return glass ? (
+    <Navigate to="/meses" state={{ open: { at: 'assinaturas' } }} replace />
+  ) : (
+    <SubscriptionsPage />
+  )
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -38,9 +75,9 @@ export function AppRoutes() {
           <Route index element={<MonthsIndex />} />
           <Route path="meses" element={<MonthsIndex />} />
           <Route path="meses/:ym" element={<MonthsPage />} />
-          <Route path="cartoes" element={<CardsPage />} />
+          <Route path="cartoes" element={<CardsRoute />} />
           <Route path="cartoes/:id" element={<CardRedirect />} />
-          <Route path="assinaturas" element={<SubscriptionsPage />} />
+          <Route path="assinaturas" element={<SubscriptionsRoute />} />
           <Route path="config" element={<SettingsPage />} />
           <Route path="pessoas" element={<PeoplePage />} />
           <Route path="compartilhado" element={<SharedPage />} />

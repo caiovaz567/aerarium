@@ -1,6 +1,7 @@
 import { useProfile } from '../../app/profileContext'
+import { useLook } from '../../app/look'
 import { useEffect, useState, type MouseEvent } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams, useLocation } from 'react-router'
 import { HeaderSlot } from '../../app/headerSlot'
 import { useWide } from '../../app/headerSlotContext'
 import { rememberScroll, takeScroll } from '../../app/scrollBack'
@@ -19,7 +20,12 @@ import { monthLabel, monthName, type Month } from '../../domain/months'
 import { addMonths } from '../../domain/months'
 import { formatMoney } from '../../domain/money'
 import { EmptyState } from '../../ui/EmptyState'
+import { Wallet } from '../carteira/Wallet'
 import { SharedEntry } from '../compartilhado/SharedEntry'
+import { SharedOwed } from '../compartilhado/SharedOwed'
+import { InvitationBanner } from '../pessoas/InvitationBanner'
+import { WalletTop } from '../carteira/WalletTop'
+import { Lens } from '../../glass/Lens'
 import { LoadError, Loading } from '../../ui/LoadStates'
 import { useToast } from '../../ui/toastContext'
 import { useEditor } from '../editar/editorContext'
@@ -49,6 +55,7 @@ import {
   monthDone,
   monthView,
   type CardOutflow,
+  type CarryHint,
   type LooseOutflow,
 } from './monthView'
 
@@ -64,22 +71,44 @@ type Dialog =
 
 /** /meses and /: opens today's month, or the closest one that exists. */
 export function MonthsIndex() {
+  const state: unknown = useLocation().state
   const query = useFinance()
   if (query.isPending) return <Loading />
   const target = query.data && defaultMonth(query.data, currentMonth())
-  return <Navigate to={monthPath(target ?? currentMonth())} replace />
+  return (
+    <Navigate
+      to={monthPath(target ?? currentMonth())}
+      // What to open there (glass looks).
+      state={state}
+      replace
+    />
+  )
 }
 
-export function MonthsPage() {
-  const { ym } = useParams()
+export function MonthsPage({
+  at,
+  notice,
+}: {
+  /** Glass looks: the month behind another page (Ajustes…), not in the address. */
+  readonly at?: string | null
+  /** Glass looks: purchases from the bank waiting to be checked. */
+  readonly notice?: { readonly count: number; readonly open: () => void }
+} = {}) {
+  const { ym: asked } = useParams()
+  const { glass } = useLook()
   const navigate = useNavigate()
   const query = useFinance()
   const run = useFinanceOp()
   const toast = useToast()
   const editor = useEditor()
   const wide = useWide()
-  const enter = useMonthEnter(ym ?? '')
   const { profile } = useProfile(query.data)
+  const ym =
+    asked ??
+    at ??
+    (query.data && defaultMonth(query.data, currentMonth())) ??
+    undefined
+  const enter = useMonthEnter(ym ?? '')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const close = () => setDialog(null)
   // A new month starts from the top; back from a card in Cartões,
@@ -119,6 +148,36 @@ export function MonthsPage() {
     />
   )
 
+  if (!last && glass)
+    return (
+      <div className={wide ? 'desk desk-start' : 'wallet-home'}>
+        <h2 className="visually-hidden">Carteira</h2>
+        {!wide && <WalletTop />}
+        {!wide && <InvitationBanner />}
+        <SharedOwed />
+        <section className="glass wallet-pane wallet-start">
+          <Lens />
+          <h3>Suas contas</h3>
+          <p>
+            Crie o primeiro mês pra começar a controlar o que entra e o que sai.
+          </p>
+          <button
+            type="button"
+            className="wide-action"
+            onClick={() =>
+              setDialog({
+                kind: 'new',
+                target: currentMonth(),
+                previous: null,
+              })
+            }
+          >
+            Criar {monthLabel(currentMonth())}
+          </button>
+        </section>
+        {newMonthDialog}
+      </div>
+    )
   if (!last)
     return (
       <>
@@ -221,7 +280,9 @@ export function MonthsPage() {
       : undefined
   const bill =
     dialog?.kind === 'bill'
-      ? view.bills.find((item) => item.id === dialog.id)
+      ? // "Últimas compras" opens those of any month.
+        (view.bills.find((item) => item.id === dialog.id) ??
+        finance.bills.find((item) => item.id === dialog.id))
       : undefined
   // A card's invoice lives in Cartões, with everything in it.
   const openInvoice = (invoiceId: string) => {
@@ -387,6 +448,15 @@ export function MonthsPage() {
       onBillDelete={deleteBill}
     />
   )
+  const carryOver = (hint: CarryHint) => {
+    run(
+      ops.updateIncome(hint.income, {
+        description: hint.income.description,
+        amount: hint.available,
+      }),
+    )
+    toast(`Sobra de ${monthName(hint.previous)} colocada`)
+  }
   const incomes = (
     <IncomesBlock
       incomes={view.incomes}
@@ -394,17 +464,146 @@ export function MonthsPage() {
       carryHint={view.carryHint}
       onEdit={(item) => setDialog({ kind: 'income', id: item.id })}
       onDelete={deleteIncome}
-      onUseCarry={(hint) => {
-        run(
-          ops.updateIncome(hint.income, {
-            description: hint.income.description,
-            amount: hint.available,
-          }),
-        )
-        toast(`Sobra de ${monthName(hint.previous)} colocada`)
-      }}
+      onUseCarry={carryOver}
     />
   )
+
+  const dialogs = (
+    <>
+      {income && (
+        <IncomeModal
+          income={income}
+          onClose={close}
+          onDelete={() => deleteIncome(income)}
+          onSave={(changes) => {
+            run(ops.updateIncome(income, changes))
+            close()
+            toast('Salvo')
+          }}
+        />
+      )}
+      {bill && (
+        <BillModal
+          bill={bill}
+          cards={finance.cards}
+          categories={finance.categories}
+          onClose={close}
+          onDelete={() => deleteBill(bill)}
+          onSave={(changes) => {
+            run(ops.updateBill(bill, changes, today()))
+            close()
+            toast('Salvo')
+          }}
+        />
+      )}
+      {expense && (
+        <ExpenseModal
+          expense={expense}
+          categories={finance.categories}
+          otherPerson={finance.otherPerson}
+          people={finance.people}
+          month={expenseMonth(finance, expense)}
+          months={expenseMonths(finance, expense)}
+          onClose={close}
+          onDelete={() => {
+            close()
+            removeExpense(expense)
+          }}
+          onSave={(changes) => {
+            run(saveExpense(finance, expense, changes))
+            close()
+            toast(
+              changes.month
+                ? `Salvo, na fatura de ${monthName(changes.month).toLowerCase()}`
+                : 'Salvo',
+            )
+          }}
+        />
+      )}
+    </>
+  )
+  const createUntil = () => {
+    const months = createMonths(monthsUntil(finance, selected))
+    run(months.op)
+    toast(`${monthName(addMonths(last, 1))} a ${monthName(selected)} criados`, {
+      label: 'Desfazer',
+      onClick: () => run(months.undo),
+    })
+  }
+
+  if (glass) {
+    const canFinish =
+      !forecast && !refs.includes(next) && monthDone(finance, selected)
+    return (
+      <>
+        <Wallet
+          saved={finance}
+          finance={shown}
+          month={selected}
+          view={view}
+          forecast={forecast}
+          until={until}
+          notice={notice}
+          main={
+            forecast
+              ? selected === addMonths(last, 1)
+                ? {
+                    label: `Criar ${monthLabel(selected)}`,
+                    run: () =>
+                      setDialog({
+                        kind: 'new',
+                        target: selected,
+                        previous: last,
+                      }),
+                  }
+                : {
+                    label: `Criar até ${monthLabel(selected)}`,
+                    run: createUntil,
+                  }
+              : canFinish
+                ? {
+                    label: `Finalizar ${monthName(selected).toLowerCase()}`,
+                    run: finish,
+                  }
+                : null
+          }
+          actions={{
+            onBillPaid: (item, paid) => run(ops.billPaid(item, paid, today())),
+            onLoosePaid: loosePaid,
+            onInvoicePaid: ({ invoice, card }, paid) => {
+              const day = today()
+              run(ops.invoicePaid(invoice, paid, day))
+              toast(
+                paid
+                  ? `Fatura ${card.name} paga`
+                  : `Fatura ${card.name} em aberto`,
+                {
+                  label: 'Desfazer',
+                  onClick: () => run(ops.invoicePaid(invoice, !paid, day)),
+                },
+              )
+            },
+            onInvoiceDelete: deleteInvoice,
+            onIncome: (item) => setDialog({ kind: 'income', id: item.id }),
+            onBill: (item) => setDialog({ kind: 'bill', id: item.id }),
+            onBillDelete: deleteBill,
+            onIncomeDelete: deleteIncome,
+            onExpense: (id) => setDialog({ kind: 'expense', id }),
+            onUseCarry: carryOver,
+            onPersonPaid: personPaid,
+            onPersonUndo: (key) => {
+              const person = finance.people?.find((item) => item.id === key)
+              if (person) undoPersonPaid(person)
+              else undoPaid()
+            },
+            onCardUnpaid: cardUnpaid,
+          }}
+        />
+        {newMonthDialog}
+        {dialogs}
+      </>
+    )
+  }
 
   return (
     <>
@@ -437,18 +636,7 @@ export function MonthsPage() {
               Criar {monthLabel(selected)}
             </button>
           ) : (
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => {
-                const months = createMonths(monthsUntil(finance, selected))
-                run(months.op)
-                toast(
-                  `${monthName(addMonths(last, 1))} a ${monthName(selected)} criados`,
-                  { label: 'Desfazer', onClick: () => run(months.undo) },
-                )
-              }}
-            >
+            <button type="button" className="btn primary" onClick={createUntil}>
               Criar até {monthLabel(selected)}
             </button>
           )}
@@ -530,56 +718,7 @@ export function MonthsPage() {
         )}
       </div>
 
-      {income && (
-        <IncomeModal
-          income={income}
-          onClose={close}
-          onDelete={() => deleteIncome(income)}
-          onSave={(changes) => {
-            run(ops.updateIncome(income, changes))
-            close()
-            toast('Salvo')
-          }}
-        />
-      )}
-      {bill && (
-        <BillModal
-          bill={bill}
-          cards={finance.cards}
-          categories={finance.categories}
-          onClose={close}
-          onDelete={() => deleteBill(bill)}
-          onSave={(changes) => {
-            run(ops.updateBill(bill, changes, today()))
-            close()
-            toast('Salvo')
-          }}
-        />
-      )}
-      {expense && (
-        <ExpenseModal
-          expense={expense}
-          categories={finance.categories}
-          otherPerson={finance.otherPerson}
-          people={finance.people}
-          month={expenseMonth(finance, expense)}
-          months={expenseMonths(finance, expense)}
-          onClose={close}
-          onDelete={() => {
-            close()
-            removeExpense(expense)
-          }}
-          onSave={(changes) => {
-            run(saveExpense(finance, expense, changes))
-            close()
-            toast(
-              changes.month
-                ? `Salvo, na fatura de ${monthName(changes.month).toLowerCase()}`
-                : 'Salvo',
-            )
-          }}
-        />
-      )}
+      {dialogs}
     </>
   )
 }

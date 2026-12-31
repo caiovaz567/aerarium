@@ -10,9 +10,11 @@ import {
 import { cents, formatMoney, sumMoney } from '../../domain/money'
 import { monthShort, type Month } from '../../domain/months'
 import { categoryChanges } from '../../domain/timeline'
+import { useLook } from '../../app/look'
 import { CategoryBadge } from '../../ui/CategoryBadge'
 import { CardIcon, ChevronDownIcon } from '../../ui/icons'
 import { categoryName, percent } from './categoryName'
+import { GlassRing } from './GlassRing'
 import { describeOutflow } from './outflowText'
 import { SpendingDonut } from './SpendingDonut'
 
@@ -25,12 +27,18 @@ export function SpendingList({
   finance,
   month,
   onOpen,
+  oneByOne = false,
 }: {
   readonly finance: Finance
   readonly month: Month
   readonly onOpen: (item: OutflowItem) => void
+  /** A wide place: a row leaves only its category there, as its slice does. */
+  readonly oneByOne?: boolean
 }) {
+  const { glass } = useLook()
   const [open, setOpen] = useState<string | null>(null)
+  // Glass looks: the slice tapped on the ring, alone in the list.
+  const [only, setOnly] = useState<string | null>(null)
   const groups = groupByCategory(monthOutflowItems(month, finance))
   if (!groups.length)
     return (
@@ -40,27 +48,51 @@ export function SpendingList({
   const label = (key: string) => categoryName(finance, key)
   const compared = categoryChanges(month, finance)
   const total = sumMoney(groups.map((group) => group.amount))
+  // Another month may not have the category picked.
+  const alone = groups.find((group) => group.key === only)
+  const listed = alone ? [alone] : groups
 
   return (
     <>
-      <SpendingDonut
-        finance={finance}
-        groups={groups}
-        total={total as (typeof groups)[number]['amount']}
-      />
+      {glass ? (
+        <GlassRing
+          finance={finance}
+          groups={groups}
+          total={total as (typeof groups)[number]['amount']}
+          open={alone?.key ?? open}
+          alone={alone !== undefined}
+          onPick={(key) => {
+            setOnly(key === alone?.key ? null : key)
+            setOpen(null)
+          }}
+        />
+      ) : (
+        <SpendingDonut
+          finance={finance}
+          groups={groups}
+          total={total as (typeof groups)[number]['amount']}
+        />
+      )}
       <ul className="spending-list" aria-label="Por categoria">
-        {groups.map((group) => {
-          const expanded = open === group.key
+        {listed.map((group) => {
+          const expanded = group === alone || open === group.key
           const change = compared?.changes.get(group.key) ?? null
           const listId = `categoria-${group.key}`
           return (
-            <li key={group.key}>
+            <li
+              key={group.key}
+              className={group === alone ? 'alone' : undefined}
+            >
               <button
                 type="button"
                 className="spending-row"
                 aria-expanded={expanded}
                 aria-controls={listId}
-                onClick={() => setOpen(expanded ? null : group.key)}
+                onClick={() => {
+                  if (oneByOne) return setOnly(alone ? null : group.key)
+                  setOnly(null)
+                  setOpen(expanded ? null : group.key)
+                }}
               >
                 {group.key === UNDETAILED ? (
                   // The invoices' undetailed part: a card, not a category.
@@ -83,16 +115,19 @@ export function SpendingList({
                   <ChevronDownIcon />
                 </span>
                 <span className="share">
-                  {percent.format(group.share * 100)}% das saídas
-                  {change !== null && compared && (
-                    <span
-                      className={`change-pill ${change > 0 ? 'up' : 'down'}`}
-                    >
-                      {change > 0 ? '▲' : '▼'}{' '}
-                      {formatMoney(cents(Math.abs(change)))} vs{' '}
-                      {monthShort(compared.previous)}
-                    </span>
-                  )}
+                  {percent.format(group.share * 100)}%{!glass && ' das saídas'}
+                  {change !== null &&
+                    compared &&
+                    // All of it new: the value beside it already says so.
+                    !(glass && change === group.amount) && (
+                      <span
+                        className={`change-pill ${change > 0 ? 'up' : 'down'}`}
+                      >
+                        {change > 0 ? '▲' : '▼'}{' '}
+                        {formatMoney(cents(Math.abs(change)))} vs{' '}
+                        {monthShort(compared.previous)}
+                      </span>
+                    )}
                 </span>
               </button>
               {expanded && (

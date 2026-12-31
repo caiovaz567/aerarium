@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react'
 import { Brand } from '../ui/Brand'
+import { DoorCard } from '../ui/DoorCard'
 
 /** A screen crash shows a way out instead of a blank page. */
 export class ErrorBoundary extends Component<
@@ -20,7 +21,7 @@ export class ErrorBoundary extends Component<
     if (!this.state.failed) return this.props.children
     return (
       <main className="login">
-        <div className="login-card" role="alert">
+        <DoorCard role="alert">
           <Brand />
           <h2 className="login-title">Algo deu errado</h2>
           <p className="muted">
@@ -33,7 +34,7 @@ export class ErrorBoundary extends Component<
           >
             Recarregar
           </button>
-        </div>
+        </DoorCard>
       </main>
     )
   }

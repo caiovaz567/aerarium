@@ -96,6 +96,45 @@ function readKept(): Record<string, number> {
   }
 }
 
+/** "Agosto fechou com R$ X": the leftover changed after it was carried. */
+export function CarryHintRow({
+  hint: carryHint,
+  onUse: onUseCarry,
+}: {
+  readonly hint: CarryHint | null
+  readonly onUse: (hint: CarryHint) => void
+}) {
+  // "Não usar" hides the hint until the month before closes with another value.
+  const [kept, setKept] = useState(readKept)
+  if (!carryHint || kept[carryHint.income.id] === carryHint.available)
+    return null
+  const keep = (hint: CarryHint) => {
+    const next = { ...kept, [hint.income.id]: hint.available }
+    setKept(next)
+    try {
+      localStorage.setItem(KEPT_KEY, JSON.stringify(next))
+    } catch {
+      /* private mode: hidden until the page reloads */
+    }
+  }
+  return (
+    <div className="hint">
+      <span>
+        {monthName(carryHint.previous)} fechou com{' '}
+        <b>{formatMoney(carryHint.available)}</b>.
+      </span>
+      <span className="hint-actions">
+        <button type="button" className="quiet" onClick={() => keep(carryHint)}>
+          Não usar
+        </button>
+        <button type="button" onClick={() => onUseCarry(carryHint)}>
+          Usar esse valor
+        </button>
+      </span>
+    </div>
+  )
+}
+
 export function IncomesBlock({
   incomes,
   total,
@@ -111,18 +150,6 @@ export function IncomesBlock({
   readonly onDelete: (income: IncomeRow) => void
   readonly onUseCarry: (hint: CarryHint) => void
 }) {
-  // "Não usar" hides the hint until the month before closes with another value.
-  const [kept, setKept] = useState(readKept)
-  const hidden = carryHint && kept[carryHint.income.id] === carryHint.available
-  const keep = (hint: CarryHint) => {
-    const next = { ...kept, [hint.income.id]: hint.available }
-    setKept(next)
-    try {
-      localStorage.setItem(KEPT_KEY, JSON.stringify(next))
-    } catch {
-      /* private mode: hidden until the page reloads */
-    }
-  }
   return (
     <section className="block" aria-labelledby="entradas">
       <div className="block-head">
@@ -149,26 +176,7 @@ export function IncomesBlock({
           </li>
         ))}
       </ul>
-      {carryHint && !hidden && (
-        <div className="hint">
-          <span>
-            {monthName(carryHint.previous)} fechou com{' '}
-            <b>{formatMoney(carryHint.available)}</b>.
-          </span>
-          <span className="hint-actions">
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => keep(carryHint)}
-            >
-              Não usar
-            </button>
-            <button type="button" onClick={() => onUseCarry(carryHint)}>
-              Usar esse valor
-            </button>
-          </span>
-        </div>
-      )}
+      <CarryHintRow hint={carryHint} onUse={onUseCarry} />
       {!incomes.length && (
         <p className="empty-hint">Nenhuma entrada ainda. {EMPTY}</p>
       )}

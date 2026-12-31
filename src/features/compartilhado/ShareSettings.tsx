@@ -4,8 +4,12 @@ import { shareWith, stopSharing, type ShareRow } from '../../data/shared'
 import { useUserId } from '../../data/useFinance'
 import { mySharesKey, useMyShares } from '../../data/useShared'
 import { BANKS } from '../../domain/banks'
+import { sharedPix, type SharedPix } from '../../domain/pix'
 import { ArmedButton, TextField } from '../../ui/controls'
+import { useLook } from '../../app/look'
+import { FormActions } from '../../ui/FormParts'
 import { EyeIcon } from '../../ui/icons'
+import { RowEnd } from '../../ui/RowEnd'
 import { Modal } from '../../ui/Modal'
 import { useToast } from '../../ui/toastContext'
 
@@ -13,19 +17,25 @@ import { useToast } from '../../ui/toastContext'
 function ShareModal({
   other,
   current,
+  pix,
   onClose,
   onSaved,
+  onStop,
 }: {
   readonly other: string
   readonly current: ShareRow | null
+  /** The one key everybody sees, also before this person is shared with. */
+  readonly pix: SharedPix
   readonly onClose: () => void
   readonly onSaved: () => void
+  readonly onStop: () => void
 }) {
+  const { glass } = useLook()
   const ids = { bank: useId() }
   const [email, setEmail] = useState(current?.viewerEmail ?? '')
   const [name, setName] = useState(current?.ownerName ?? '')
-  const [pixBank, setPixBank] = useState(current?.pixBank ?? '')
-  const [pixKey, setPixKey] = useState(current?.pixKey ?? '')
+  const [pixBank, setPixBank] = useState(pix.pixBank ?? '')
+  const [pixKey, setPixKey] = useState(pix.pixKey ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -56,6 +66,35 @@ function ShareModal({
     }
   }
 
+  if (glass)
+    return (
+      <Modal title={`Conta do ${other}`} onClose={onClose}>
+        <form className="modal-form" onSubmit={submit} noValidate>
+          <TextField
+            label={`E-mail do ${other} no Aerarium`}
+            value={email}
+            onChange={setEmail}
+            placeholder="Ex.: pai@email.com"
+          />
+          <TextField
+            label="Seu nome, como ele vai ver"
+            value={name}
+            onChange={setName}
+            placeholder="Ex.: Caio"
+          />
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+          <FormActions
+            onDelete={current ? onStop : undefined}
+            deleteWord="Parar"
+            word={current ? 'Salvar' : 'Compartilhar'}
+            busy={busy}
+            onClose={onClose}
+          />
+        </form>
+      </Modal>
+    )
   return (
     <Modal title={`Compartilhar com o ${other}`} onClose={onClose}>
       <form className="modal-form" onSubmit={submit} noValidate>
@@ -117,6 +156,7 @@ function ShareModal({
  * their own account, and see it as they do.
  */
 export function ShareSettings({ other }: { readonly other: string }) {
+  const { glass } = useLook()
   const userId = useUserId()
   const client = useQueryClient()
   const toast = useToast()
@@ -126,54 +166,76 @@ export function ShareSettings({ other }: { readonly other: string }) {
   const refresh = () => {
     void client.invalidateQueries({ queryKey: mySharesKey(userId) })
   }
+  const stop = () => {
+    void stopSharing(userId, current!.viewerEmail)
+      .then(() => {
+        setEditing(false)
+        refresh()
+        toast('Parou de compartilhar')
+      })
+      .catch(() =>
+        toast('Não consegui salvar. Confere a internet e tenta de novo.'),
+      )
+  }
   return (
     <>
-      <li className="settings-row share-row">
-        <span className="settings-icon warn" aria-hidden="true">
-          <EyeIcon />
-        </span>
-        <span className="settings-text">
-          <b>Conta do {other} no Aerarium</b>
-          <small>
-            {current
-              ? 'Ele já vê, na conta dele, só o que é dele.'
-              : `Ele vê, na conta dele, só o que você marcar como dele.`}
-          </small>
-          <span className="share-actions">
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => setEditing(true)}
-            >
-              {current ? 'Editar' : 'Compartilhar'}
-            </button>
-            {current && (
-              <ArmedButton
-                className="link-button"
-                onConfirm={() => {
-                  void stopSharing(userId, current.viewerEmail)
-                    .then(() => {
-                      refresh()
-                      toast('Parou de compartilhar')
-                    })
-                    .catch(() =>
-                      toast(
-                        'Não consegui salvar. Confere a internet e tenta de novo.',
-                      ),
-                    )
-                }}
-              >
-                Parar
-              </ArmedButton>
-            )}
+      {glass ? (
+        <li>
+          <button
+            type="button"
+            className="settings-row action"
+            onClick={() => setEditing(true)}
+          >
+            <span className="settings-icon muted" aria-hidden="true">
+              <EyeIcon />
+            </span>
+            <span className="settings-text">
+              <b>O que ele vê</b>
+              <small>
+                {current
+                  ? 'Só a parte dele, na conta dele'
+                  : 'Mostra só a parte dele, na conta dele'}
+              </small>
+            </span>
+            <RowEnd word={current ? 'Editar' : 'Ligar'} />
+          </button>
+        </li>
+      ) : (
+        <li className="settings-row share-row">
+          <span className="settings-icon warn" aria-hidden="true">
+            <EyeIcon />
           </span>
-        </span>
-      </li>
+          <span className="settings-text">
+            <b>Conta do {other} no Aerarium</b>
+            <small>
+              {current
+                ? 'Ele já vê, na conta dele, só o que é dele.'
+                : `Ele vê, na conta dele, só o que você marcar como dele.`}
+            </small>
+            <span className="share-actions">
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setEditing(true)}
+              >
+                {current ? 'Editar' : 'Compartilhar'}
+              </button>
+              {current && (
+                <ArmedButton className="link-button" onConfirm={stop}>
+                  Parar
+                </ArmedButton>
+              )}
+            </span>
+          </span>
+        </li>
+      )}
       {editing && (
         <ShareModal
           other={other}
           current={current}
+          pix={sharedPix(shares.data ?? [])}
           onClose={() => setEditing(false)}
+          onStop={stop}
           onSaved={() => {
             setEditing(false)
             refresh()

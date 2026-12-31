@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { BlockLens } from '../glass/Lens'
 
 export function EmptyState({
   title,
@@ -11,6 +12,7 @@ export function EmptyState({
 }) {
   return (
     <section className="state">
+      <BlockLens />
       <h2>{title}</h2>
       <p>{children}</p>
       {action}

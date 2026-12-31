@@ -1,5 +1,6 @@
 import type { Finance, IncomeRow } from '../../data/finance'
-import type { Cents } from '../../domain/money'
+import { invoicePaidBack } from '../../domain/balance'
+import { cents, type Cents } from '../../domain/money'
 import type { Month } from '../../domain/months'
 
 /** "Pai pagou": what is due, as an income that only settles their part. */
@@ -39,6 +40,60 @@ export function cardPaidIncome(
     ...paidIncome(finance, month, amount, person),
     description: `${person?.name ?? finance.otherPerson} pagou ${invoice.cardName}`,
     invoiceId: invoice.id,
+  }
+}
+
+/**
+ * Card by card: a person's part of an invoice is paid when what came back for
+ * it covers the part. Marking brings back only what is left; unmarking gives
+ * the incomes to take away.
+ */
+export function cardPayback(
+  finance: Finance,
+  month: Month,
+  person?: { readonly id: string; readonly name: string },
+) {
+  const who = person?.id ?? null
+  const invoiceOf = (cardId: string) =>
+    finance.invoices.find(
+      (item) => item.cardId === cardId && item.month === month,
+    )
+  return {
+    isPaid: (cardId: string, amount: number) => {
+      const invoice = invoiceOf(cardId)
+      return Boolean(
+        invoice &&
+        amount > 0 &&
+        invoicePaidBack(finance.incomes, invoice.id, who) >= amount,
+      )
+    },
+    /** The income that settles the card, or null without an invoice. */
+    pay: (cardId: string, amount: number): IncomeRow | null => {
+      const invoice = invoiceOf(cardId)
+      const card = finance.cards.find((item) => item.id === cardId)
+      if (!invoice || !card) return null
+      const left = cents(
+        amount - invoicePaidBack(finance.incomes, invoice.id, who),
+      )
+      return cardPaidIncome(
+        finance,
+        month,
+        left,
+        { id: invoice.id, cardName: card.name },
+        person,
+      )
+    },
+    /** What was sent back for the card. */
+    undo: (cardId: string): IncomeRow[] => {
+      const invoice = invoiceOf(cardId)
+      return finance.incomes.filter(
+        (item) =>
+          invoice &&
+          item.kind === 'from_other' &&
+          item.invoiceId === invoice.id &&
+          (item.personId ?? null) === who,
+      )
+    },
   }
 }
 

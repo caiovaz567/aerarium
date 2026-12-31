@@ -1,3 +1,6 @@
+import { useLook } from '../../app/look'
+import { BigMoney } from '../carteira/BigMoney'
+import { Line, Section } from '../carteira/parts'
 import { PageColumns } from '../../ui/PageColumns'
 import { editOps } from '../../data/editOps'
 import type { SubscriptionRow } from '../../data/finance'
@@ -14,6 +17,7 @@ export function SubscriptionsPage() {
   const editor = useEditor()
   const run = useFinanceOp()
   const toast = useToast()
+  const { glass } = useLook()
   if (query.isPending) return <Loading />
   if (!query.data) return <LoadError onRetry={() => query.refetch()} />
   const finance = query.data
@@ -38,6 +42,43 @@ export function SubscriptionsPage() {
       onClick: () => run(editOps.addSubscription(item)),
     })
   }
+
+  // In a dialog over the month: like Parcelas and every other list there.
+  if (glass)
+    return (
+      <>
+        <div className="page-hero">
+          <BigMoney value={total} />
+          <p>{formatMoney(cents(total * 12))} por ano</p>
+        </div>
+        <Section>
+          {list.map((item) => (
+            <Line
+              key={item.id}
+              mark={
+                <>
+                  <small>dia</small>
+                  <b>{item.chargeDay}</b>
+                </>
+              }
+              name={item.name}
+              detail={
+                [starts(item), cardName(item), item.note]
+                  .filter(Boolean)
+                  .join(' · ') || undefined
+              }
+              value={formatMoney(item.amount)}
+              onOpen={() => editor.subscription(item.id)}
+              onDelete={() => remove(item)}
+            />
+          ))}
+        </Section>
+        {!list.length && <p className="page-note">Nenhuma assinatura ainda.</p>}
+        <AddButton onClick={() => editor.subscription(null)}>
+          Adicionar assinatura
+        </AddButton>
+      </>
+    )
 
   return (
     <>

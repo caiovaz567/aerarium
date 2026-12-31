@@ -33,6 +33,8 @@ export function saveTheme(theme: Theme) {
     /* private mode: only for this visit */
   }
   applyTheme(theme)
+  // The glass looks have a light and a dark scene (look.ts).
+  window.dispatchEvent(new Event('aerarium:visual'))
 }
 
 /** The phone's single button: automático → claro → escuro → automático. */

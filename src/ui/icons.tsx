@@ -99,6 +99,24 @@ export const ChevronDownIcon = () => (
     <path d="M6 9l6 6 6-6" />
   </Stroke>
 )
+export const TagIcon = () => (
+  <Stroke>
+    <path d="M12.6 4H6a2 2 0 0 0-2 2v6.6a2 2 0 0 0 .6 1.4l6.4 6.4a2 2 0 0 0 2.8 0l6.6-6.6a2 2 0 0 0 0-2.8L14 4.6A2 2 0 0 0 12.6 4z" />
+    <circle cx="8.8" cy="8.8" r="1.2" />
+  </Stroke>
+)
+export const SheetIcon = () => (
+  <Stroke>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="M4 10h16M4 15h16M10 10v10" />
+  </Stroke>
+)
+export const FileIcon = () => (
+  <Stroke>
+    <path d="M7 3h7l5 5v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" />
+    <path d="M14 3v5h5" />
+  </Stroke>
+)
 export const DownloadIcon = () => (
   <Stroke>
     <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
@@ -125,6 +143,12 @@ export const ShieldIcon = () => (
   <Stroke>
     <path d="M12 3.5 5 6v5.5c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6z" />
     <path d="m9 12 2 2 4-4" />
+  </Stroke>
+)
+export const KeyIcon = () => (
+  <Stroke>
+    <circle cx="8" cy="16" r="4.5" />
+    <path d="M11.3 12.7 20 4M15.5 8.5l3.5 3.5M18 6l2.5 2.5" />
   </Stroke>
 )
 export const LogoutIcon = () => (
@@ -170,6 +194,30 @@ export const MailIcon = () => (
   <Stroke>
     <rect x="3" y="5.5" width="18" height="13" rx="3" />
     <path d="m4 7.5 8 6 8-6" />
+  </Stroke>
+)
+/** Money coming in. */
+export const IncomeIcon = () => (
+  <Stroke>
+    <path d="M18 6 6.5 17.5M6.5 8.5v9h9" />
+  </Stroke>
+)
+/** One on top of the other: installments. */
+export const LayersIcon = () => (
+  <Stroke>
+    <path d="m12 4 8.5 4.5L12 13 3.5 8.5zM4 13l8 4.3 8-4.3M4 17l8 4 8-4" />
+  </Stroke>
+)
+export const PieIcon = () => (
+  <Stroke>
+    <path d="M10.5 4.2a8.5 8.5 0 1 0 9.3 9.3h-9.3z" />
+    <path d="M14.5 3.7a8.5 8.5 0 0 1 5.8 5.8h-5.8z" />
+  </Stroke>
+)
+export const PersonIcon = () => (
+  <Stroke>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
   </Stroke>
 )
 export const PeopleIcon = () => (

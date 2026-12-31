@@ -1,5 +1,7 @@
 import type { MouseEvent } from 'react'
+import { useLook } from '../app/look'
 import { brazilianDate } from '../domain/months'
+import { GlassDate } from './GlassDate'
 
 const openPicker = (event: MouseEvent<HTMLInputElement>) => {
   try {
@@ -12,6 +14,7 @@ const openPicker = (event: MouseEvent<HTMLInputElement>) => {
 /**
  * The phone's (or computer's) own date picker, but the date always reads the
  * Brazilian way, day/month/year and 24 hours, whatever the device's language.
+ * In the glass looks, our own calendar.
  */
 export function DateInput({
   id,
@@ -19,6 +22,7 @@ export function DateInput({
   value,
   onChange,
   empty = 'Sem data',
+  required = false,
   describedBy,
 }: {
   readonly id: string
@@ -27,8 +31,23 @@ export function DateInput({
   readonly onChange: (value: string) => void
   /** Shown when there is no date. */
   readonly empty?: string
+  /** Glass looks: there is no way to leave it without a date. */
+  readonly required?: boolean
   readonly describedBy?: string
 }) {
+  const { glass } = useLook()
+  if (glass)
+    return (
+      <GlassDate
+        id={id}
+        time={type === 'datetime-local'}
+        value={value}
+        onChange={onChange}
+        empty={empty}
+        required={required}
+        describedBy={describedBy}
+      />
+    )
   return (
     <div className="date-input">
       <input

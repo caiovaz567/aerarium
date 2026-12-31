@@ -1,3 +1,4 @@
+import type { SharedPix } from '../domain/pix'
 import type { Category } from '../domain/categories'
 import { fromDecimal, type Cents } from '../domain/money'
 import { isoDate, month, type ISODate, type Month } from '../domain/months'
@@ -196,6 +197,15 @@ export async function saveShareData(
     .update({ data, updated_at: new Date().toISOString() })
     .eq('owner_id', userId)
     .eq('viewer_id', viewerId)
+  if (error) throw error
+}
+
+/** The owner's Pix key, the same for everyone they share with. */
+export async function savePix(userId: string, pix: SharedPix) {
+  const { error } = await supabase()
+    .from('shares')
+    .update({ pix_key: pix.pixKey, pix_bank: pix.pixBank })
+    .eq('owner_id', userId)
   if (error) throw error
 }
 

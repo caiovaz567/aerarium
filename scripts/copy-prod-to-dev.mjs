@@ -7,58 +7,14 @@
 // A copy of what was read is saved in scripts/data/ (outside Git).
 //
 // Left out on purpose: sharing with another account (it points to production
-// users) and the daily email (off in development).
+// users; the people come with their names only) and the daily email (off in
+// development).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readData, replaceData, TABLES } from './copy-data.mjs'
 import { ask, env, PROD_URL, prodKey, signedIn } from './login.mjs'
 const DEV_REF = JSON.parse(
   readFileSync('supabase/development.json', 'utf8'),
 ).projectRef
-
-// Parents before children, so every foreign key finds its row.
-const TABLES = [
-  'categories',
-  'cards',
-  'months',
-  'incomes',
-  'bills',
-  'invoices',
-  'invoice_expenses',
-  'installment_plans',
-  'installment_payments',
-  'subscriptions',
-  'bank_accounts',
-  'bank_records',
-  'user_settings',
-]
-
-async function readAll(client, table) {
-  const rows = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await client
-      .from(table)
-      .select('*')
-      .range(from, from + 999)
-    if (error) throw new Error(`Lendo ${table}: ${error.message}`)
-    rows.push(...data)
-    if (data.length < 1000) return rows
-  }
-}
-
-/** Without the production owner: development fills in who is signed in. */
-const withoutOwner = (row) => {
-  const copy = { ...row }
-  delete copy.user_id
-  return copy
-}
-
-async function insert(client, table, rows) {
-  for (let from = 0; from < rows.length; from += 500) {
-    const { error } = await client
-      .from(table)
-      .insert(rows.slice(from, from + 500))
-    if (error) throw new Error(`Gravando ${table}: ${error.message}`)
-  }
-}
 
 async function main() {
   const devUrl = env('VITE_SUPABASE_URL')
@@ -77,8 +33,7 @@ async function main() {
     name: 'prod',
   })
 
-  const copy = {}
-  for (const table of TABLES) copy[table] = await readAll(prod.client, table)
+  const copy = await readData(prod.client)
   mkdirSync('scripts/data', { recursive: true })
   const file = `scripts/data/prod-${new Date().toISOString().slice(0, 10)}.json`
   writeFileSync(file, JSON.stringify(copy, null, 2))
@@ -100,67 +55,10 @@ async function main() {
     return
   }
 
-  const db = dev.client
-  // Children first, then parents (cascades clean the rest).
-  for (const table of [
-    'shares',
-    'user_settings',
-    'bank_records',
-    'bank_accounts',
-    'subscriptions',
-    'installment_plans',
-    'months',
-    'cards',
-    'categories',
-  ]) {
-    const column = table === 'shares' ? 'owner_id' : 'user_id'
-    const { error } = await db.from(table).delete().eq(column, dev.userId)
-    if (error) throw new Error(`Limpando ${table}: ${error.message}`)
-  }
-
-  const rows = (table) => copy[table].map(withoutOwner)
-  await insert(db, 'categories', rows('categories'))
-  await insert(db, 'cards', rows('cards'))
-  await insert(db, 'months', rows('months'))
-  await insert(db, 'incomes', rows('incomes'))
-  await insert(db, 'bills', rows('bills'))
-  // Invoices go in open; the paid ones are marked after their contents exist.
-  await insert(
-    db,
-    'invoices',
-    rows('invoices').map((row) => ({
-      ...row,
-      paid: false,
-      paid_on: null,
-      closed_total: null,
-    })),
-  )
-  await insert(db, 'invoice_expenses', rows('invoice_expenses'))
-  await insert(db, 'installment_plans', rows('installment_plans'))
-  // Payments made by paying an invoice come back when it is marked paid
-  // below (the database only takes them from a paid invoice).
-  await insert(
-    db,
-    'installment_payments',
-    rows('installment_payments').filter((row) => row.source !== 'invoice'),
-  )
-  await insert(db, 'subscriptions', rows('subscriptions'))
-  for (const invoice of copy.invoices.filter((row) => row.paid)) {
-    const { error } = await db
-      .from('invoices')
-      .update({ paid: true, paid_on: invoice.paid_on })
-      .eq('id', invoice.id)
-    if (error) throw new Error(`Marcando fatura paga: ${error.message}`)
-  }
-  await insert(db, 'bank_accounts', rows('bank_accounts'))
-  await insert(db, 'bank_records', rows('bank_records'))
-  await insert(
-    db,
-    'user_settings',
-    rows('user_settings').map((row) => ({ ...row, daily_email: false })),
-  )
+  await replaceData(dev.client, dev.userId, copy)
   console.log('\nPronto: o desenvolvimento tem a cópia dos seus dados.')
-  console.log('Rode npm run dev e entre com o mesmo e-mail.\n')
+  console.log('No computador: npm run dev. No celular: npm run iphone -- dev.')
+  console.log('Entre com o mesmo e-mail.\n')
 }
 
 main().catch((error) => {

@@ -1,0 +1,371 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { saveLook } from '../../app/look'
+import { financeKey } from '../../data/finance'
+import { fakeSupabase } from '../../test/fakeSupabase'
+import { renderApp as render, signedIn } from '../../test/renderApp'
+import { sharedFixture } from '../../test/sharedFixture'
+
+const fake = vi.hoisted(() => ({
+  current: null as ReturnType<
+    typeof import('../../test/fakeSupabase').fakeSupabase
+  > | null,
+  latest: null as (() => unknown) | null,
+}))
+vi.mock('../../data/supabase', () => ({
+  supabase: () => fake.current!.client,
+}))
+vi.mock('../../data/finance', async (original) => ({
+  ...(await original<typeof import('../../data/finance')>()),
+  loadFinance: () => Promise.resolve(fake.latest!()),
+}))
+
+beforeEach(() => {
+  fake.current = fakeSupabase()
+  saveLook('paisagem')
+})
+
+function open(path = '/meses/2026-09', finance = sharedFixture()) {
+  const result = render(path, signedIn, finance)
+  fake.latest = () => result.client.getQueryData(financeKey('u1'))
+  return result
+}
+const text = (node: Element | null) => node?.textContent?.replace(/\s/g, ' ')
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+const writes = () => fake.current!.calls.filter((call) => call.op !== 'select')
+const press = (name: string | RegExp, scope?: HTMLElement) =>
+  fireEvent.click(
+    (scope ? within(scope) : screen).getByRole('button', { name }),
+  )
+// The one on top: a dialog can open over another.
+const dialog = () => screen.getAllByRole('dialog').at(-1)!
+
+describe('Carteira', () => {
+  it('mostra os mesmos números de Meses', () => {
+    open()
+    const summary = screen.getByRole('region', { name: 'Resumo do mês' })
+    // Whoever else uses the cards never changes the owner's balance.
+    expect(text(summary)).toContain('R$ 4.226,83')
+    expect(text(summary)).toContain('Ainda falta pagar R$ 773,27')
+    expect(
+      screen.getByRole('button', { name: /Pai e Vini te devem/ }),
+    ).toHaveTextContent('160,00')
+    expect(
+      text(screen.getByRole('button', { name: /^Nubank Teste/ })),
+    ).toContain('R$ 442,92')
+  })
+
+  it('sem outras pessoas, não fala em dívida', () => {
+    const finance = sharedFixture()
+    open('/meses/2026-09', {
+      ...finance,
+      otherPerson: null,
+      people: [],
+      expenses: finance.expenses.filter(
+        (item) => !item.forOther && !item.personId,
+      ),
+    })
+    expect(screen.queryByText(/te deve/)).not.toBeInTheDocument()
+  })
+
+  it('abre as contas num modal e marca uma como paga', async () => {
+    open()
+    press(/^Contas/)
+    expect(
+      within(dialog()).getByRole('heading', { name: 'Falta pagar em contas' }),
+    ).toBeInTheDocument()
+    press('Marcar como pago: Conta de luz', dialog())
+    await settle()
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        expect.objectContaining({
+          table: 'bills',
+          op: 'update',
+          payload: expect.objectContaining({ paid: true }),
+        }),
+      ]),
+    )
+    // Esc closes it and the wallet is still there.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Contas/ })).toBeVisible()
+  })
+
+  it('pessoa com compras em dois cartões: um grupo por cartão', async () => {
+    open()
+    press(/te devem/)
+    expect(
+      within(dialog()).getByRole('button', { name: /^Pai/ }),
+    ).toHaveTextContent('Nubank Teste e Cartão com um nome')
+    press(/^Pai/, dialog())
+    const nubank = within(dialog()).getByRole('region', {
+      name: 'Pai no Nubank Teste',
+    })
+    const outro = within(dialog()).getByRole('region', {
+      name: /Pai no Cartão com um nome/,
+    })
+    expect(text(nubank)).toContain('R$ 60,00')
+    expect(within(nubank).getAllByRole('listitem')).toHaveLength(2)
+    expect(text(outro)).toContain('R$ 70,00')
+    // Paying back one card leaves the other due.
+    press('Marcar como pago: parte de Pai no Nubank Teste', dialog())
+    await settle()
+    expect(text(dialog())).toContain('Já devolveu R$ 60,00 de R$ 130,00')
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        expect.objectContaining({
+          table: 'incomes',
+          op: 'insert',
+          payload: expect.objectContaining({
+            amount: '60.00',
+            kind: 'from_other',
+            invoice_id: 'v9a',
+          }),
+        }),
+      ]),
+    )
+    press('Fechar', dialog())
+    expect(
+      within(dialog()).getByRole('heading', { name: 'Te devem' }),
+    ).toBeInTheDocument()
+  })
+
+  it('na fatura, escolhe de quem e o que ver', () => {
+    open()
+    press(/^Nubank Teste/)
+    const who = () =>
+      within(dialog()).getByRole('group', { name: 'Ver a parte de' })
+    expect(
+      within(who()).getByRole('button', { name: /^Você/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    // The owner's installments, away from the purchases.
+    press('Parcelas', dialog())
+    expect(within(dialog()).getByText('Notebook')).toBeInTheDocument()
+    expect(within(dialog()).getByText('parcela 2 de 10')).toBeInTheDocument()
+    // Someone else's part, in the same place.
+    press(/^Pai/, who())
+    expect(within(dialog()).queryByText('Notebook')).not.toBeInTheDocument()
+    press('Ver Pai em todos os cartões', dialog())
+    expect(
+      within(dialog()).getByRole('region', { name: 'Pai no Nubank Teste' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a engrenagem abre Ajustes direto, e o resto está na Carteira', () => {
+    open()
+    for (const name of [/^Cartões e parcelas/, /^Assinaturas/, /^Pessoas/])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    press('Ajustes')
+    expect(
+      within(dialog()).getByRole('heading', { name: 'Ajustes' }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog()).getByRole('button', { name: /^Paisagem/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('Pessoas abre por cima de Ajustes, e o X volta pra ele', () => {
+    open()
+    press('Ajustes')
+    press(/^Organizar/, dialog())
+    fireEvent.click(within(dialog()).getByRole('link', { name: /^Pessoas/ }))
+    expect(dialog()).toHaveAccessibleName('Pessoas')
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+    press('Fechar', dialog())
+    expect(
+      within(dialog()).getByRole('heading', { name: 'Ajustes' }),
+    ).toBeInTheDocument()
+    // As it was left, and alone again.
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(
+      within(dialog()).getByRole('button', { name: /^Organizar/ }),
+    ).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('a privacidade abre por cima de Ajustes', () => {
+    open('/config')
+    press(/^Dados e acessos/, dialog())
+    press('Política de privacidade', dialog())
+    const text = screen.getByRole('dialog', { name: 'Privacidade' })
+    expect(text).toHaveTextContent('O que o app não guarda')
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+  })
+
+  it('lança um gasto digitando só o valor', async () => {
+    open()
+    press('Lançar gasto ou entrada')
+    for (const key of ['4', '5', '9', '0']) press(key, dialog())
+    expect(within(dialog()).getByLabelText('Quanto foi?')).toHaveValue('45,90')
+    expect(text(dialog())).toContain('Setembro fica com R$ 4.180,93')
+    press('Lançar', dialog())
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        expect.objectContaining({
+          table: 'invoice_expenses',
+          op: 'insert',
+          payload: expect.objectContaining({ amount: '45.90' }),
+        }),
+      ]),
+    )
+  })
+
+  it('parcelado: escolhe as vezes e vê o valor e até quando vai', async () => {
+    open()
+    press('Lançar gasto ou entrada')
+    fireEvent.change(screen.getByLabelText('Quanto foi?'), {
+      target: { value: '120000' },
+    })
+    press('Parcelado', dialog())
+    expect(screen.getByLabelText('Valor total da compra')).toBeInTheDocument()
+    press(
+      '10',
+      within(dialog()).getByRole('group', { name: 'Número de parcelas' }),
+    )
+    expect(text(dialog())).toContain('10 vezes de R$ 120,00')
+    expect(text(dialog())).toContain('de setembro até junho de 2027')
+    press('Lançar', dialog())
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        expect.objectContaining({
+          table: 'installment_plans',
+          op: 'insert',
+          payload: expect.objectContaining({
+            installment_amount: '120.00',
+            total_installments: 10,
+          }),
+        }),
+      ]),
+    )
+  })
+
+  it('conta no Pix que ainda vai pagar entra em aberto', async () => {
+    open()
+    press('Lançar gasto ou entrada')
+    press('5', dialog())
+    press('Pix, boleto ou dinheiro', dialog())
+    press('Vou pagar', dialog())
+    press('Lançar', dialog())
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        expect.objectContaining({
+          table: 'bills',
+          op: 'insert',
+          payload: expect.objectContaining({ paid: false }),
+        }),
+      ]),
+    )
+  })
+})
+
+describe('as outras telas na Carteira', () => {
+  it('Ajustes abre por cima da carteira e fechar volta pro mês', () => {
+    open('/config')
+    expect(
+      within(dialog()).getByRole('heading', { name: 'Ajustes', level: 2 }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: 'Resumo do mês', hidden: true }),
+    ).toBeInTheDocument()
+    press('Fechar', dialog())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Resumo do mês' })).toBeVisible()
+  })
+
+  it('escolher o visual em Ajustes troca o app na hora, e dá pra voltar', () => {
+    saveLook('atual')
+    open('/config')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.documentElement.dataset.look).toBeUndefined()
+    press(/^Cidade/)
+    expect(document.documentElement.dataset.look).toBe('cidade')
+    expect(dialog()).toBeInTheDocument()
+    press(/^Atual/, dialog())
+    expect(document.documentElement.dataset.look).toBeUndefined()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  describe('no computador', () => {
+    beforeEach(() => {
+      const real = window.matchMedia
+      const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+        query.includes('1100px')
+          ? ({
+              matches: true,
+              addEventListener: () => {},
+              removeEventListener: () => {},
+            } as unknown as MediaQueryList)
+          : real(query),
+      )
+      return () => spy.mockRestore()
+    })
+    const pane = (name: string) => screen.getByRole('region', { name })
+
+    it('mostra o mês inteiro, com todas as opções à vista', () => {
+      open()
+      expect(text(pane('Resumo do mês'))).toContain('R$ 4.226,83')
+      // Each card says what the others have in it.
+      expect(text(pane('Cartões'))).toContain('Pai R$')
+      for (const name of [
+        'Marcar como pago: fatura Nubank Teste',
+        'Novo cartão',
+        'Pai pagou',
+        'Lançar gasto ou entrada',
+        /Excel/,
+      ])
+        expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      const nav = screen.getByRole('navigation', { name: 'Seções' })
+      expect(
+        within(nav)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['Mês', 'Cartões', 'Assinaturas', 'Pessoas', 'Ajustes'])
+    })
+
+    it('marca uma fatura como paga no próprio cartão', async () => {
+      open()
+      press('Marcar como pago: fatura Nubank Teste')
+      await settle()
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Pago: fatura Nubank Teste' }),
+        ).toBeInTheDocument(),
+      )
+      expect(writes().some((call) => call.table === 'invoices')).toBe(true)
+    })
+
+    it('exclui uma conta na linha, com desfazer', async () => {
+      open()
+      const trash = within(pane('Contas')).getAllByRole('button', {
+        name: /^Excluir/,
+      })[0]!
+      const name = trash.getAttribute('aria-label')!.replace('Excluir ', '')
+      fireEvent.click(trash)
+      await settle()
+      expect(within(pane('Contas')).queryByText(name)).not.toBeInTheDocument()
+      press('Desfazer')
+      await settle()
+      expect(within(pane('Contas')).getByText(name)).toBeInTheDocument()
+    })
+
+    it('uma pessoa abre por cima, com os cartões que usou', () => {
+      open()
+      fireEvent.click(
+        within(pane('Te devem')).getAllByRole('button', { name: /^Pai/ })[0]!,
+      )
+      expect(dialog()).toHaveTextContent('Pai te deve')
+      expect(
+        within(dialog()).getByRole('button', { name: 'Por cartão' }),
+      ).toBeInTheDocument()
+    })
+
+    it('Ajustes é uma página, não um modal', () => {
+      open()
+      const nav = screen.getByRole('navigation', { name: 'Seções' })
+      fireEvent.click(within(nav).getByRole('link', { name: 'Ajustes' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /^Paisagem/ }),
+      ).toBeInTheDocument()
+    })
+  })
+})

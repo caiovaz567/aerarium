@@ -2,8 +2,7 @@ import { useState } from 'react'
 import type { Finance, IncomeRow } from '../../data/finance'
 import { monthOutflowItems, type OutflowItem } from '../../domain/categories'
 import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
-import { cardPaidIncome, paidIncome } from './paidBack'
-import { invoicePaidBack } from '../../domain/balance'
+import { cardPayback, paidIncome } from './paidBack'
 import { monthName, type Month } from '../../domain/months'
 import { OtherByType } from './OtherByType'
 import { SpendingList } from './SpendingBlock'
@@ -54,46 +53,14 @@ export function OtherMonth({
   const total = sumMoney(items.map((item) => item.amount))
   const name = person?.name ?? finance.otherPerson!
   const of = person ? `de ${name}` : `do ${name}`
-  const who = person?.id ?? null
-  const invoiceOf = (cardId: string) =>
-    finance.invoices.find(
-      (item) => item.cardId === cardId && item.month === month,
-    )
   // Card by card: paid when what came back for that invoice covers the part.
+  const payback = cardPayback(finance, month, person)
   const cardPaid = onCardUnpaid && {
-    isPaid: (cardId: string, amount: number) => {
-      const invoice = invoiceOf(cardId)
-      return Boolean(
-        invoice &&
-        amount > 0 &&
-        invoicePaidBack(finance.incomes, invoice.id, who) >= amount,
-      )
-    },
+    isPaid: payback.isPaid,
     onChange: (cardId: string, amount: number, paid: boolean) => {
-      const invoice = invoiceOf(cardId)
-      if (!invoice) return
-      const card = finance.cards.find((item) => item.id === cardId)!
-      if (!paid)
-        return onCardUnpaid(
-          finance.incomes.filter(
-            (item) =>
-              item.kind === 'from_other' &&
-              item.invoiceId === invoice.id &&
-              (item.personId ?? null) === who,
-          ),
-        )
-      const left = cents(
-        amount - invoicePaidBack(finance.incomes, invoice.id, who),
-      )
-      onPaid(
-        cardPaidIncome(
-          finance,
-          month,
-          left,
-          { id: invoice.id, cardName: card.name },
-          person,
-        ),
-      )
+      if (!paid) return onCardUnpaid(payback.undo(cardId))
+      const income = payback.pay(cardId, amount)
+      if (income) onPaid(income)
     },
   }
   return (

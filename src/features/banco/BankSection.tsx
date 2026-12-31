@@ -4,18 +4,13 @@ import type { Finance } from '../../data/finance'
 import { useFinanceOp } from '../../data/useFinance'
 import type { ImportResult } from '../../domain/bank'
 import { settingsOps } from '../../data/settingsOps'
-import {
-  BankIcon,
-  CardIcon,
-  ChevronRightIcon,
-  MailIcon,
-  RefreshIcon,
-} from '../../ui/icons'
+import { BankIcon, CardIcon, MailIcon, RefreshIcon } from '../../ui/icons'
 import { Modal } from '../../ui/Modal'
 import { useToast } from '../../ui/toastContext'
 import { bankItemLines, savedItems } from './bankItems'
 import { billNotices } from './billNotice'
 import { PreviewCards } from './PreviewCards'
+import { RowEnd } from '../../ui/RowEnd'
 import { importMessage, lastSync, useBankEnabled, useBankSync } from './useBank'
 
 const when = (date: Date | null) =>
@@ -204,9 +199,7 @@ export function BankSection({ finance }: { readonly finance: Finance }) {
                 <b>Cartões do banco</b>
                 <small>{accountsText(finance)}</small>
               </span>
-              <span className="settings-chevron" aria-hidden="true">
-                <ChevronRightIcon />
-              </span>
+              <RowEnd word="Abrir" />
             </button>
           </li>
         )}
@@ -272,6 +265,7 @@ export function BankSection({ finance }: { readonly finance: Finance }) {
                   : 'Busca seus cartões no banco pela primeira vez.'}
               </small>
             </span>
+            <RowEnd word="Buscar" arrow={false} />
           </button>
         </li>
         {bankItemLines(finance, items, new Date())

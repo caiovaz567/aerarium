@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useMatch } from 'react-router'
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+  Route,
+  Routes,
+} from 'react-router'
 import { categoryOps } from '../data/categoryOps'
 import { useBankAutoSync } from '../features/banco/useBank'
 import { useShareSync } from '../features/compartilhado/useShareSync'
@@ -11,13 +20,25 @@ import { EditorProvider } from '../features/editar/EditorProvider'
 import { useAutoDebit } from '../features/meses/useAutoDebit'
 import { useMonthStart } from '../features/meses/useMonthStart'
 import { ExcelButton } from '../features/exportar/ExcelButton'
+import { WalletLaunch } from '../features/carteira/WalletLaunch'
 import { LaunchModal } from '../features/lancar/LaunchModal'
+import { SharedPage } from '../features/compartilhado/SharedPage'
+import { SettingsPage } from '../features/config/SettingsPage'
+import { PeoplePage } from '../features/pessoas/PeoplePage'
+import { MonthsPage } from '../features/meses/MonthsPage'
+import { defaultMonth } from '../features/meses/monthView'
+import { Lens, Scenery } from '../glass/Lens'
+import { Modal } from '../ui/Modal'
 import { InvitationBanner } from '../features/pessoas/InvitationBanner'
 import { watchSlidingPills } from '../ui/slidingPills'
 import { useToast } from '../ui/toastContext'
-import { parseMonth } from './paths'
+import { useLook } from './look'
+import { useWallet } from './useWallet'
+import { currentMonth, monthPath, parseMonth } from './paths'
 import { Brand } from '../ui/Brand'
 import { HeaderSlotContext } from './headerSlotContext'
+import { SaveNotice } from './SaveNotice'
+import { ShadeButton } from './ShadeButton'
 import { ThemeToggle } from './ThemeToggle'
 import {
   CalendarIcon,
@@ -123,7 +144,129 @@ function useReview(finance: Finance | undefined) {
   return { pending, open: open && pending > 0, setOpen }
 }
 
+/** What each page is called when it opens over the wallet. */
+const PAGES = [
+  { path: '/config', title: 'Ajustes', Page: SettingsPage },
+  { path: '/pessoas', title: 'Pessoas', Page: PeoplePage },
+  {
+    path: '/compartilhado',
+    title: 'Você deve',
+    Page: SharedPage,
+  },
+] as const
+const pageAt = (address: string) =>
+  PAGES.find((page) => page.path === address.split('?')[0])
+
+/**
+ * Glass looks: the wallet is always there, and every other page (Ajustes,
+ * Pessoas…) opens in a dialog over it. The addresses are the same.
+ * A page opened from another goes on top, and the one below stays as it was.
+ */
+function WalletFrame({
+  finance,
+  notice,
+  onLaunch,
+}: {
+  readonly finance: Finance | undefined
+  readonly notice: { readonly count: number; readonly open: () => void }
+  readonly onLaunch: () => void
+}) {
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const inMonths = useMatch('/meses/:ym')?.params.ym ?? null
+  // The month stays behind a page opened over it.
+  const [seen, setSeen] = useState(inMonths)
+  if (inMonths && inMonths !== seen) setSeen(inMonths)
+  const month =
+    parseMonth(inMonths ?? seen) ??
+    (finance ? defaultMonth(finance, currentMonth()) : null)
+  const title = pageAt(pathname)?.title
+  // Ajustes, then Pessoas over it: closing one shows the one below.
+  const [trail, setTrail] = useState<readonly string[]>([])
+  const here = title ? pathname + search : null
+  if (here === null ? trail.length > 0 : trail[trail.length - 1] !== here) {
+    const seenAt = trail.findIndex((path) => path.split('?')[0] === pathname)
+    setTrail(
+      here === null
+        ? []
+        : [...(seenAt < 0 ? trail : trail.slice(0, seenAt)), here],
+    )
+  }
+  if (!inMonths && !title) return <Outlet />
+  return (
+    <>
+      <MonthsPage at={month} notice={notice} />
+      {Boolean(finance?.months.length) && (
+        <button
+          type="button"
+          className="glass wallet-launch-pill"
+          aria-label="Lançar gasto ou entrada"
+          onClick={onLaunch}
+        >
+          <Lens />
+          <PlusIcon />
+          Lançar
+        </button>
+      )}
+      {here !== null &&
+        trail.map((address, index) => {
+          const before = trail[index - 1]
+          const page = pageAt(address)!
+          return (
+            <Modal
+              key={page.path}
+              title={page.title}
+              className="page-modal"
+              onClose={() =>
+                void navigate(before ?? (month ? monthPath(month) : '/meses'))
+              }
+            >
+              {/* Its own address, also while another page is on top. */}
+              <Routes location={address}>
+                <Route path={page.path} element={<page.Page />} />
+              </Routes>
+            </Modal>
+          )
+        })}
+    </>
+  )
+}
+
+/** A computer in the glass looks: everything of the app in one bar on top. */
+function DeskBar({ onLaunch }: { readonly onLaunch: () => void }) {
+  return (
+    <header className="desk-top">
+      <div className="desk-brand">
+        <Brand />
+        <SaveNotice />
+      </div>
+      <nav className="glass" aria-label="Seções">
+        <Lens />
+        <NavLink to="/meses">Mês</NavLink>
+        <NavLink to="/pessoas">Pessoas</NavLink>
+        <NavLink to="/config">Ajustes</NavLink>
+      </nav>
+      <div className="glass desk-tools">
+        <Lens />
+        <ShadeButton className="desk-shade" />
+        <ExcelButton />
+        <button
+          type="button"
+          className="desk-launch"
+          aria-label="Lançar gasto ou entrada"
+          onClick={onLaunch}
+        >
+          <PlusIcon />
+          Lançar
+        </button>
+      </div>
+    </header>
+  )
+}
+
 export function AppShell() {
+  const { glass } = useLook()
+  const wallet = useWallet()
   const [launching, setLaunching] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const finance = useFinance()
@@ -143,6 +286,81 @@ export function AppShell() {
     // Opens right away; the form shows up as soon as the data arrives.
     setLaunching(true)
   }
+  const reviewing = review.open && finance.data && (
+    <ReviewModal finance={finance.data} onClose={() => review.setOpen(false)} />
+  )
+  const banners = (
+    <>
+      {review.pending > 0 && inMonths && (
+        <button
+          type="button"
+          className="review-banner"
+          onClick={() => review.setOpen(true)}
+        >
+          <b>
+            {review.pending === 1
+              ? '1 compra nova do banco'
+              : `${review.pending} compras novas do banco`}
+          </b>
+          <span>Conferir</span>
+        </button>
+      )}
+      {inMonths && <InvitationBanner />}
+    </>
+  )
+  if (wallet)
+    return (
+      <ProfileProvider>
+        <EditorProvider>
+          <Scenery />
+          <a className="skip-link" href="#conteudo">
+            Ir para o conteúdo
+          </a>
+          <main id="conteudo" className="wallet-frame" tabIndex={-1}>
+            <WalletFrame
+              finance={finance.data}
+              notice={{
+                count: review.pending,
+                open: () => review.setOpen(true),
+              }}
+              onLaunch={openLaunch}
+            />
+          </main>
+          {reviewing}
+          {launching && finance.data && (
+            <WalletLaunch
+              finance={finance.data}
+              openMonth={parseMonth(inMonths?.params.ym)}
+              onClose={() => setLaunching(false)}
+            />
+          )}
+        </EditorProvider>
+      </ProfileProvider>
+    )
+  if (glass)
+    return (
+      <ProfileProvider>
+        <EditorProvider>
+          <Scenery />
+          <a className="skip-link" href="#conteudo">
+            Ir para o conteúdo
+          </a>
+          <DeskBar onLaunch={openLaunch} />
+          <main id="conteudo" className="desk-page" tabIndex={-1}>
+            {banners}
+            <Outlet />
+          </main>
+          {reviewing}
+          {launching && finance.data && (
+            <WalletLaunch
+              finance={finance.data}
+              openMonth={parseMonth(inMonths?.params.ym)}
+              onClose={() => setLaunching(false)}
+            />
+          )}
+        </EditorProvider>
+      </ProfileProvider>
+    )
   return (
     <ProfileProvider>
       <HeaderSlotContext.Provider value={slot}>
@@ -184,30 +402,11 @@ export function AppShell() {
               </NavLink>
             </nav>
             <main id="conteudo" className="app-content" tabIndex={-1}>
-              {review.pending > 0 && inMonths && (
-                <button
-                  type="button"
-                  className="review-banner"
-                  onClick={() => review.setOpen(true)}
-                >
-                  <b>
-                    {review.pending === 1
-                      ? '1 compra nova do banco'
-                      : `${review.pending} compras novas do banco`}
-                  </b>
-                  <span>Conferir</span>
-                </button>
-              )}
-              {inMonths && <InvitationBanner />}
+              {banners}
               <Outlet />
             </main>
           </div>
-          {review.open && finance.data && (
-            <ReviewModal
-              finance={finance.data}
-              onClose={() => review.setOpen(false)}
-            />
-          )}
+          {reviewing}
           {launching && finance.data && (
             <LaunchModal
               finance={finance.data}

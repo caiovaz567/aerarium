@@ -30,3 +30,21 @@ export function pixKeyKind(key: string): string {
   if (/^\d{14}$/.test(value)) return 'CNPJ'
   return 'Chave'
 }
+
+export interface SharedPix {
+  readonly pixKey: string | null
+  readonly pixBank: string | null
+}
+
+/**
+ * The owner has one key for everybody they share with. The other person's row
+ * (no personId) says which; without one, the first that has a key.
+ */
+export function sharedPix(
+  shares: readonly (SharedPix & { readonly personId: string | null })[],
+): SharedPix {
+  const from =
+    shares.find((share) => !share.personId) ??
+    shares.find((share) => share.pixKey)
+  return { pixKey: from?.pixKey ?? null, pixBank: from?.pixBank ?? null }
+}

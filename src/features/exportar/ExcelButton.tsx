@@ -5,7 +5,12 @@ import { useToast } from '../../ui/toastContext'
 import { downloadExcel } from './workbook'
 
 /** Header button that downloads everything as Aerarium_AAAA-MM-DD.xlsx. */
-export function ExcelButton() {
+export function ExcelButton({
+  label = 'Excel',
+}: {
+  /** Another word where the row already says it is Excel. */
+  readonly label?: string
+}) {
   const finance = useFinance().data
   const toast = useToast()
   const [busy, setBusy] = useState(false)
@@ -29,7 +34,7 @@ export function ExcelButton() {
       }}
     >
       <DownloadIcon />
-      Excel
+      {label}
     </button>
   )
 }

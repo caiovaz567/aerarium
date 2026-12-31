@@ -1,0 +1,3625 @@
+/*
+ * The wallet (glass looks) and what is new in Ajustes. Rules: the number sits
+ * on the scene, the bank cards are the only color, one pane of glass at a time,
+ * and no boxes, borders or icons inside it.
+ */
+
+/* Ajustes → Visual, in every look */
+.look-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.look-option {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.look-option b {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.look-option[aria-pressed='true'] b {
+  font-weight: 700;
+}
+/* The home in small, on the picture of each look */
+.look-phone {
+  --see: rgb(255 255 255 / 24%);
+  --edge: rgb(255 255 255 / 50%);
+  --text: #fff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 132px;
+  aspect-ratio: 10 / 16;
+  padding: 15% 9% 0;
+  border-radius: 18px;
+  background: var(--photo) center / cover;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 28%);
+  transition: scale 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.look-option:active .look-phone {
+  scale: 0.95;
+}
+.look-option[aria-pressed='true'] .look-phone {
+  outline: 3px solid var(--accent);
+  outline-offset: 2.5px;
+}
+.look-money {
+  align-self: flex-start;
+  width: 58%;
+  height: 9px;
+  margin-bottom: 16%;
+  border-radius: 5px;
+  background: var(--text);
+}
+.look-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 21%;
+  border-radius: 8px;
+  background: var(--see);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.look-card + .look-card {
+  margin-top: -5%;
+}
+.look-launch {
+  position: absolute;
+  bottom: 7%;
+  width: 40%;
+  height: 11px;
+  border-radius: 6px;
+  background: var(--button);
+}
+.look-check {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  animation: look-check 0.36s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.look-check svg {
+  width: 14px;
+  height: 14px;
+}
+@keyframes look-check {
+  from {
+    scale: 0;
+  }
+}
+/* Pale pictures: white glass and dark letters */
+[data-scene='cristal'] > .look-phone[data-shade='light'],
+[data-scene='grafite'] > .look-phone[data-shade='light'],
+[data-scene='ambar'] > .look-phone[data-shade='light'] {
+  --see: rgb(255 255 255 / 58%);
+  --edge: rgb(255 255 255 / 95%);
+  --text: #22304a;
+}
+[data-scene='paisagem'] > .look-phone {
+  --button: #2b62d9;
+}
+[data-scene='paisagem'] > .look-phone[data-shade='dark'] {
+  --button: #c9551c;
+}
+[data-scene='cristal'] > .look-phone {
+  --button: #1c55b8;
+}
+[data-scene='grafite'] > .look-phone {
+  --button: #3b6fd6;
+}
+[data-scene='ambar'] > .look-phone {
+  --button: #c9a56b;
+}
+[data-scene='cidade'] > .look-phone {
+  --button: #f0b04a;
+}
+/* The app as it always was: no picture and no glass */
+[data-scene='atual'] > .look-phone {
+  --see: #fff;
+  --edge: rgb(0 0 0 / 9%);
+  --text: #1d1d20;
+  --button: #0a5fd0;
+  background: #f4f4f5;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+[data-scene='atual'] > .look-phone[data-shade='dark'] {
+  --see: #1c1c1f;
+  --edge: rgb(255 255 255 / 12%);
+  --text: #f4f4f5;
+  background: #0a0a0a;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+}
+
+/* Frame */
+.wallet-frame {
+  max-width: 480px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px
+    calc(110px + env(safe-area-inset-bottom, 0px));
+}
+.wallet-frame:focus {
+  outline: none;
+}
+.wallet-home {
+  display: grid;
+  /* A long line is cut in its place; it never pushes the page sideways */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.wallet-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+/* The month's name and arrows, bare on the scene */
+.wallet-top > :first-child {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.wallet-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+.wallet-ball {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+.wallet-ball svg {
+  width: 21px;
+  height: 21px;
+}
+.wallet-hero {
+  padding: 2px 6px 4px;
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+.wallet-hero > small {
+  font-size: 16.5px;
+  font-weight: 500;
+}
+.big-money {
+  margin: 0;
+  white-space: nowrap;
+}
+.big-money > span:last-of-type {
+  display: inline-flex;
+  align-items: flex-start;
+  letter-spacing: -0.055em;
+}
+.big-money b {
+  font-size: clamp(48px, 15.5vw, 66px);
+  font-weight: 500;
+  line-height: 1.04;
+}
+.big-money small {
+  padding-top: 0.35em;
+  font-size: clamp(22px, 6.6vw, 28px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.big-money small:first-child {
+  margin-right: 0.2em;
+}
+.wide-action {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 27px;
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 16.5px;
+  font-weight: 600;
+  transition: transform 0.2s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.wide-action:active {
+  transform: scale(0.97);
+}
+.wide-action.quiet {
+  background: var(--pill);
+  color: var(--ink);
+}
+.wide-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Bank cards: a real stack */
+.wallet-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bank-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: 90px;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 24px;
+  /* --cc is already deep enough for white text (deepColor). */
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 13%), transparent 46%), var(--cc);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 42%),
+    0 -12px 26px -12px rgb(0 5 18 / 55%);
+  color: #fff;
+  text-align: left;
+}
+button.bank-card {
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+button.bank-card:active {
+  transform: translateY(-6px);
+}
+.wallet-cards .bank-card + .bank-card {
+  margin-top: -32px;
+}
+.wallet-cards .bank-card:last-child {
+  height: 76px;
+}
+.bank-card .bank-logo,
+.bank-card .card-art {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border-radius: 9px;
+}
+.bank-card-name {
+  flex: 1;
+  min-width: 0;
+}
+.bank-card-name b,
+.bank-card-name small {
+  display: block;
+}
+.bank-card-name b {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The seal needs its room next to a long name */
+.bank-card.paid {
+  gap: 8px;
+}
+.bank-card.paid .bank-card-name {
+  padding-left: 4px;
+}
+/* When it is due shows inside; here it would only add noise. */
+.wallet-cards .bank-card-name small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.bank-card strong {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 30px;
+  white-space: nowrap;
+}
+.bank-card.big {
+  flex-wrap: wrap;
+  align-content: space-between;
+  height: 164px;
+  padding: 18px 20px;
+}
+.bank-card.big .bank-card-name b {
+  line-height: 1.25;
+  white-space: normal;
+}
+.bank-card.big .bank-card-name small {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.bank-card.big strong {
+  width: 100%;
+  font-size: 38px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.wallet-pane {
+  padding: 5px 0;
+  border-radius: 28px;
+}
+.wallet-launch-pill {
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 0 30px 0 24px;
+  border: 0;
+  border-radius: 30px;
+  font-size: 18px;
+  font-weight: 600;
+  translate: -50% 0;
+}
+.wallet-launch-pill svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+
+/* Plain lines */
+.lines ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 12px 4px 2px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+.line {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.line + .line::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 4px;
+  left: 4px;
+  height: 1px;
+  background: var(--line);
+}
+.line-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.line-text {
+  flex: 1;
+  min-width: 0;
+}
+.line-text b,
+.line-text small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.line-text b {
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.line-text small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.line-value {
+  font-size: 16.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.line-value.pos {
+  color: var(--pos);
+}
+.line-value.accent {
+  color: var(--accent);
+  font-weight: 600;
+}
+.line.paid .line-text b,
+.line.paid .line-value {
+  color: var(--muted);
+  font-weight: 400;
+}
+.line > .check {
+  flex: none;
+}
+.wallet-pane .line {
+  padding-inline: 14px;
+}
+.wallet-pane .line + .line::before {
+  right: 18px;
+  left: 18px;
+}
+.wallet-pane .line-text b {
+  display: inline;
+  margin-right: 8px;
+}
+.wallet-pane .line-text small {
+  display: inline;
+}
+.see-all {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.page-hero {
+  padding: 0 4px 6px;
+}
+.page-hero > p:last-child:not(.big-money) {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.page-hero .big-money b {
+  font-size: clamp(42px, 13vw, 54px);
+}
+.page-note {
+  margin: 8px 4px;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.wallet-modal > .modal-body > * + .wide-action,
+.wallet-modal > .modal-body > .wide-action + * {
+  margin-top: 8px;
+}
+.card-actions {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+.card-actions .wide-action.quiet:not(:only-child):last-child {
+  flex: none;
+  width: auto;
+}
+/* An invoice: whose part, then what kind */
+.lines h3 > i {
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.lines h3 > span:last-child {
+  margin-left: auto;
+}
+.lines + .lines {
+  margin-top: 10px;
+}
+.invoice-who {
+  margin: 12px 0 10px;
+}
+.invoice-who header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px 8px;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.invoice-who h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.invoice-who header button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+.invoice-who header b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.invoice-who > div {
+  display: flex;
+  gap: 8px;
+  margin-inline: -20px;
+  padding-inline: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.invoice-who > div button {
+  flex: 1 0 auto;
+  min-width: 104px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--tile);
+  font-size: 14.5px;
+  text-align: left;
+}
+.invoice-who > div b {
+  display: block;
+  margin-top: 1px;
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.invoice-who > div [aria-pressed='true'] {
+  background: var(--pill);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.invoice-tabs.segmented button {
+  padding-inline: 4px;
+  font-size: 14px;
+}
+/* One person, card by card */
+.person-card + .person-card {
+  margin-top: 10px;
+}
+.person-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding-left: 4px;
+}
+.person-card-head h3 {
+  flex: 1;
+  padding: 0;
+  color: var(--ink);
+  font-size: 16.5px;
+}
+.person-card-head .bank-logo,
+.person-card-head .card-art {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 9px;
+}
+.person-card-head .line-value {
+  font-weight: 600;
+}
+
+/* Lançar: one screen, over the phone's own keyboard */
+.modal.launch-modal > .modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 14px 14px;
+  overflow: hidden;
+}
+.launch-dir.segmented {
+  flex: none;
+  width: auto;
+  min-width: 190px;
+  margin: 0;
+}
+.wallet-launch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.launch-amount {
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  min-height: 104px;
+}
+.launch-amount label {
+  color: var(--muted);
+  font-size: 15.5px;
+}
+.launch-amount .big-money {
+  position: relative;
+  padding-inline: 12px;
+}
+.launch-amount .empty {
+  opacity: 0.5;
+}
+.launch-amount input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none !important;
+  color: transparent;
+  caret-color: transparent;
+  text-align: center;
+}
+.launch-effect {
+  min-height: 22px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  text-align: center;
+}
+.launch-effect b {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* A place to type must look like one: a groove, with the text at its start */
+.launch-name input {
+  width: 100%;
+  min-height: 52px;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--field) !important;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  cursor: text;
+  font-size: 17px;
+  font-weight: 500;
+}
+.launch-name input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.launch-name input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* They open under the field, pushing the rest down instead of jumping in */
+.launch-recent {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.36s cubic-bezier(0.3, 0, 0.1, 1),
+    opacity 0.28s,
+    visibility 0.36s;
+}
+.launch-name:focus-within .launch-recent {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.launch-recent > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+/* The air above them opens and closes with them */
+.launch-recent > div::before {
+  content: '';
+  width: 100%;
+  height: 2px;
+}
+.launch-recent button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--pill);
+  color: var(--ink);
+  font-weight: 600;
+}
+.launch-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+.wallet-launch > .wide-action {
+  flex: none;
+}
+.launch-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin-inline: -14px;
+  padding: 6px 14px 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+}
+.launch-scroll > * {
+  flex: none;
+}
+.wallet-launch > .form-error {
+  margin: 0;
+  text-align: center;
+}
+
+/* Everything the app already had, on glass: fewer boxes */
+[data-look] .segmented {
+  border-radius: 24px;
+  background: var(--track);
+}
+[data-look] .segmented button {
+  min-height: 42px;
+  border-radius: 21px;
+}
+[data-look] .segmented::before,
+[data-look] .segmented:not(.has-pill) button[aria-pressed='true'] {
+  border-radius: 21px;
+  background: var(--pill);
+}
+[data-look] .wallet-modal .block {
+  padding-inline: 0;
+  background: none;
+  box-shadow: none;
+}
+/* In a dialog, each group of rows is one block: nothing floats on the glass. */
+[data-look] .page-modal .block,
+[data-look] .modal .settings-card {
+  border: 0;
+  border-radius: 20px;
+  background: var(--tile);
+  box-shadow: none;
+}
+/* "Adicionar…" is a button, the same everywhere, not one more row. */
+[data-look] :is(.modal, .desk-page) .add {
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 10px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--pill);
+  color: var(--ink);
+  font-size: 16px;
+}
+[data-look] :is(.modal, .desk-page) .block > .add {
+  width: calc(100% - 24px);
+  margin: 10px 12px 12px;
+}
+[data-look] :is(.modal, .desk-page) .add svg {
+  width: 18px;
+  height: 18px;
+}
+[data-look] .modal .settings-icon {
+  display: none;
+}
+/* Blocks one under the other never touch. */
+[data-look] .page-modal :is(.block, .card-hero) {
+  margin-top: 10px;
+}
+[data-look] .page-modal {
+  --top-h: 0px;
+}
+[data-look] .page-modal .settings-title {
+  display: none;
+}
+.settings-me {
+  margin: 0 0 14px;
+}
+.settings-me small,
+.settings-me b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.settings-me small {
+  color: var(--muted);
+}
+/* A line above every row, all with the same margins */
+/* What each row is, at a glance: its mark on the left */
+.row-button,
+.excel-row .excel-button {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--pill);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.row-button svg,
+.excel-row .excel-button svg {
+  width: 17px;
+  height: 17px;
+}
+.row-button.danger {
+  background: var(--neg-soft);
+  color: var(--neg);
+}
+/* The same button for every row, also the ones that are buttons already */
+[data-look] :is(.modal, .desk-page) .settings-row .btn.small {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background: var(--pill);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+/* The library's buttons, round like every other */
+[data-look] :is(.modal, .desk-page) .button {
+  border-radius: 999px;
+}
+
+/* The arrows of the month: one piece of glass, like the menu */
+.month-steps {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 24px;
+}
+[data-look] .month-steps .icon-button {
+  border-radius: 20px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+}
+/* The invoice behind this one is a button too, not a loose blue word */
+[data-look] .statement-link {
+  align-self: stretch;
+  min-height: 44px;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink);
+}
+@media (max-width: 374px) {
+  .wallet-top .monthname {
+    font-size: 22px;
+  }
+  .wallet-top .monthname small {
+    margin-left: 4px;
+    font-size: 13px;
+  }
+}
+
+/* The month and its arrows, bare on the scene */
+.wallet-top .month-bar {
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.wallet-top .month-bar button {
+  background: none;
+  box-shadow: none;
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+
+/* Tabs inside a dialog: the same pill everywhere */
+[data-look] .segmented.views {
+  gap: 0;
+  margin: 10px 0 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--track);
+}
+[data-look] .segmented.views button {
+  flex: 1;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  color: var(--muted);
+}
+[data-look] .segmented.views button[aria-pressed='true'] {
+  color: var(--ink);
+}
+[data-look] .segmented.views.has-pill::before {
+  height: var(--pill-h);
+  border-radius: 21px;
+  background: var(--pill);
+  transform: translate(var(--pill-x), var(--pill-y));
+}
+.modal.launch-modal > .modal-body {
+  display: flex;
+}
+.wallet-launch {
+  flex: 1;
+  min-width: 0;
+}
+.launch-modal .segmented {
+  flex: none;
+}
+.launch-amount input:focus-visible {
+  outline: none;
+}
+/* The real field is see-through: this is where it is typing */
+.launch-amount .big-money > span {
+  position: relative;
+}
+.launch-amount .big-money:has(input:focus) > span::after {
+  content: '';
+  position: absolute;
+  top: 18%;
+  right: -9px;
+  width: 2px;
+  height: 64%;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: typing 1.1s steps(1) infinite;
+}
+@keyframes typing {
+  50% {
+    opacity: 0;
+  }
+}
+.launch-name {
+  flex: none;
+}
+/* One pane that never leaves less than a phone's width of scene around it */
+@media (min-width: 760px) {
+  .wallet-frame {
+    padding-top: 32px;
+  }
+}
+[data-look] .modal .change-pill {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+/* Small and bare on the picture: it needs the strong ink. */
+.wallet-top .monthname small {
+  color: inherit;
+}
+
+/*
+ * A computer in the glass looks. One bar on top with everything of the app; the
+ * month as a desk (features/carteira/Desk.tsx); the other pages as they always
+ * were, their blocks on glass.
+ */
+.desk-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+  max-width: 1800px;
+  margin-inline: auto;
+  padding: 20px 40px 0;
+}
+.desk-top .brand {
+  color: var(--ink);
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+.desk-top nav {
+  display: flex;
+  padding: 5px;
+  border-radius: 27px;
+}
+.desk-top nav a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+.desk-top nav a[aria-current] {
+  background: var(--pill);
+}
+/* One piece of glass like the menu's: state, theme, Excel and Lançar */
+.desk-tools {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  padding: 5px;
+  border-radius: 27px;
+}
+.desk-brand {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.desk-brand .brand {
+  flex: none;
+}
+.desk-tools .theme-toggle {
+  display: flex;
+  gap: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.desk-tools .theme-toggle button {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  color: var(--ink);
+}
+/* The pill that slides (ui/slidingPills) is the mark; the button has none. */
+.desk-tools .theme-toggle::before {
+  border-radius: 22px;
+  background: var(--pill);
+}
+.desk-tools .theme-toggle button[aria-pressed='true'] {
+  background: none;
+}
+.desk-tools .theme-toggle svg,
+.desk-tools .excel-button svg {
+  width: 18px;
+  height: 18px;
+}
+.desk-tools .excel-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin-inline: 2px 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.desk-launch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px 0 15px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.desk-launch svg {
+  width: 20px;
+  height: 20px;
+}
+.desk-page {
+  --surface: var(--glass);
+  --shadow: inset 0 0 0 1px var(--rim), var(--lift);
+  max-width: 1800px;
+  margin-inline: auto;
+  padding: 22px 40px 56px;
+}
+.desk-page:focus {
+  outline: none;
+}
+
+/* The month: the balance and its figures sit on the picture */
+.desk {
+  display: grid;
+  gap: 28px;
+}
+.desk-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 48px;
+  padding: 8px 6px 0;
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+.desk-hero .stick {
+  position: static;
+  justify-content: flex-start;
+  width: fit-content;
+  margin: 0 0 18px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.desk-hero .monthname {
+  flex: none;
+  margin-right: 10px;
+  text-shadow: inherit;
+}
+.desk-hero .monthname small {
+  color: inherit;
+}
+.desk-says {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+.desk-hero .big-money b {
+  font-size: clamp(76px, 6vw, 112px);
+}
+.desk-hero .big-money small {
+  font-size: clamp(32px, 2.5vw, 46px);
+}
+.desk-hero .wide-action {
+  width: auto;
+  margin-top: 14px;
+  text-shadow: none;
+}
+/* What the balance is made of, right under it */
+.month-says {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 15.5px;
+  font-weight: 500;
+}
+.month-says p {
+  margin: 0;
+  white-space: nowrap;
+}
+.month-says b {
+  font-weight: 700;
+}
+.desk-hero .month-says {
+  display: flex;
+  gap: 32px;
+  margin-top: 10px;
+  font-size: 18px;
+}
+
+/* Bank cards as cards, however many there are */
+.desk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(226px, 1fr));
+  gap: 14px;
+}
+.desk-card {
+  position: relative;
+  border-radius: 22px;
+  background:
+    linear-gradient(155deg, rgb(255 255 255 / 11%), transparent 52%), var(--cc);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 42%),
+    0 20px 34px -20px rgb(0 5 18 / 80%);
+  color: #fff;
+  transition: transform 0.3s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.desk-card > button:not(.check) {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  width: 100%;
+  height: 152px;
+  padding: 15px 18px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.desk-card-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-right: 34px;
+}
+.desk-card-name b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-card-name :is(.bank-logo, .card-art) {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border-radius: 9px;
+}
+.desk-card-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-content: center;
+  overflow: hidden;
+  font-size: 13px;
+}
+.desk-card small {
+  font-size: 13px;
+}
+.desk-card strong {
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.desk-card > .check {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  margin: 0;
+  border-color: rgb(255 255 255 / 75%);
+  background: none;
+}
+.desk-card > .check[aria-pressed='true'] {
+  border-color: #fff;
+  background: #fff;
+  color: #14202c;
+}
+.desk-card.paid {
+  background:
+    linear-gradient(rgb(10 16 24 / 46%), rgb(10 16 24 / 46%)), var(--cc);
+}
+.desk-new {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 152px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 22px;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+.desk-new svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Three panes: bills, people and incomes, where it went */
+.desk-panes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.desk-stack {
+  display: grid;
+  gap: 20px;
+}
+.desk-pane {
+  min-width: 0;
+  padding: 16px 22px 14px;
+  border-radius: 28px;
+}
+.desk-pane > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+}
+.desk-pane > header h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+.desk-pane > header b {
+  font-size: 19px;
+  font-weight: 600;
+}
+.desk-pane > header small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.desk-pane .segmented {
+  width: auto;
+  margin: 0;
+}
+.desk-pane .segmented button {
+  min-height: 36px;
+  padding-inline: 16px;
+}
+.desk-scroll {
+  margin-inline: -22px;
+  padding-inline: 10px;
+}
+/* Day by day is too long for the page: it scrolls inside, fading at the end */
+.desk-scroll:has(.timeline-row) {
+  max-height: max(600px, 66vh);
+  padding-bottom: 32px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 48px), transparent);
+}
+.desk-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk-lines .line-main {
+  padding-inline: 0;
+}
+.desk-lines .line + .line::before {
+  right: 0;
+  left: 0;
+}
+/* The same distance from the value to the check and from it to the trash. */
+.desk-lines .check {
+  margin-left: 14px;
+}
+.desk-lines .trash {
+  margin-right: -8px;
+  margin-left: 4px;
+}
+/* Installments have no trash: their check still lines up with the others. */
+.desk-lines .line:has(.check):not(:has(.trash)) {
+  padding-right: 32px;
+}
+.desk-pay {
+  flex: none;
+  min-height: 38px;
+  margin-left: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.desk-pay.quiet {
+  background: var(--pill);
+  color: var(--ink);
+}
+.desk-pane .card-filter {
+  margin-inline: -22px;
+  padding-inline: 22px;
+}
+@media (hover: hover) {
+  .desk-tools
+    :is(.theme-toggle button:not([aria-pressed='true']), .excel-button):hover,
+  .desk-top nav a:not([aria-current]):hover {
+    background: var(--tile);
+  }
+  .desk-card:hover {
+    transform: translateY(-6px);
+  }
+  .desk-pane button.line-main:hover b {
+    color: var(--accent);
+  }
+  .desk-new:hover {
+    background: var(--tile);
+  }
+}
+
+/* The other pages: only their blocks are glass */
+.desk-page :is(.hero, .block, .summary, .panel, .state, .card-hero) {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+}
+.desk-page .summary {
+  padding: 18px 20px;
+}
+/* No solid behind them: the bars scroll away instead of covering the page. */
+.desk-page :is(.stick, .profile-switch) {
+  width: fit-content;
+}
+.desk-page .profile-switch button {
+  flex: none;
+  padding-inline: 20px;
+}
+.desk-page .stick {
+  position: static;
+  box-shadow: none;
+}
+.desk-page .page-cols,
+.desk-page .page-main,
+.desk-page .page-side {
+  gap: 16px;
+}
+/* The tabs of a block: as wide as their words */
+.desk-page .segmented.views {
+  width: fit-content;
+  margin: 6px 16px 10px;
+}
+.desk-page .segmented.views button {
+  flex: none;
+  padding-inline: 20px;
+}
+.desk-page .check:not([aria-pressed='true']) {
+  background: none;
+  border-color: var(--line-strong);
+}
+.desk-page .desk-card > .check:not([aria-pressed='true']) {
+  border-color: rgb(255 255 255 / 75%);
+}
+/* Titles straight on the picture */
+.desk-page > h2,
+.desk-page > .settings > :is(h1, h2),
+.desk-page :is(.settings-title, .monthname) {
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+@media (min-width: 1100px) {
+  .look-list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 20px;
+  }
+}
+@media (max-width: 1420px) {
+  .desk-top {
+    gap: 12px;
+    padding-inline: 28px;
+  }
+  .desk-top nav a {
+    padding-inline: 13px;
+    font-size: 15px;
+  }
+  .desk-page {
+    padding-inline: 28px;
+  }
+  .desk-pane {
+    padding-inline: 18px;
+  }
+  .desk-scroll {
+    margin-inline: -18px;
+    padding-inline: 4px;
+  }
+}
+
+/* One dialog, two shapes: a column on phones, two sides on a computer. */
+.split {
+  display: flex;
+  flex-direction: column;
+}
+.split-side,
+.split-main,
+.launch-main {
+  display: contents;
+}
+.split-links {
+  order: 9;
+}
+@media (min-width: 1100px) {
+  /* Nothing to pull down with a mouse. */
+  .modal-head::before {
+    display: none;
+  }
+  .modal-head {
+    min-height: 72px;
+    padding: 18px 20px 6px 32px;
+    touch-action: auto;
+  }
+  .modal.glass h2 {
+    font-size: 21px;
+  }
+  .modal.glass {
+    max-width: 560px;
+  }
+  .modal.glass > .modal-body {
+    padding: 4px 32px 28px;
+    scrollbar-width: none;
+  }
+  .modal.glass.roomy {
+    max-width: 980px;
+  }
+  .roomy .split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 40px;
+    height: min(660px, 100dvh - 180px);
+  }
+  .roomy .split-side {
+    display: block;
+  }
+  .roomy .split-side,
+  .roomy .split-main {
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .roomy .split-main {
+    display: block;
+    margin-right: -14px;
+    padding-right: 14px;
+    scrollbar-width: none;
+  }
+  .roomy .split-links {
+    margin-top: 14px;
+  }
+  .roomy .invoice-who > div {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 2px;
+  }
+  /* Switches stay while the list goes by. */
+  .roomy .split-main > .segmented {
+    margin-top: 0;
+  }
+
+  /*
+   * Lançar: on the left what is typed (value, what it was, how it was paid),
+   * on the right what is picked, one line each.
+   */
+  .modal.launch-modal.roomy {
+    height: auto;
+  }
+  .modal.launch-modal.roomy > .modal-body {
+    padding: 10px 32px 30px;
+    overflow: hidden auto;
+  }
+  .roomy .launch-scroll {
+    display: contents;
+  }
+  .roomy .wallet-launch {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px 48px;
+    align-items: start;
+    min-height: 0;
+  }
+  .roomy .launch-main {
+    display: grid;
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .roomy .launch-picks {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    padding-top: 6px;
+  }
+  .roomy .wallet-launch > .form-error {
+    grid-row: 2;
+    grid-column: 1;
+    align-self: end;
+    text-align: left;
+  }
+  .roomy .wallet-launch > .wide-action {
+    position: static;
+    grid-row: 3;
+    grid-column: 1;
+  }
+  .roomy .launch-amount {
+    justify-items: start;
+    min-height: 0;
+  }
+  .roomy .launch-amount .big-money {
+    padding: 0;
+  }
+  .roomy .launch-effect {
+    text-align: left;
+  }
+  .roomy .launch-main > .segmented {
+    margin: 0;
+  }
+  .roomy .launch-hint {
+    margin-top: 8px;
+    text-align: left;
+  }
+
+  /* A form with many fields: two columns, the buttons under both */
+  .modal.glass:has(.modal-form > :nth-child(7)) {
+    max-width: 900px;
+  }
+  .modal.glass .modal-form:has(> :nth-child(7)) {
+    display: block;
+    columns: 2;
+    column-gap: 48px;
+  }
+  .modal.glass .modal-form:has(> :nth-child(7)) > * {
+    margin-block: 0 20px;
+    break-inside: avoid;
+  }
+  .modal.glass
+    .modal-form:has(> :nth-child(7))
+    > :is(.form-error, .modal-actions) {
+    column-span: all;
+    margin-bottom: 0;
+  }
+}
+
+/* On the picture itself, the ink that reads on it */
+[data-look] :is(.desk-hero, .wallet-top) .monthname,
+.desk-page > .stick .monthname,
+.desk-page > :is(h1, h2, p) {
+  color: var(--on-scene);
+}
+.desk-new {
+  border-color: color-mix(in srgb, var(--on-scene) 55%, transparent);
+}
+@media (min-width: 1100px) {
+  .modal.glass .modal-form:has(> :nth-child(7)) > .modal-actions {
+    padding-top: 14px;
+  }
+}
+/* Cartões: what sits on the picture there */
+.desk-page > .stick .monthname small,
+.desk-page > p b {
+  color: inherit;
+}
+.desk-page .profile-switch {
+  background: var(--glass);
+}
+.desk-page .card-strip button[aria-pressed='true'] {
+  background: linear-gradient(var(--pill), var(--pill)), var(--glass);
+}
+
+/* Ajustes on a computer: one pane for the list, one for what is in it */
+@media (min-width: 1100px) {
+  /* A page of settings without tabs (Pessoas): one pane */
+  /* Both kinds sit in the middle, under the menu */
+  .desk-page .settings {
+    width: 100%;
+    max-width: 1340px;
+    margin-inline: auto;
+  }
+  .desk-page .settings:not(:has(.settings-layout)) {
+    max-width: 1000px;
+    padding: 24px 26px 28px;
+    border-radius: 28px;
+    background: var(--glass);
+    backdrop-filter: var(--glass-filter);
+    -webkit-backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow);
+  }
+  .desk-page .settings:not(:has(.settings-layout)) .settings-title {
+    color: var(--ink);
+    text-shadow: none;
+  }
+  .desk-page .settings:not(:has(.settings-layout)) .settings-card {
+    background: var(--tile);
+    box-shadow: none;
+  }
+  .desk-page .settings-layout {
+    grid-template-columns: 320px minmax(0, 1000px);
+    gap: 20px;
+  }
+  .desk-page .side-label {
+    display: none;
+  }
+  .desk-page .settings-side,
+  .desk-page .settings-body {
+    border-radius: 28px;
+    background: var(--glass);
+    backdrop-filter: var(--glass-filter);
+    -webkit-backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow);
+  }
+  .desk-page .settings-side {
+    top: 20px;
+    gap: 6px;
+    padding: 10px;
+  }
+  .desk-page .settings-side > .settings-account,
+  .desk-page .settings-tabs {
+    padding: 10px;
+    background: none;
+    box-shadow: none;
+  }
+  .desk-page .settings-tabs {
+    padding: 0;
+  }
+  .desk-page .settings-tabs a {
+    padding: 13px 16px;
+    border-radius: 18px;
+  }
+  .desk-page .settings-tabs a[aria-current='page'] {
+    background: var(--pill);
+    color: var(--ink);
+  }
+  .desk-page .settings-body {
+    gap: 24px;
+    padding: 24px 26px 28px;
+  }
+  .desk-page .settings-body .settings-label {
+    margin: 0 4px 10px;
+  }
+  .desk-page .settings-body :is(.settings-card, .look-list) {
+    background: var(--tile);
+    box-shadow: none;
+  }
+}
+/* The comparison has a row of its own: it may pass under the average. */
+[data-look] .modal .change-row {
+  overflow: visible;
+}
+/* What can be done with a row is a button, never loose blue words. */
+[data-look] .share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+[data-look] .share-actions :is(button, a) {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--pill);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+[data-look] .share-actions .armed {
+  background: var(--neg-soft);
+  color: var(--neg);
+}
+/* Only one thing to do: at the end of the row, like "Conectar" */
+[data-look] .settings-text:has(> .share-actions > :only-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: center;
+}
+[data-look] .settings-text > .share-actions:has(> :only-child) {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  margin: 0;
+}
+/* Privacidade: in a dialog over Ajustes, or alone with a way back on top */
+.privacy-text {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 6px;
+  line-height: 1.5;
+}
+.privacy-text :is(h3, p, ul) {
+  margin: 0;
+}
+.privacy-text h3 {
+  margin-top: 12px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.privacy-text ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+[data-look] .privacy-card {
+  position: relative;
+  border-radius: 28px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+}
+.desk-page section:has(> .settings-card.danger) > .settings-label {
+  display: none;
+}
+.settings-row.excel-row {
+  width: 100%;
+}
+
+/* A block with its lens drawn: the lens is the glass, rim included. */
+.desk-page [data-lens] {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--lift);
+}
+.desk-page .settings-side[data-lens] {
+  position: sticky;
+}
+.desk-page :not([data-lens]) > .lens,
+.modal :not(.modal) > .lens {
+  visibility: hidden;
+}
+
+/* On a computer the arrows come first, so the month's name never moves them */
+.desk-page .monthbar .month-steps {
+  order: -2;
+}
+.desk-page .monthbar .monthname {
+  margin-left: 8px;
+}
+
+/* The dot stays by the category's name; only a total goes to the far end */
+.lines > h3:has(> i) {
+  justify-content: flex-start;
+}
+.lines > h3:has(> i) > span {
+  margin-left: auto;
+}
+
+/* "Ver" at the end of every person, like the other rows; the trash before it */
+[data-look] .person-line {
+  position: relative;
+}
+[data-look] .person-line > .trash {
+  position: absolute;
+  right: 78px;
+  margin: 0;
+}
+[data-look] .person-line:has(> .trash) .settings-text {
+  padding-right: 40px;
+}
+[data-look] .person-line:has(> .trash.armed) .settings-text {
+  padding-right: 104px;
+}
+[data-look] .trash.armed {
+  border-radius: 20px;
+}
+
+/* The app's name and Ajustes, then the month */
+.wallet-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wallet-brand .brand {
+  color: var(--on-scene);
+  text-shadow: var(--scene-ink);
+}
+/* What leads to more, at the end of a page: a button, not a loose word */
+[data-look] .see-all {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin: 10px 0 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 23px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/*
+ * Every list in a dialog, one pattern: the group's name, then its rows in one
+ * block of glass. Nothing floats on the dialog.
+ */
+[data-look] .modal .lines > ul {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tile);
+}
+[data-look] .modal .lines > ul > .line {
+  padding-inline: 12px;
+}
+[data-look] .modal .lines > ul > .line + .line::before {
+  right: 0;
+  left: 0;
+}
+[data-look] .modal .lines > h3 {
+  padding: 14px 4px 8px;
+}
+[data-look] .modal .line > .trash {
+  margin-right: -6px;
+}
+[data-look] .modal .line-main:has(> .day) {
+  min-height: 64px;
+}
+[data-look] .line .day {
+  background: rgb(0 0 0 / 22%);
+  color: var(--ink);
+}
+[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  )
+  .line
+  .day {
+  background: var(--surface-2);
+}
+.day > b + small {
+  margin-top: 1px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Adding a card sits right over the stack, at the end of the balance's line */
+.wallet-hero:has(> .wallet-new) {
+  position: relative;
+}
+.wallet-new {
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-shadow: none;
+}
+.wallet-new svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Pra onde foi and Dia por dia: the same blocks as the other lists */
+[data-look] .modal .spending-list,
+[data-look] .modal .timeline-list {
+  overflow: hidden;
+  padding: 0;
+  border-radius: 20px;
+  background: var(--tile);
+}
+[data-look] .modal .spending-list > li {
+  padding-inline: 14px;
+}
+[data-look] .modal .timeline-list > li + li {
+  border-top: 1px solid var(--line);
+}
+[data-look] .modal .timeline-row {
+  padding-inline: 12px;
+}
+[data-look] .modal .timeline-head {
+  padding: 14px 4px 8px;
+  border-top: 0;
+}
+
+/* On white glass a white block is lost: there it takes a touch of the ink */
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  ) {
+  & .modal :is(.lines > ul, .spending-list, .timeline-list, .settings-card),
+  & .page-modal .block {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+  & .line .day {
+    background: var(--pill);
+  }
+  & .modal .add {
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+}
+
+/* The parts of the month, as buttons */
+.wallet-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.wallet-tile {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-height: 104px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 24px;
+  color: var(--ink);
+  text-align: left;
+}
+.tile-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 500;
+}
+.tile-name i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 22%);
+}
+.tile-name svg {
+  width: 17px;
+  height: 17px;
+}
+.wallet-tile > b {
+  align-self: end;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.wallet-tile > b.pos {
+  color: var(--pos);
+}
+.wallet-tile > small {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+/* One alone, or the odd one, takes the whole line; a long name is cut */
+.wallet-tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.tile-name {
+  max-width: 100%;
+}
+.tile-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * Ajustes in the wallet, like every other list there: the group's name, its
+ * rows in one block, a square ahead of each and a button at the end.
+ */
+[data-look] .modal .settings.grouped {
+  gap: 0;
+}
+[data-look] .modal .settings.grouped > section {
+  margin-top: 0;
+}
+[data-look] .modal .grouped > .settings-me {
+  margin: 0;
+  padding-inline: 4px;
+}
+[data-look] .modal .grouped .settings-label {
+  margin: 0;
+  padding: 18px 4px 8px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-look] .modal .grouped .settings-card {
+  overflow: hidden;
+}
+[data-look] .modal .grouped .settings-row {
+  min-height: 64px;
+  padding: 9px 12px;
+}
+[data-look] .modal .grouped .settings-card > li + li {
+  border-top: 1px solid var(--line);
+}
+[data-look] .modal .grouped .settings-row::before {
+  display: none;
+}
+[data-look] .modal .grouped .settings-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 22%);
+  color: var(--ink);
+}
+[data-look] .modal .grouped .settings-card.danger .settings-icon {
+  background: var(--neg-soft);
+  color: var(--neg);
+}
+[data-look] .modal .grouped .settings-card.danger {
+  margin-top: 0;
+  border: 0;
+}
+[data-look] .modal .grouped .look-list {
+  background: var(--tile);
+}
+
+/* Who owes, together and with their total, in the same pattern */
+.wallet-owed h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 13px 18px 11px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.wallet-owed h3 b {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.wallet-owed ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wallet-owed li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 66px;
+  padding: 0 12px;
+}
+.wallet-owed li + li {
+  border-top: 1px solid var(--line);
+}
+.wallet-owed .day {
+  background: rgb(0 0 0 / 22%);
+  color: var(--ink);
+}
+.wallet-owed .day svg {
+  width: 21px;
+  height: 21px;
+}
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  ) {
+  & .wallet-owed .day,
+  & .modal .grouped .settings-icon {
+    background: var(--pill);
+  }
+  & .modal .grouped .look-list {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+}
+
+.wallet-owed .line-text :is(b, small) {
+  display: block;
+  margin: 0;
+}
+
+/*
+ * Bank cards in the same liquid glass, colored by their bank. The solid color
+ * above is what is left when the lens cannot draw.
+ */
+:is(.bank-card, .desk-card) {
+  isolation: isolate;
+}
+:is(.bank-card, .desk-card):not([data-lens]) > .lens {
+  visibility: hidden;
+}
+.bank-card[data-lens] {
+  background: none;
+  box-shadow: 0 -10px 24px -12px rgb(0 5 18 / 50%);
+}
+.desk-card[data-lens] {
+  background: none;
+  box-shadow: 0 20px 34px -20px rgb(0 5 18 / 70%);
+}
+.desk-card.paid[data-lens] > button:not(.check) {
+  background: rgb(10 16 24 / 40%);
+}
+/* In its dialog it lies on that glass: see-through, never a lens on a lens */
+.bank-card.big {
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 20%), transparent 42%),
+    linear-gradient(transparent 70%, rgb(255 255 255 / 7%)),
+    color-mix(in srgb, var(--cc) 74%, transparent);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 26%),
+    inset 0 1px 0 rgb(255 255 255 / 55%),
+    0 18px 30px -18px rgb(0 5 18 / 60%);
+}
+[data-shade='light']:not([data-look='paisagem'], [data-look='cidade'])
+  .bank-card.big {
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 20%), transparent 42%), var(--cc);
+}
+:is(.bank-card, .desk-card)[data-lens] {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+.wallet-tile {
+  gap: 0;
+  padding: 12px 14px 13px;
+}
+.wallet-tile > b {
+  margin-top: 8px;
+}
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  )
+  .tile-name
+  i {
+  background: var(--pill);
+}
+.desk-pane .see-all {
+  margin: 10px 0 6px;
+}
+
+/* The last purchases, on the month's screen and in their dialog */
+.wallet-latest {
+  padding: 13px 12px 12px;
+}
+.wallet-latest h3 {
+  margin: 0;
+  padding: 0 6px 8px;
+  font-size: 16.5px;
+  font-weight: 600;
+}
+:is(.wallet-latest, .desk-pane) > .timeline-list {
+  margin: 0;
+  padding: 0;
+}
+:is(.wallet-latest, .desk-pane) > .timeline-list > li {
+  border-top: 1px solid var(--line);
+}
+.desk-pane > .timeline-list > li:first-child {
+  border-top: 0;
+}
+:is(.wallet-latest, .desk-pane) > .timeline-list .timeline-row {
+  padding: 10px 6px;
+}
+.desk-pane > .timeline-list .timeline-row {
+  padding-inline: 0;
+}
+.wallet-latest .see-all {
+  margin-top: 6px;
+}
+[data-look] .latest-search {
+  width: 100%;
+  min-height: 50px;
+  margin: 6px 0 4px;
+  padding: 0 18px;
+  border-radius: 25px;
+  font-size: 16px;
+}
+
+.latest-end {
+  display: grid;
+  flex: none;
+  gap: 5px;
+  justify-items: end;
+}
+/* How it was paid, to be seen at once: the bank's logo and the card's name */
+.latest-pay {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.latest-pay :is(.bank-logo, .card-art) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-radius: 6px;
+}
+.latest-pay > svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* No bar in a dialog: it took room from one side only. The list cut at the
+   edge already says there is more. */
+[data-look] .modal *::-webkit-scrollbar {
+  display: none;
+}
+
+/* A paid card in the stack: darker glass, and a small seal */
+.wallet-cards .bank-card.paid::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(8 14 24 / 46%);
+}
+.wallet-cards .bank-card.paid :is(strong, .bank-card-name) {
+  opacity: 0.78;
+}
+.card-paid {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  height: 24px;
+  margin-top: 3px;
+  padding: 0 9px 0 6px;
+  border-radius: 12px;
+  background: #fff;
+  color: #14202c;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-shadow: none;
+}
+.card-paid svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* One width for every button of Ajustes: their edges line up */
+[data-look]
+  .modal
+  .even
+  :is(.row-button, .settings-row .btn.small, .excel-button) {
+  justify-content: center;
+  width: 106px;
+  padding-inline: 0;
+}
+@media (max-width: 400px) {
+  [data-look]
+    .modal
+    .even
+    :is(.row-button, .settings-row .btn.small, .excel-button) {
+    width: 90px;
+    font-size: 14px;
+  }
+}
+
+.invoice-who > div[hidden] {
+  display: none;
+}
+/*
+ * The invoice's line in the bank's color
+ * (features/cartoes/GlassLine.tsx). A dark bank is lightened to be seen.
+ */
+[data-look] .card-chart {
+  --accent: color-mix(in oklab, var(--bank) 80%, #fff);
+}
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  )
+  .card-chart {
+  --accent: color-mix(in oklab, var(--bank) 86%, #000);
+}
+.glass-line {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* As wide as the tabs over it, edge to edge; on a computer, down to the end. */
+.modal .glass-line {
+  margin: 4px 0 10px;
+}
+.desk-page .card-chart .glass-line {
+  margin: 0 6px 8px;
+}
+@media (min-width: 1100px) {
+  .roomy .split-main .glass-line {
+    --room: 1;
+    height: calc(min(720px, 100dvh - 170px) - 94px);
+    margin: 24px 0 0;
+  }
+}
+.glass-line:focus-visible {
+  outline: none;
+}
+.glass-line:focus-visible .glass-line-halo {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.glass-line:active {
+  cursor: grabbing;
+}
+.glass-line svg {
+  display: block;
+  /* It goes on past both sides: it fades there instead of ending. */
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 12%,
+    #000 88%,
+    transparent
+  );
+}
+.glass-line-thread {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+.glass-line-dot {
+  fill: var(--ink);
+}
+.glass-line-halo {
+  fill: var(--ink);
+  fill-opacity: 0.22;
+}
+.glass-line text {
+  fill: var(--ink);
+  fill-opacity: 0.72;
+  font: 500 14px var(--body);
+}
+.glass-line text.on {
+  fill-opacity: 1;
+  font-weight: 700;
+}
+.glass-line text.value {
+  fill-opacity: 1;
+  font: 600 19px var(--body);
+  letter-spacing: -0.02em;
+}
+.glass-line-none {
+  margin-top: 22px;
+  text-align: center;
+}
+/* One purchase in the day is the day's total: said once */
+[data-look]
+  .timeline-day:has(.timeline-list > li:only-child)
+  .timeline-head
+  > span:last-child:not(:first-child) {
+  display: none;
+}
+/* The month's outflows are already on top of the desk */
+.desk-pane .donut-center {
+  display: none;
+}
+.wallet-tile > b {
+  margin-top: 10px;
+}
+.wallet-tile {
+  min-height: 92px;
+}
+
+/* A list right under the tabs, with no title of its own, needs its air */
+.modal .segmented + .lines:not(:has(> h3)) {
+  margin-top: 14px;
+}
+@media (min-width: 1100px) {
+  /* An invoice or a person: what is new in width goes to the lists and chart */
+  .modal.glass.roomy:has(> .modal-body > .split) {
+    max-width: min(1240px, 100vw - 120px);
+  }
+  .roomy .split {
+    grid-template-columns: 400px minmax(0, 1fr);
+    gap: 44px;
+    height: min(720px, 100dvh - 170px);
+  }
+}
+
+[data-look] .modal .card-chart {
+  overflow: visible;
+}
+
+@media (min-width: 1100px) {
+  /* The left column on one ruler */
+  .roomy .invoice-who > div {
+    padding: 2px 0;
+  }
+  .roomy .invoice-who > div > button[aria-pressed='true'] {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+}
+
+/* The month's name in the very same place on every page of the menu */
+.desk-hero {
+  padding: 0;
+}
+
+/* Pra onde foi: a ring of colored glass, one bead per category */
+.donut.glass-ring {
+  width: 212px;
+  margin: 18px auto 20px;
+}
+.glass-ring svg {
+  overflow: visible;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 22%));
+}
+.bead {
+  cursor: pointer;
+  transform-origin: 50% 50%;
+  transition:
+    transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 0.25s;
+}
+.bead-body {
+  fill: var(--cat);
+  fill-opacity: 0.62;
+  transition: fill-opacity 0.25s;
+}
+.bead.clear .bead-body {
+  fill: #fff;
+  fill-opacity: 0.14;
+}
+.bead.on {
+  transform: scale(1.06);
+}
+.bead.on:not(.clear) .bead-body {
+  fill-opacity: 0.85;
+}
+.bead.off {
+  opacity: 0.42;
+}
+@media (hover: hover) {
+  .bead:not(.on):hover {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+.glass-ring .donut-center {
+  pointer-events: none;
+}
+.glass-ring .donut-center small {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.72;
+}
+.glass-ring .donut-center b {
+  font: 600 20px / 1.15 var(--body);
+  letter-spacing: -0.02em;
+}
+/* On white glass the colors need more body, and clear glass a touch of ink */
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  ) {
+  & .bead-body {
+    fill-opacity: 0.78;
+  }
+  & .bead.clear .bead-body {
+    fill: var(--ink);
+    fill-opacity: 0.2;
+  }
+}
+
+/* A slice picked: the way back to every category, in the middle of the ring */
+.ring-all.row-button {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glass-ring .donut-center,
+  .ring-all.row-button {
+    animation: ring-middle 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+}
+@keyframes ring-middle {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+/* While its height moves, nothing shows outside the pane */
+.desk-scroll:not(:has(.timeline-row)) {
+  overflow: clip;
+}
+.desk-lines > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Paid: it fades right where it is */
+.line-text b,
+.line-value {
+  transition: color 0.3s;
+}
+/* Alone in the list, "Ver todas" is the way back: no arrow */
+.spending-list > .alone .chevron {
+  display: none;
+}
+
+/* Outside the app (login, new password, a crash): a dialog over the picture */
+.login-card.glass {
+  gap: 14px;
+  max-width: 420px;
+  padding: 30px 28px 28px;
+  border-radius: 34px;
+  color: var(--ink);
+}
+.login-card.glass .login-title {
+  margin: 6px 0 0;
+  font: 600 28px / 1.15 var(--body);
+}
+.login-card.glass .muted {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 16px;
+  opacity: 0.8;
+}
+/* Paid: the mark in the opposite tone of the green, so it is always seen */
+[data-look] .line > .check[aria-pressed='true'] {
+  color: var(--solid);
+}
+[data-look] .line > .check svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* What is in a category: rows in one block of glass, like every other list */
+[data-look] .spending-items {
+  margin: 2px 0 14px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tile);
+}
+[data-look] .spending-items li {
+  align-items: center;
+  min-height: 58px;
+  padding: 0 14px;
+}
+[data-look] .spending-items li + li {
+  border-top: 1px solid var(--line);
+}
+[data-look] .spending-items button {
+  flex: 1;
+  padding: 9px 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+[data-look] .spending-items small {
+  margin-top: 1px;
+  font-size: 14px;
+  font-weight: 400;
+}
+[data-look] .spending-items .value {
+  font-size: 16px;
+  font-weight: 500;
+}
+[data-look] .spending-hint {
+  margin: 0 4px 10px;
+  font-size: 14px;
+}
+/* Alone: the category is the name of the group, straight on the dialog */
+:root[data-look][data-shade] .modal .spending-list.spending-list:has(> .alone) {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+[data-look] .modal .spending-list > li.alone {
+  padding-inline: 4px;
+}
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  )
+  .spending-items {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.spending-list > .alone .spending-row {
+  grid-template-columns: auto 1fr auto;
+}
+.spending-list > .alone .share {
+  grid-column: 2 / 4;
+}
+
+/* What was just done, in a drop of glass, with a real button to undo it */
+.app-toast.glass {
+  position: fixed;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 10px 8px 22px;
+  border: 0;
+  border-radius: 28px;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 500;
+}
+.app-toast.glass:not(:has(button)) {
+  padding-right: 22px;
+}
+.app-toast.glass:not([data-lens]) {
+  background: color-mix(in srgb, var(--solid) 88%, transparent);
+}
+.app-toast.glass button {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--pill);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+/* Placed with "translate", so its way out can use "transform" */
+.app-toast.glass {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 38%);
+  transform: none;
+  translate: -50% 0;
+  animation: toast-in 0.42s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+}
+
+/*
+ * The month on a computer: three columns that end together, then where the
+ * money went from side to side.
+ */
+.desk-panes {
+  align-items: stretch;
+}
+.desk-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.desk-stack > .desk-pane:only-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.desk-stack > .desk-pane:only-child > .see-all {
+  margin-top: auto;
+}
+.desk-part {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 72px;
+  padding: 0 18px;
+  border-radius: 26px;
+}
+.desk-part > div:not(.hint) {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 72px;
+}
+.desk-part i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgb(0 0 0 / 22%);
+}
+.desk-part i svg {
+  width: 18px;
+  height: 18px;
+}
+.desk-part h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+.desk-part b {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.desk-where .desk-scroll:has(> .glass-ring) {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) 3fr;
+  gap: 44px;
+  align-items: start;
+  margin: 0;
+  padding: 0 0 6px;
+}
+.desk-where .glass-ring {
+  width: min(100%, 270px);
+  margin: 26px auto 20px;
+}
+.desk-where .spending-list {
+  padding: 0;
+  columns: 2;
+  column-gap: 48px;
+}
+.desk-where .spending-list > li {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+/* One category: its rows side by side, in the same block of glass */
+.desk-where .spending-list:has(> .alone) {
+  columns: 1;
+}
+.desk-where .spending-list > .alone {
+  border: 0;
+}
+.desk-where .spending-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.desk-where .spending-items li {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.desk-where .spending-items li:nth-child(-n + 2) {
+  border-top: 0;
+}
+.desk-where .spending-items li:nth-child(even) {
+  border-left: 1px solid var(--line);
+}
+.desk-where .timeline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px;
+  align-items: start;
+}
+.desk-where .timeline > :is(.card-filter, .empty-hint) {
+  grid-column: 1 / -1;
+}
+/* The same air as between the other panes, not the page's */
+.desk-where {
+  margin-top: -8px;
+}
+.desk-part {
+  padding-inline: 22px;
+}
+/* The last line of each column is the edge of the pane: not drawn */
+.desk-where .desk-scroll:has(> .glass-ring) {
+  padding-bottom: 0;
+}
+.desk-where .spending-list:not(:has(> .alone)) {
+  margin-bottom: -1px;
+}
+.desk-where .spending-row .share {
+  min-height: 24px;
+}
+/* Day by day: every day starts at the same height, on the pane's own ruler */
+.desk-where .desk-scroll:has(.timeline) {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.desk-where .timeline .timeline-day {
+  margin-top: 0;
+}
+.desk-where .timeline-day > .timeline-head {
+  margin-top: 0;
+  padding: 14px 0 6px;
+  border-top: 1px solid var(--line);
+}
+.desk-where .timeline .timeline-row {
+  padding-inline: 0;
+}
+.desk-where .timeline .card-filter {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+@media (max-width: 1420px) {
+  .desk-part {
+    padding-inline: 18px;
+  }
+  .desk-part > div:not(.hint) {
+    gap: 10px;
+  }
+  .desk-part b {
+    font-size: 17px;
+  }
+  .desk-part .row-button {
+    padding-inline: 13px;
+  }
+}
+
+/* Light or dark: one button, and the sun and the moon turn into place */
+.shade-button > span {
+  display: grid;
+  place-items: center;
+}
+.desk-shade {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pill);
+  color: var(--ink);
+  cursor: pointer;
+  transition: scale 0.2s;
+}
+.desk-shade svg {
+  width: 19px;
+  height: 19px;
+}
+.desk-shade:active {
+  scale: 0.92;
+}
+@media (hover: hover) {
+  .desk-shade:hover {
+    background: color-mix(in srgb, var(--pill) 82%, var(--ink));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shade-button > span {
+    animation: shade-turn 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+}
+@keyframes shade-turn {
+  from {
+    opacity: 0;
+    rotate: -90deg;
+    scale: 0.5;
+  }
+}
+[data-look] .look-list + .check-field {
+  margin-top: 10px;
+}
+
+/* Lançar on a phone: every choice in one line, in the block every list has */
+.launch-picks {
+  display: grid;
+  gap: 8px;
+}
+.picks {
+  overflow: hidden;
+  flex: none;
+  border-radius: 20px;
+  background: var(--tile);
+}
+.pick {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 52px;
+  padding: 0 14px 0 12px;
+}
+.pick + .pick {
+  border-top: 1px solid var(--line);
+}
+.pick > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 22%);
+}
+.pick > i:has(> :not(svg)) {
+  background: none;
+}
+.pick > i svg {
+  width: 17px;
+  height: 17px;
+}
+.pick > i :is(.bank-logo, .card-art, .cat-badge) {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border-radius: 9px;
+}
+.pick > :is(span, label) {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 500;
+}
+/* The field is the whole line; its text stays at the end */
+[data-look] .pick > select,
+.pick .date-input,
+.pick .date-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+[data-look] .pick > select {
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 0 14px 0 142px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* The arrow sticks to the text, and both to the end */
+.pick > select::picker-icon {
+  margin: 0;
+}
+.pick > select:focus-visible,
+.pick .date-button:focus-visible {
+  border-radius: 14px;
+  outline-offset: -4px;
+}
+.pick .date-text {
+  right: 14px;
+  left: auto;
+  font-weight: 600;
+}
+/* The picture of each choice, inside its list */
+.pick-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.pick-mark:has(> svg) {
+  background: rgb(0 0 0 / 22%);
+}
+.pick-mark svg {
+  width: 16px;
+  height: 16px;
+}
+.pick-mark :is(.bank-logo, .card-art, .cat-badge) {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 9px;
+}
+[data-look] option:has(> .pick-mark) {
+  justify-content: flex-start;
+  gap: 12px;
+  padding-left: 9px;
+}
+
+/* A date: the field, and our calendar in the glass of the lists */
+.date-button {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  cursor: pointer;
+}
+.datebook {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(336px, calc(100vw - 16px));
+  margin: 0;
+  padding: 14px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--solid) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px var(--rim),
+    0 18px 44px rgb(0 5 18 / 42%);
+  color: var(--ink);
+  transition:
+    opacity 0.2s,
+    transform 0.32s cubic-bezier(0.2, 1.3, 0.4, 1),
+    overlay 0.32s allow-discrete,
+    display 0.32s allow-discrete;
+}
+.datebook:not(:popover-open) {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.97);
+}
+@starting-style {
+  .datebook:popover-open {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+}
+.datebook::backdrop {
+  background: none;
+}
+.datebook-head {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 0 8px 8px;
+}
+.datebook-head b {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+}
+.datebook-head button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pill);
+  color: var(--ink);
+}
+.datebook-head svg {
+  width: 18px;
+  height: 18px;
+}
+.datebook-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+.datebook-days small {
+  padding-block: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0.64;
+}
+.datebook-days button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 500;
+  transition:
+    background 0.18s,
+    scale 0.18s;
+}
+.datebook-days button:active {
+  scale: 0.9;
+}
+.datebook-days .other {
+  opacity: 0.42;
+}
+.datebook-days [data-today] {
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+.datebook-days [aria-pressed='true'] {
+  background: var(--go);
+  box-shadow: none;
+  color: var(--go-ink);
+  font-weight: 700;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .datebook-days button:not([aria-pressed='true']):hover,
+  .datebook-head button:hover {
+    background: color-mix(in srgb, var(--pill) 82%, var(--ink));
+  }
+}
+.datebook-time {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 10px 0 0 8px;
+  border-top: 1px solid var(--line);
+}
+.datebook-time span {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 500;
+}
+[data-look] .datebook-time select {
+  gap: 6px;
+  width: 78px;
+  height: 42px;
+  padding: 0 10px 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--pill);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.datebook-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.datebook-foot .row-button {
+  flex: 1;
+  justify-content: center;
+  cursor: pointer;
+}
+.datebook-foot .go {
+  background: var(--go);
+  color: var(--go-ink);
+}
+
+/* The other forms, like Lançar: what is typed, then one line per choice */
+.form-side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+.form-side > * {
+  margin: 0;
+}
+.form-side .launch-hint {
+  padding-inline: 4px;
+  text-align: left;
+}
+[data-look] .modal-form > .modal-actions {
+  gap: 10px;
+  margin: 0;
+}
+[data-look] .modal-form > .modal-actions > .btn {
+  height: 52px;
+  border-radius: 26px;
+  font-size: 16px;
+}
+[data-look] .modal-form > .modal-actions > .primary {
+  flex: 1;
+}
+.color-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
+}
+.card-preview.bank-card {
+  height: 148px;
+}
+.card-preview > small {
+  width: 100%;
+  min-height: 20px;
+  font-size: 15px;
+}
+@media (min-width: 1100px) {
+  .modal.glass:has(.form-side ~ .form-side) {
+    max-width: 900px;
+  }
+  .modal-form:has(> .form-side ~ .form-side) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 44px;
+  }
+  .modal-form:has(> .form-side ~ .form-side) > :not(.form-side) {
+    grid-column: 1 / -1;
+  }
+  .modal-form:has(> .form-side ~ .form-side) > .modal-actions > .primary {
+    flex: 0 1 260px;
+    margin-left: auto;
+  }
+}
+/* On white glass, the block takes a touch of the ink, like the other lists */
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  )
+  .picks {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.register > .picks {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+/*
+ * Touch screens: under the rim of the lens, the phone's own glass in the same
+ * color, all the time (glass/lensEngine.ts, TOUCH).
+ */
+@media (hover: none) and (pointer: coarse) {
+  /* Never seen, but if the lens misses a frame the card does not blink. */
+  .bank-card[data-lens]:not(.big) {
+    background: var(--cc);
+  }
+  :root[data-look]
+    .glass[data-lens]:not(.modal, .wallet-launch-pill, .app-toast) {
+    background: var(--lens-tint, transparent);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+  /* As much light as the lens gives to these pictures (LIGHT) */
+  :root[data-look][data-shade='light']:is(
+      [data-look='cristal'],
+      [data-look='ambar']
+    )
+    .glass[data-lens]:not(.modal, .wallet-launch-pill, .app-toast) {
+    backdrop-filter: blur(3px) brightness(1.02);
+    -webkit-backdrop-filter: blur(3px) brightness(1.02);
+  }
+  :root[data-look='grafite'][data-shade='light']
+    .glass[data-lens]:not(.modal, .wallet-launch-pill, .app-toast) {
+    backdrop-filter: blur(3px) brightness(1.13);
+    -webkit-backdrop-filter: blur(3px) brightness(1.13);
+  }
+}
+
+/* Focusing the value must not push its own title out of sight */
+.launch-amount input {
+  scroll-margin-top: 48px;
+}
+
+/* Login in the glass looks: the name on the picture, and one piece of glass */
+.login:has(> .door-hero) {
+  align-content: center;
+  gap: 26px;
+}
+.door-hero {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  color: var(--on-scene);
+  text-align: center;
+  text-shadow: var(--scene-ink);
+}
+.door-hero .brand {
+  flex: none;
+  gap: 11px;
+  color: inherit;
+  font-size: 30px;
+}
+.door-hero .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+.door-hero h2 {
+  margin: 0;
+  font: 500 18px / 1.3 var(--body);
+  letter-spacing: -0.01em;
+}
+.login:has(> .door-hero) .login-card.glass {
+  padding: 16px;
+}
+.login-card.glass > .segmented {
+  margin: 0;
+}
+.door-title {
+  margin: 4px 4px 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.login-card.glass .btn {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 26px;
+  font-size: 16px;
+}
+.login-card.glass .btn.google {
+  border: 0;
+  background: var(--pill);
+  color: var(--ink);
+}
+.login-card.glass .divider {
+  color: var(--ink);
+  font-size: 14px;
+}
+.login-card.glass .login-form {
+  gap: 12px;
+}
+.login-card.glass .field > :is(span, label) {
+  padding-left: 4px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.login-card.glass .field input {
+  min-height: 52px;
+  border-radius: 16px;
+}
+/* Kept for screen readers, without a hole where nothing is said yet */
+.login-card.glass :is(.form-error, .form-info):empty {
+  position: absolute;
+}
+.door-forgot {
+  justify-self: center;
+  align-self: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--tile);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.door-privacy {
+  border: 0;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--glass);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+/* The same width for every button of the settings, like on a phone */
+.desk-page
+  .settings-body
+  .settings-row
+  :is(.row-button, .btn.small, .excel-button) {
+  justify-content: center;
+  min-width: 112px;
+}
+/* While it glides from one size to another, nothing shows outside the glass,
+   and what is new fades in */
+.login-card.glass {
+  overflow: clip;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-card.glass > :not(.lens),
+  .login-card.glass .login-form > * {
+    animation: door-in 0.34s ease-out;
+  }
+}
+@keyframes door-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* "Você deve": the owner's cards, from the side of who uses them */
+.shared-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shared-month b {
+  font-size: 19px;
+  font-weight: 600;
+}
+.line[data-pix] > .shared-bank {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  border-radius: 11px;
+}
+.line[data-pix] {
+  gap: 12px;
+}
+.row-button.go {
+  background: var(--go);
+  color: var(--go-ink);
+}
+.shared-leave {
+  margin: 18px 0 0;
+}
+.shared-pane {
+  padding: 24px 28px 28px;
+}
+.shared-pane > h2 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 600;
+}
+/* No month yet: what is owed, and how to begin */
+.desk-start {
+  max-width: 720px;
+  margin-inline: auto;
+}
+.wallet-start {
+  display: grid;
+  gap: 10px;
+  padding: 20px 18px 18px;
+}
+.wallet-start h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+.wallet-start p {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 15.5px;
+}
+a.row-button {
+  text-decoration: none;
+}
+/* The same blocks of the dialogs, on a computer's page */
+.shared-pane .lines > ul,
+.shared-pane :is(.spending-list, .timeline-list) {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tile);
+}
+.shared-pane .lines > ul > .line,
+.shared-pane .spending-list > li {
+  padding-inline: 14px;
+}
+@media (min-width: 1100px) {
+  .shared-pane .split {
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+  }
+  .shared-pane :is(.split-side, .split-main) {
+    display: block;
+  }
+  .shared-pane .segmented.views {
+    margin: 0 0 14px;
+  }
+}
+/* Days named like every other group, with no line of their own */
+.shared-pane .timeline-head {
+  padding: 14px 4px 8px;
+  border-top: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.shared-pane .spending-list {
+  padding: 0;
+}
+.shared-pane .timeline-row {
+  padding-inline: 14px;
+}
+
+/* The first thing on the home of who only follows what they owe */
+.owed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wallet-owed .owed-head h3 {
+  padding: 0;
+  border: 0;
+  font-size: 17px;
+}
+.wallet-owed .wallet-pane {
+  overflow: clip;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .owed-in {
+    animation: door-in 0.36s ease-out;
+  }
+}
+.owed-lead {
+  display: grid;
+  gap: 12px;
+  padding: 10px 12px 18px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.owed-lead .big-money b {
+  font-size: clamp(50px, 15vw, 68px);
+}
+.wallet-owed .owed-pix {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tile);
+}
+.wallet-owed .owed-pix .line {
+  padding: 8px 10px 8px 12px;
+}
+.owed-pix .line-main {
+  min-height: 0;
+  padding-block: 0;
+}
+/* On a computer it takes the empty side of the balance */
+.desk-hero:has(> .desk-owed > *) {
+  align-items: flex-start;
+}
+.desk-owed {
+  flex: 0 1 440px;
+  text-shadow: none;
+}
+.desk-owed:empty {
+  display: none;
+}
+/* Straight on the picture it needs the glass of the others to be read */
+.wallet-cards > .wide-action.quiet {
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  box-shadow: inset 0 0 0 1px var(--rim);
+  color: var(--ink);
+}

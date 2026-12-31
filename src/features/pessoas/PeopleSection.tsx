@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { currentMonth, monthPath } from '../../app/paths'
+import { useLook } from '../../app/look'
 import { useProfile } from '../../app/profileContext'
 import {
   addPerson,
@@ -34,12 +35,15 @@ import {
   ArmedTrash,
   TextField,
 } from '../../ui/controls'
-import { ChevronRightIcon } from '../../ui/icons'
+import { PersonIcon } from '../../ui/icons'
+import { RowEnd } from '../../ui/RowEnd'
 import { Modal } from '../../ui/Modal'
 import { useToast } from '../../ui/toastContext'
 import { sharedLine } from '../compartilhado/sharedFinance'
 import { defaultMonth } from '../meses/monthView'
+import { useBankEnabled } from '../banco/useBank'
 import { OtherPersonRows } from './OtherPersonRows'
+import { PixRow } from './PixRow'
 import { useRemovePerson } from './useRemovePerson'
 
 const NOT_SAVED = 'Não consegui salvar. Confere a internet e tenta de novo.'
@@ -207,6 +211,7 @@ function AddPersonModal({ onClose }: { readonly onClose: () => void }) {
 
 /** The username others invite you with, ready to pass along. */
 function UsernameSection() {
+  const { glass } = useLook()
   const username = useUsername()
   const toast = useToast()
   const [editing, setEditing] = useState(false)
@@ -219,12 +224,23 @@ function UsernameSection() {
   return (
     <section aria-labelledby="pessoas-usuario">
       <h3 id="pessoas-usuario" className="settings-label">
-        Seu usuário
+        {glass ? 'Você' : 'Seu usuário'}
       </h3>
       <ul className="settings-card">
         <li className="settings-row share-row">
+          {glass && (
+            <span className="settings-icon muted" aria-hidden="true">
+              <PersonIcon />
+            </span>
+          )}
           <span className="settings-text">
-            <b>{username.data ? `@${username.data}` : 'Nenhum ainda'}</b>
+            <b>
+              {username.data
+                ? `@${username.data}`
+                : glass
+                  ? 'Seu usuário'
+                  : 'Nenhum ainda'}
+            </b>
             <small>
               {username.data
                 ? 'Passe pra quem quer te adicionar.'
@@ -247,6 +263,7 @@ function UsernameSection() {
             </span>
           </span>
         </li>
+        {glass && <PixRow />}
       </ul>
       {editing && (
         <UsernameModal
@@ -277,6 +294,7 @@ function PersonRow({
   /** People in the list can be removed from it; the other person cannot. */
   readonly onRemove?: () => void
 }) {
+  const { glass } = useLook()
   const { setProfile } = useProfile(undefined)
   const money =
     due > 0
@@ -291,10 +309,16 @@ function PersonRow({
         to={monthPath(month)}
         onClick={() => setProfile(profile)}
       >
+        {glass && (
+          <span className="settings-icon muted" aria-hidden="true">
+            <PersonIcon />
+          </span>
+        )}
         <span className="settings-text">
           <b>{title}</b>
           <small>{money ? `${status} · ${money}` : status}</small>
         </span>
+        <RowEnd word="Ver" arrow={false} />
       </Link>
       {onRemove && <ArmedTrash label={title} onConfirm={onRemove} />}
     </li>
@@ -315,6 +339,8 @@ const NOTHING = { owed: cents(0), due: cents(0) }
  * uses your cards. A person's details are their month in Meses.
  */
 export function PeopleSection({ finance }: { readonly finance?: Finance }) {
+  const { glass } = useLook()
+  const bank = useBankEnabled()
   const userId = useUserId()
   const client = useQueryClient()
   const toast = useToast()
@@ -419,9 +445,7 @@ export function PeopleSection({ finance }: { readonly finance?: Finance }) {
                     <b>Cartões do {view.ownerName}</b>
                     <small>{sharedLine(view)}</small>
                   </span>
-                  <span className="settings-chevron" aria-hidden="true">
-                    <ChevronRightIcon />
-                  </span>
+                  <RowEnd word="Abrir" />
                 </Link>
               </li>
             ))}
@@ -507,6 +531,18 @@ export function PeopleSection({ finance }: { readonly finance?: Finance }) {
         </ul>
         <AddButton onClick={() => setAdding(true)}>Adicionar pessoa</AddButton>
       </section>
+
+      {/* In "Atual" these are under that person's month, in Meses. */}
+      {glass && bank && finance?.otherPerson && (
+        <section aria-labelledby="pessoas-resto">
+          <h3 id="pessoas-resto" className="settings-label">
+            Resto das faturas
+          </h3>
+          <ul className="settings-card">
+            <OtherPersonRows finance={finance} />
+          </ul>
+        </section>
+      )}
 
       {adding && <AddPersonModal onClose={() => setAdding(false)} />}
     </>

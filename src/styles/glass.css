@@ -1,0 +1,1021 @@
+/*
+ * The glass looks (html[data-look], see src/app/look.ts). They only rename the
+ * app's own colors: every screen, dialog and form follows by itself. Nothing
+ * here applies to "atual". data-shade is light or dark, already decided.
+ */
+:root[data-look] {
+  /* Text straight on the picture; most scenes use the same ink as the glass. */
+  --on-scene: var(--ink);
+  --on-scene-pos: var(--pos);
+  --scene-veil: linear-gradient(transparent, transparent);
+  color-scheme: dark;
+  --ink: #fff;
+  --muted: rgb(255 255 255 / 84%);
+  --line: rgb(255 255 255 / 17%);
+  --line-strong: rgb(255 255 255 / 40%);
+  --tile: rgb(255 255 255 / 10%);
+  --pill: rgb(255 255 255 / 20%);
+  --field: rgb(0 12 22 / 34%);
+  /* Behind the choices of a switch. */
+  --track: var(--field);
+  --bg: transparent;
+  --surface: var(--tile);
+  --surface-2: rgb(255 255 255 / 9%);
+  --accent: #a9d6ff;
+  --accent-ink: #06182b;
+  --accent-soft: rgb(255 255 255 / 14%);
+  --hero-bar: var(--accent);
+  --go: linear-gradient(180deg, #2467d6, #174fb8);
+  --go-ink: #fff;
+  --pos: #93f0b2;
+  --pos-soft: rgb(147 240 178 / 16%);
+  --neg: #ffc0c9;
+  --neg-soft: rgb(255 192 201 / 16%);
+  --warn: #ffd98a;
+  --warn-soft: rgb(255 217 138 / 16%);
+  --scrim: rgb(4 12 20 / 34%);
+  /* The solid behind the glass, where nothing may show through. */
+  --solid: #17242f;
+  /* The CSS glass, for when the lens cannot draw. */
+  --glass: rgb(16 28 38 / 72%);
+  --rim: rgb(255 255 255 / 34%);
+  --lift: 0 18px 40px -20px rgb(0 10 20 / 70%);
+  --scene-ink: 0 1px 8px rgb(0 15 30 / 60%);
+}
+:root:is([data-look='paisagem'], [data-look='cidade']) {
+  --muted: rgb(255 255 255 / 95%);
+  /* By day a button is lighter than the glass it sits on, and lighter than the
+     same button by night. */
+  --tile: rgb(255 255 255 / 12%);
+  --pill: rgb(255 255 255 / 15%);
+  --surface-2: rgb(255 255 255 / 11%);
+  --accent-soft: rgb(255 255 255 / 13%);
+  --pos-soft: rgb(0 40 24 / 46%);
+  --neg-soft: rgb(60 6 18 / 46%);
+  --warn-soft: rgb(0 22 38 / 34%);
+  --scene-veil: linear-gradient(rgb(3 26 56 / 20%), rgb(3 26 56 / 8%) 60%);
+  --glass: rgb(3 18 28 / 46%);
+  --glass-filter: blur(10px) saturate(1.2);
+  --on-scene: #fff;
+  --on-scene-pos: #a6f5c0;
+  --scene-ink: 0 1px 8px rgb(0 24 50 / 55%);
+}
+:root[data-look='paisagem'][data-shade='dark'] {
+  --glass-filter: blur(12px) saturate(1.3);
+  color-scheme: dark;
+  --ink: #fff;
+  --muted: rgb(255 255 255 / 84%);
+  --line: rgb(255 255 255 / 17%);
+  --line-strong: rgb(255 255 255 / 40%);
+  --tile: rgb(255 255 255 / 10%);
+  --pill: rgb(255 255 255 / 20%);
+  --field: rgb(0 12 22 / 34%);
+  --track: var(--field);
+  --surface-2: rgb(255 255 255 / 9%);
+  --accent-soft: rgb(255 255 255 / 14%);
+  --pos: #93f0b2;
+  --pos-soft: rgb(147 240 178 / 16%);
+  --neg: #ffc0c9;
+  --neg-soft: rgb(255 192 201 / 16%);
+  --warn: #ffd98a;
+  --warn-soft: rgb(255 217 138 / 16%);
+  --scrim: rgb(4 12 20 / 34%);
+  --rim: rgb(255 255 255 / 34%);
+  --lift: 0 18px 40px -20px rgb(0 10 20 / 70%);
+  --scene-ink: 0 1px 8px rgb(0 15 30 / 60%);
+  --on-scene: var(--ink);
+  --on-scene-pos: var(--pos);
+  --scene-veil: linear-gradient(transparent, transparent);
+  --solid: #211e2a;
+  --glass: rgb(8 5 13 / 30%);
+  --accent: #ffd0a3;
+  --accent-ink: #2a1405;
+  --go: linear-gradient(180deg, #c04c17, #a03a0a);
+}
+:root[data-look='grafite'] {
+  --glass-filter: blur(12px) saturate(1.2) brightness(1.2);
+  color-scheme: light;
+  --ink: #12222e;
+  --muted: #1c2d38;
+  --line: rgb(30 58 78 / 15%);
+  --line-strong: rgb(30 58 78 / 46%);
+  --tile: rgb(255 255 255 / 48%);
+  --pill: rgb(255 255 255 / 92%);
+  --field: rgb(255 255 255 / 78%);
+  --track: var(--surface-2);
+  --surface-2: rgb(30 58 78 / 9%);
+  --accent: #123f63;
+  --accent-ink: #fff;
+  --accent-soft: rgb(30 58 78 / 10%);
+  --go: linear-gradient(180deg, #2f6690, #214c6e);
+  --pos: #0a6240;
+  --pos-soft: rgb(10 98 64 / 12%);
+  --neg: #8f0f31;
+  --neg-soft: rgb(171 24 64 / 10%);
+  --warn: #5c3900;
+  --warn-soft: rgb(200 140 20 / 18%);
+  --scrim: rgb(30 58 78 / 28%);
+  --solid: #f1f6fa;
+  --glass: rgb(255 255 255 / 38%);
+  --rim: rgb(255 255 255 / 90%);
+  --lift: 0 18px 34px -18px rgb(30 58 78 / 55%);
+  --scene-ink: 0 1px 6px rgb(255 255 255 / 60%);
+}
+:root[data-look='grafite'][data-shade='dark'] {
+  --glass-filter: blur(12px) saturate(1.3);
+  color-scheme: dark;
+  --ink: #fff;
+  --muted: rgb(255 255 255 / 84%);
+  --line: rgb(255 255 255 / 17%);
+  --line-strong: rgb(255 255 255 / 40%);
+  --tile: rgb(255 255 255 / 10%);
+  --pill: rgb(255 255 255 / 20%);
+  --field: rgb(0 12 22 / 34%);
+  --track: var(--field);
+  --surface-2: rgb(255 255 255 / 9%);
+  --accent: #a9d6ff;
+  --accent-ink: #06182b;
+  --accent-soft: rgb(255 255 255 / 14%);
+  --go: linear-gradient(180deg, #2467d6, #174fb8);
+  --pos: #93f0b2;
+  --pos-soft: rgb(147 240 178 / 16%);
+  --neg: #ffc0c9;
+  --neg-soft: rgb(255 192 201 / 16%);
+  --warn: #ffd98a;
+  --warn-soft: rgb(255 217 138 / 16%);
+  --scrim: rgb(4 12 20 / 34%);
+  --rim: rgb(255 255 255 / 34%);
+  --lift: 0 18px 40px -20px rgb(0 10 20 / 70%);
+  --scene-ink: 0 1px 8px rgb(0 15 30 / 60%);
+  --on-scene: var(--ink);
+  --on-scene-pos: var(--pos);
+  --scene-veil: linear-gradient(transparent, transparent);
+  --solid: #272a31;
+  --glass: rgb(8 9 13 / 30%);
+}
+:root[data-look='cristal'] {
+  --glass-filter: blur(12px) saturate(1.2) brightness(1.2);
+  color-scheme: light;
+  --ink: #161d2e;
+  --muted: #38415a;
+  --line: rgb(40 55 95 / 15%);
+  --line-strong: #8390b2;
+  --tile: rgb(255 255 255 / 50%);
+  --pill: rgb(255 255 255 / 88%);
+  --field: rgb(255 255 255 / 78%);
+  --track: var(--surface-2);
+  --surface-2: rgb(60 75 125 / 9%);
+  --accent: #1449b8;
+  --accent-ink: #fff;
+  --accent-soft: rgb(20 73 184 / 10%);
+  --go: linear-gradient(90deg, #0f6cab, #1c3fae);
+  --pos: #0b6434;
+  --pos-soft: rgb(11 100 52 / 12%);
+  --neg: #ab1038;
+  --neg-soft: rgb(171 16 56 / 10%);
+  --warn: #7a4d00;
+  --warn-soft: rgb(200 140 20 / 18%);
+  --scrim: rgb(50 60 95 / 30%);
+  --solid: #f3f5fb;
+  --glass: rgb(255 255 255 / 24%);
+  --rim: #fff;
+  --lift: 0 18px 34px -18px rgb(70 85 135 / 60%);
+  --scene-ink: 0 1px 6px rgb(255 255 255 / 90%);
+}
+:root[data-look='cristal'][data-shade='dark'] {
+  --glass-filter: blur(12px) saturate(1.3);
+  --scene-veil: linear-gradient(rgb(3 9 22 / 42%), rgb(3 9 22 / 42%));
+  color-scheme: dark;
+  --ink: #f6f7ff;
+  --muted: #c3c8e2;
+  --line: rgb(205 215 255 / 16%);
+  --line-strong: #8e99cc;
+  --tile: rgb(200 210 255 / 11%);
+  --pill: rgb(200 212 255 / 24%);
+  --field: rgb(4 8 26 / 46%);
+  --track: var(--field);
+  --surface-2: rgb(200 210 255 / 9%);
+  --accent: #a8c8ff;
+  --accent-ink: #0a1430;
+  --accent-soft: rgb(168 200 255 / 16%);
+  --pos: #8ff0b0;
+  --neg: #ffb3c2;
+  --warn: #ffd98a;
+  --scrim: rgb(2 4 16 / 46%);
+  --solid: #20253f;
+  --glass: rgb(3 6 18 / 28%);
+  --rim: rgb(200 212 255 / 40%);
+  --lift: 0 20px 36px -18px #000;
+  --scene-ink: 0 1px 8px rgb(0 0 0 / 60%);
+}
+:root[data-look='ambar'] {
+  --glass-filter: blur(12px) saturate(1.2) brightness(1.2);
+  color-scheme: light;
+  --ink: #28231e;
+  --muted: #4b4138;
+  --line: rgb(104 76 40 / 16%);
+  --line-strong: #a08a6c;
+  --tile: rgb(120 88 46 / 8%);
+  --pill: rgb(255 252 245 / 92%);
+  --field: rgb(255 253 248 / 72%);
+  --track: var(--surface-2);
+  --surface-2: rgb(120 88 46 / 9%);
+  --accent: #79531f;
+  --accent-ink: #fffcf5;
+  --accent-soft: rgb(121 83 31 / 11%);
+  --go: linear-gradient(180deg, #8f6634, #70491b);
+  --go-ink: #fffcf5;
+  --pos: #2a6641;
+  --pos-soft: rgb(42 102 65 / 12%);
+  --neg: #9b3230;
+  --neg-soft: rgb(155 50 48 / 11%);
+  --warn: #7a4d00;
+  --warn-soft: rgb(190 140 40 / 18%);
+  --scrim: rgb(58 43 24 / 28%);
+  --solid: #f8f4eb;
+  --glass: rgb(255 251 242 / 24%);
+  --rim: rgb(255 253 246 / 95%);
+  --lift: 0 20px 36px -20px rgb(92 62 24 / 60%);
+  --scene-ink: 0 1px 5px rgb(255 252 245 / 90%);
+}
+:root[data-look='ambar'][data-shade='dark'] {
+  --glass-filter: blur(12px) saturate(1.3);
+  --scene-veil: linear-gradient(rgb(6 5 4 / 42%), rgb(6 5 4 / 42%));
+  color-scheme: dark;
+  --ink: #f8f4ec;
+  --muted: #c9bfb0;
+  --line: rgb(234 213 174 / 14%);
+  --line-strong: #857562;
+  --tile: rgb(248 238 220 / 7%);
+  --pill: rgb(234 213 174 / 19%);
+  --field: rgb(8 7 6 / 46%);
+  --track: var(--field);
+  --surface-2: rgb(248 238 220 / 7%);
+  --accent: #e0c391;
+  --accent-ink: #1c140b;
+  --accent-soft: rgb(224 195 145 / 14%);
+  --go: linear-gradient(180deg, #e3c997, #c09a62);
+  --go-ink: #1c140b;
+  --pos: #9dd3ab;
+  --neg: #f0a59c;
+  --warn: #ecc77e;
+  --scrim: rgb(4 3 2 / 52%);
+  --solid: #1f1b18;
+  --glass: rgb(8 6 5 / 32%);
+  --rim: rgb(234 213 174 / 36%);
+  --lift: 0 24px 40px -20px #000;
+  --scene-ink: 0 1px 8px rgb(0 0 0 / 70%);
+}
+/* The light of its windows: blue on this blue sky could not be seen */
+:root[data-look='cidade'] {
+  --accent: #ffdc9e;
+  --accent-ink: #2a1a02;
+  --go: linear-gradient(180deg, #ffc766, #f0a434);
+  --go-ink: #2a1a02;
+}
+:root[data-look='cidade'][data-shade='dark'] {
+  --glass-filter: blur(12px) saturate(1.3);
+  color-scheme: dark;
+  --ink: #fff;
+  --muted: rgb(255 255 255 / 84%);
+  --line: rgb(200 215 255 / 15%);
+  --line-strong: rgb(200 215 255 / 38%);
+  --tile: rgb(190 208 255 / 9%);
+  --pill: rgb(196 212 255 / 19%);
+  --field: rgb(0 4 18 / 42%);
+  --track: var(--field);
+  --surface-2: rgb(190 208 255 / 8%);
+  --accent-soft: rgb(255 255 255 / 14%);
+  --pos: #93f0b2;
+  --pos-soft: rgb(147 240 178 / 16%);
+  --neg: #ffc0c9;
+  --neg-soft: rgb(255 192 201 / 16%);
+  --warn: #ffd98a;
+  --warn-soft: rgb(255 217 138 / 16%);
+  --scrim: rgb(1 4 14 / 44%);
+  --rim: rgb(255 255 255 / 34%);
+  --lift: 0 20px 36px -18px rgb(0 2 12 / 85%);
+  --scene-ink: 0 1px 8px rgb(0 15 30 / 60%);
+  --on-scene: var(--ink);
+  --on-scene-pos: var(--pos);
+  --scene-veil: linear-gradient(transparent, transparent);
+  --solid: #0e1629;
+  --glass: rgb(22 31 54 / 60%);
+  --accent: #ffd18a;
+  --accent-ink: #2a1a02;
+  --go: linear-gradient(180deg, #ffc766, #eda132);
+}
+
+/* The scene behind everything */
+:root[data-look] {
+  /* The scene reaches the edge; the page is short enough not to jump. */
+  scrollbar-gutter: auto;
+  /* The page scrolls without a bar: showing and hiding it made everything
+     change width from one screen to another. */
+  scrollbar-width: none;
+}
+:root[data-look]::-webkit-scrollbar {
+  display: none;
+}
+/*
+ * The colors at the top and at the bottom of each picture. A phone's browser
+ * fills with them what the picture does not reach: behind the clock and behind
+ * its own bar.
+ */
+:root[data-look='paisagem'][data-shade='light'] {
+  --edge-top: rgb(10 58 102);
+  --edge-low: rgb(48 86 17);
+}
+:root[data-look='paisagem'][data-shade='dark'] {
+  --edge-top: rgb(23 9 32);
+  --edge-low: rgb(12 6 15);
+}
+:root[data-look='cristal'][data-shade='light'] {
+  --edge-top: rgb(213 228 244);
+  --edge-low: rgb(222 236 251);
+}
+:root[data-look='cristal'][data-shade='dark'] {
+  --edge-top: rgb(1 10 27);
+  --edge-low: rgb(2 14 34);
+}
+:root[data-look='grafite'][data-shade='light'] {
+  --edge-top: rgb(121 171 206);
+  --edge-low: rgb(40 80 105);
+}
+:root[data-look='grafite'][data-shade='dark'] {
+  --edge-top: rgb(15 14 26);
+  --edge-low: rgb(14 15 24);
+}
+:root[data-look='ambar'][data-shade='light'] {
+  --edge-top: rgb(239 218 199);
+  --edge-low: rgb(240 219 201);
+}
+:root[data-look='ambar'][data-shade='dark'] {
+  --edge-top: rgb(15 12 9);
+  --edge-low: rgb(3 2 2);
+}
+:root[data-look='cidade'][data-shade='light'] {
+  --edge-top: rgb(1 68 146);
+  --edge-low: rgb(31 55 36);
+}
+:root[data-look='cidade'][data-shade='dark'] {
+  --edge-top: rgb(0 7 26);
+  --edge-low: rgb(19 17 8);
+}
+[data-look] {
+  --bar-top: var(--edge-top);
+  --bar-low: var(--edge-low);
+  background: linear-gradient(var(--bar-low), var(--bar-low)) var(--bar-top);
+}
+/* A dialog darkens the page behind it, and the browser's strips with it. */
+[data-look]:has(.modal-scrim) {
+  --bar-top: color-mix(in srgb, var(--edge-top), rgb(4 8 18) 38%);
+  --bar-low: color-mix(in srgb, var(--edge-low), rgb(4 8 18) 38%);
+}
+/*
+ * On the home screen the page stops at its ends, without the bounce: there the
+ * iPhone drags the picture along and lets go of it 7 points too soon (measured),
+ * and every glass over it shakes.
+ */
+[data-installed] {
+  overscroll-behavior-y: none;
+}
+[data-look] body {
+  background: var(--solid);
+}
+/*
+ * Safari colors the clock's strip once, when the page opens, unless something
+ * fixed touches the top: this does, so the strip follows a change of theme.
+ */
+.scene-edge {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  /* On the home screen (data-installed, look.ts) there is no bar at all. */
+  :root:not([data-installed]) .scene-edge {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    display: block;
+    height: 4px;
+    background: var(--bar-top);
+  }
+  /* Safari never shows the picture behind its own bar, only the page's color:
+     the picture melts into it before getting there. */
+  :root:not([data-installed]) .scene::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 110px;
+    background: linear-gradient(transparent, var(--edge-low));
+  }
+}
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /* The picture itself is set in Lens.tsx: phones and computers differ. */
+  background:
+    var(--scene-veil),
+    var(--scene-picture) center / cover no-repeat;
+  pointer-events: none;
+}
+[data-look] body {
+  /* The scene sits between the page's color and the app. */
+  background: none;
+  isolation: isolate;
+}
+
+/* A piece of glass: CSS until its lens draws (data-lens), then the lens */
+.glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  box-shadow:
+    inset 0 0 0 1px var(--rim),
+    var(--lift);
+}
+.glass[data-lens] {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--lift);
+}
+.lens {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.glass:not([data-lens]) > .lens {
+  visibility: hidden;
+}
+
+/* Every dialog of the app is one of these */
+[data-look] .modal-wrap {
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 10px
+    calc(10px + env(safe-area-inset-bottom, 0px));
+}
+[data-look] .modal-scrim {
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+.modal.glass {
+  display: flex;
+  flex-direction: column;
+  max-width: 460px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 34px;
+  /* Until (or without) the lens: what is behind must not mix with the text. */
+  background: color-mix(in srgb, var(--solid) 84%, transparent);
+  animation: none;
+  will-change: transform;
+}
+.modal.glass[data-lens] {
+  background: none;
+}
+/*
+ * The dialog under another one steps back, and waits as it was. Only scale and
+ * translate move here: opacity and transform belong to the springs.
+ */
+.modal.glass {
+  transition:
+    scale 0.35s cubic-bezier(0.2, 0.9, 0.3, 1),
+    translate 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.modal-wrap:has(~ .modal-wrap) .modal.glass {
+  scale: 0.94;
+  translate: 0 -10px;
+}
+/* What is on top covers what is below: its glass has the scene, not letters. */
+.modal-wrap ~ .modal-wrap .modal-scrim {
+  background: color-mix(in srgb, var(--solid) 62%, transparent);
+}
+.modal-wrap:has(~ .modal-wrap) .modal-scrim {
+  visibility: hidden;
+}
+.modal-head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 12px 12px 4px 24px;
+  touch-action: none;
+}
+.modal-head::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  border-radius: 3px;
+  background: var(--muted);
+  opacity: 0.5;
+}
+.modal.glass h2 {
+  flex: 1;
+  margin: 0;
+  font: 600 18px / 1.25 var(--display);
+  letter-spacing: -0.01em;
+}
+.modal-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+}
+.modal-x svg {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 9px;
+  border-radius: 50%;
+  background: var(--pill);
+}
+.modal-x.end {
+  margin-left: auto;
+}
+.modal.glass > .modal-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 4px 20px 20px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.modal.glass > .modal-actions {
+  flex: none;
+  margin: 0;
+  padding: 8px 20px 20px;
+}
+.modal.glass:focus-visible {
+  outline: none;
+}
+
+/* Fields and buttons on glass */
+[data-look]
+  :is(input, select, textarea):not([type='radio'], [type='checkbox']) {
+  background-color: var(--field);
+}
+[data-look] option {
+  background: var(--solid);
+  color: var(--ink);
+}
+[data-look] .btn {
+  border-radius: 24px;
+}
+[data-look] .btn.primary {
+  background: var(--go);
+  color: var(--go-ink);
+}
+[data-look] .app-toast {
+  border-radius: 24px;
+  background: var(--solid);
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass[data-lens] {
+    background: var(--solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .lens {
+    display: none;
+  }
+}
+
+/* A dialog has more color under it, so its buttons can take more light. */
+:root:is([data-look='paisagem'], [data-look='cidade'])[data-shade='light']
+  .modal {
+  --tile: rgb(255 255 255 / 17%);
+  --pill: rgb(255 255 255 / 24%);
+  --surface-2: rgb(255 255 255 / 15%);
+}
+
+/* What is chosen in a switch is the light one, on its darker track. */
+:root:is([data-look='paisagem'], [data-look='cidade'])[data-shade='light']
+  :is(.segmented, .desk-top, .launch-where, .invoice-who) {
+  --pill: rgb(255 255 255 / 30%);
+}
+
+/* Small things over the clouds: white letters, and less light behind them. */
+:root:is([data-look='paisagem'], [data-look='cidade'])[data-shade='light'] {
+  & .day,
+  & .day :is(small, b) {
+    color: #fff;
+  }
+  & .day {
+    background: rgb(0 24 42 / 30%);
+  }
+  &
+    .desk-page
+    :is(.row-button, .settings-row .btn.small, .share-actions button) {
+    --pill: rgb(255 255 255 / 5%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 42%);
+  }
+}
+
+/* A yes or no question: a tile with a switch at its end, not the browser's box. */
+[data-look] .check-field {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--tile);
+}
+[data-look] .check-field > :not(input) {
+  flex: 1;
+  min-width: 0;
+}
+/*
+ * The switch: a drop of glass that slides in a groove. Pressed, it swells and
+ * clears, and the groove's color shows through it.
+ */
+[data-look] :is(.check-field input, .toggle) {
+  position: relative;
+  width: 60px;
+  height: 30px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow:
+    inset 0 1px 4px rgb(0 0 0 / 28%),
+    inset 0 0 0 1px var(--line);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background 0.25s;
+}
+[data-look] :is(.check-field input, .toggle)::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 36px;
+  height: 24px;
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 84%);
+  background-image:
+    radial-gradient(
+      120% 90% at 24% 0%,
+      rgb(255 255 255 / 85%),
+      transparent 60%
+    ),
+    linear-gradient(transparent 55%, rgb(255 255 255 / 45%));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 70%),
+    inset 0 -3px 5px -2px rgb(0 20 50 / 16%),
+    0 2px 7px rgb(0 0 0 / 34%);
+  transition:
+    transform 0.42s cubic-bezier(0.3, 1.5, 0.5, 1),
+    scale 0.5s cubic-bezier(0.3, 1.7, 0.5, 1),
+    background-color 0.5s;
+}
+[data-look] :is(.check-field input, .toggle):checked {
+  background: var(--go);
+}
+[data-look] :is(.check-field input, .toggle):checked::after {
+  transform: translateX(18px);
+}
+[data-look] :is(.check-field:active input, .toggle:active)::after {
+  background-color: rgb(255 255 255 / 10%);
+  background-image: linear-gradient(
+    rgb(255 255 255 / 40%),
+    transparent 45%,
+    rgb(255 255 255 / 22%)
+  );
+  scale: 1.22 1.3;
+  transition-duration: 0.42s, 0.16s, 0.1s;
+}
+[data-look] :is(.check-field input, .toggle):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-look] :is(.check-field input, .toggle),
+  [data-look] :is(.check-field input, .toggle)::after {
+    transition: none;
+  }
+}
+
+/*
+ * Every button answers: the mouse over it lights it up, a press sinks it. The
+ * plain ones take some of the ink's color; the colored ones get brighter.
+ */
+[data-look]
+  :is(
+    .row-button,
+    .btn,
+    .add,
+    .button,
+    .pill-button,
+    .statement-link,
+    .see-all,
+    .share-actions :is(button, a),
+    .month-steps .icon-button,
+    .wallet-ball,
+    .wallet-new,
+    .wallet-tile,
+    .desk-launch,
+    .desk-pay,
+    .wide-action,
+    .modal-x
+  ) {
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s,
+    filter 0.18s,
+    scale 0.22s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+[data-look]
+  :is(
+    .row-button,
+    .btn,
+    .button,
+    .pill-button,
+    .statement-link,
+    .see-all,
+    .share-actions :is(button, a),
+    .month-steps .icon-button,
+    .wallet-ball,
+    .wallet-new,
+    .wallet-tile,
+    .desk-launch,
+    .desk-pay,
+    .modal-x
+  ):active:not(:disabled),
+[data-look] button:active > .row-button {
+  scale: 0.94;
+}
+[data-look] :is(.add, .wide-action, .button--full-width):active:not(:disabled) {
+  scale: 0.985;
+}
+@media (hover: hover) {
+  [data-look]
+    :is(
+      .btn:not(.primary, .danger),
+      .add,
+      .button,
+      .pill-button,
+      .statement-link,
+      .see-all,
+      .share-actions :is(button, a):not(.armed),
+      .month-steps .icon-button,
+      .modal-x
+    ):hover:not(:disabled),
+  [data-look] :is(button, a):hover:not(:disabled) > .row-button:not(.danger) {
+    background: color-mix(in srgb, var(--pill) var(--rest), var(--ink));
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+  [data-look]
+    :is(
+      .btn:is(.primary, .danger),
+      .desk-launch,
+      .desk-pay,
+      .wide-action
+    ):hover:not(:disabled),
+  [data-look] :is(button, a):hover:not(:disabled) > .row-button.danger {
+    filter: brightness(1.16);
+  }
+  :is(.wallet-ball, .wallet-new):hover,
+  .wallet-tile:hover {
+    scale: 1.06;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-look] :is(button, a, .row-button) {
+    scale: none !important;
+  }
+}
+
+/* The rest that can be pressed: switches, lists of choices, checks */
+@media (hover: hover) {
+  [data-look]
+    :is(
+      .monthname,
+      .look-option,
+      .profile-add,
+      .segmented > button:not([aria-pressed='true']),
+      .profile-switch button:not([aria-pressed='true'])
+    ):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tile) 88%, var(--ink));
+  }
+  .desk-page .card-strip button:not([aria-pressed='true']):hover {
+    background: color-mix(in srgb, var(--glass) 82%, var(--ink));
+  }
+  [data-look] .check:hover:not(:disabled) {
+    box-shadow: 0 0 0 5px color-mix(in srgb, currentcolor 22%, transparent);
+  }
+}
+
+/* How much of its own color a button keeps under the mouse */
+:root[data-look] {
+  --rest: 70%;
+}
+:root[data-look][data-shade='light']:not(
+    [data-look='paisagem'],
+    [data-look='cidade']
+  ) {
+  --rest: 86%;
+}
+
+/*
+ * A row that ends in a button: only the button can be pressed, not the row.
+ * The click still reaches the row's own button or link, which holds the name
+ * read aloud and the keyboard's focus.
+ */
+[data-look] :is(.settings-row.action, .shared-entry):has(> .row-button) {
+  background: none;
+  cursor: default;
+  pointer-events: none;
+  outline: none;
+}
+[data-look]
+  :is(.settings-row.action, .shared-entry):not(:disabled)
+  > .row-button {
+  position: relative;
+  cursor: pointer;
+  pointer-events: auto;
+}
+/* A finger needs more room than the drawing */
+[data-look] .row-button {
+  position: relative;
+}
+[data-look] .row-button::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+[data-look]
+  :is(.settings-row.action, .shared-entry):focus-visible
+  > .row-button {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/*
+ * A category's sign: white on its full color. Its own color over tinted glass
+ * could not be seen (blue on blue). A little darker, so white reads on yellow.
+ */
+:root[data-look][data-shade] .cat-badge:not(.none),
+:root[data-look][data-shade] .icon-option input:checked + span {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--cat) 82%, #000);
+  color: #fff;
+}
+:root[data-look][data-shade] .cat-badge.none {
+  background: var(--pill);
+  color: var(--ink);
+}
+[data-look][data-look] .category-chip span:not(.none) > .cat-icon {
+  box-sizing: content-box;
+  margin: -4px 0 -4px -5px;
+  padding: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cat) 82%, #000);
+  color: #fff;
+}
+
+/* The phone's keyboard is up: the dialog moves to what is left of the screen */
+[data-look] .modal-scrim {
+  position: fixed;
+}
+[data-look] .modal-wrap.typing {
+  align-items: flex-end;
+  padding-bottom: 10px;
+}
+.typing .launch-amount {
+  min-height: 88px;
+}
+
+/*
+ * The list of a dropdown, in the same glass as everything else. A browser that
+ * cannot do it (an older iPhone) opens the system's own list.
+ */
+@supports (appearance: base-select) {
+  [data-look] select,
+  [data-look] ::picker(select) {
+    appearance: base-select;
+  }
+  [data-look] select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: 14px;
+    background-image: none;
+    text-align: start;
+  }
+  [data-look] select::picker-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    background: currentcolor;
+    content: '';
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  [data-look] select:open::picker-icon {
+    rotate: 180deg;
+  }
+  [data-look] ::picker(select) {
+    box-sizing: border-box;
+    min-width: anchor-size(width);
+    max-height: 250px;
+    /* Down, so what is being typed stays in sight; up only without room */
+    position-try-order: normal;
+    margin-block: 8px;
+    padding: 6px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--solid) 80%, transparent);
+    backdrop-filter: blur(22px) saturate(1.5);
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow:
+      inset 0 0 0 1px var(--rim),
+      0 18px 44px rgb(0 5 18 / 42%);
+    color: var(--ink);
+    scrollbar-width: none;
+    transition:
+      opacity 0.2s,
+      transform 0.32s cubic-bezier(0.2, 1.3, 0.4, 1),
+      overlay 0.32s allow-discrete,
+      display 0.32s allow-discrete;
+  }
+  /* Hidden is the exception: where this is not understood, the list is seen. */
+  [data-look] select:not(:open)::picker(select) {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  @starting-style {
+    [data-look] select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.97);
+    }
+  }
+  [data-look] option {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 16px;
+    outline: none;
+    background: none;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  [data-look] option:checked {
+    background: var(--pill);
+    font-weight: 600;
+  }
+  [data-look] option:not(:checked):is(:hover, :focus-visible) {
+    background: var(--tile);
+  }
+  [data-look] option:focus-visible {
+    box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  }
+  [data-look] option:disabled {
+    opacity: 0.5;
+  }
+  /* The tick at the end, like in every other list */
+  [data-look] option::checkmark {
+    order: 1;
+    margin-left: auto;
+  }
+}
+
+/* An iPhone zooms the whole page into a field with letters under 16 points,
+   and the dialog no longer fits over the keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  [data-look]
+    :is(input, select, textarea):not([type='radio'], [type='checkbox']) {
+    font-size: max(16px, 1em);
+  }
+}

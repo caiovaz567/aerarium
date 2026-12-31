@@ -1,7 +1,9 @@
 import { Link } from 'react-router'
 import type { SharedView } from '../../data/shared'
 import { useSharedWithMe } from '../../data/useShared'
+import { useLook } from '../../app/look'
 import { ChevronRightIcon, PeopleIcon } from '../../ui/icons'
+import { RowEnd } from '../../ui/RowEnd'
 import { sharedLine } from './sharedFinance'
 
 /**
@@ -32,6 +34,7 @@ function OneEntry({
   readonly view: SharedView
   readonly to: string
 }) {
+  const { glass } = useLook()
   return (
     <Link className="shared-entry" to={to}>
       <span className="settings-icon accent" aria-hidden="true">
@@ -41,7 +44,7 @@ function OneEntry({
         <b>Cartões do {view.ownerName}</b>
         <small>{sharedLine(view)}</small>
       </span>
-      <ChevronRightIcon />
+      {glass ? <RowEnd word="Abrir" /> : <ChevronRightIcon />}
     </Link>
   )
 }

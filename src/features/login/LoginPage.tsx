@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { useAuth } from '../../app/authContext'
+import { useLook } from '../../app/look'
 import { currentMonth, monthPath } from '../../app/paths'
 import {
   googleEnabled,
@@ -11,8 +12,11 @@ import {
   signUp,
 } from '../../data/auth'
 import { Brand } from '../../ui/Brand'
+import { DoorCard } from '../../ui/DoorCard'
 import { GoogleIcon } from '../../ui/icons'
+import { Modal } from '../../ui/Modal'
 import { PasswordField } from '../../ui/PasswordField'
+import { PrivacyText } from '../privacidade/PrivacyText'
 
 type Mode = 'entrar' | 'criar' | 'esqueci'
 
@@ -26,6 +30,7 @@ const SUBMIT: Record<Mode, string> = {
 
 export function LoginPage() {
   const auth = useAuth()
+  const { glass } = useLook()
   const location = useLocation()
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<Mode>('entrar')
@@ -34,6 +39,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [privacy, setPrivacy] = useState(false)
 
   if (auth.status === 'signed-in') {
     const from = (location.state as { from?: string } | null)?.from
@@ -93,11 +99,59 @@ export function LoginPage() {
 
   return (
     <main id="conteudo" className="login" tabIndex={-1}>
-      <div className="login-card">
-        <Brand />
-        <h2 className="login-title">
-          Suas finanças, <span className="nowrap">mês a mês.</span>
-        </h2>
+      <DoorCard
+        above={
+          glass && (
+            <header className="door-hero">
+              <Brand />
+              <h2>Suas finanças, mês a mês.</h2>
+            </header>
+          )
+        }
+        below={
+          glass && (
+            <button
+              type="button"
+              className="door-privacy"
+              onClick={() => setPrivacy(true)}
+            >
+              Privacidade
+            </button>
+          )
+        }
+      >
+        {!glass ? (
+          <>
+            <Brand />
+            <h2 className="login-title">
+              Suas finanças, <span className="nowrap">mês a mês.</span>
+            </h2>
+          </>
+        ) : mode === 'esqueci' ? (
+          <h3 className="door-title">Senha nova</h3>
+        ) : (
+          <div
+            className="segmented"
+            role="group"
+            aria-label="Entrar ou criar conta"
+          >
+            {(
+              [
+                ['entrar', 'Entrar'],
+                ['criar', 'Criar conta'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={mode === key}
+                onClick={() => switchTo(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {mode !== 'esqueci' && (
           <>
@@ -160,39 +214,62 @@ export function LoginPage() {
           </button>
         </form>
 
-        <div className="login-links">
-          {mode === 'entrar' && (
-            <>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => switchTo('esqueci')}
-              >
-                Esqueci a senha
-              </button>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => switchTo('criar')}
-              >
-                Criar conta
-              </button>
-            </>
-          )}
-          {mode !== 'entrar' && (
+        {glass ? (
+          mode !== 'criar' && (
             <button
               type="button"
-              className="link-button"
-              onClick={() => switchTo('entrar')}
+              className="door-forgot"
+              onClick={() =>
+                switchTo(mode === 'esqueci' ? 'entrar' : 'esqueci')
+              }
             >
-              Já tenho conta
+              {mode === 'esqueci' ? 'Voltar pra entrar' : 'Esqueci a senha'}
             </button>
-          )}
-        </div>
-        <Link className="login-privacy" to="/privacidade">
-          Privacidade
-        </Link>
-      </div>
+          )
+        ) : (
+          <>
+            <div className="login-links">
+              {mode === 'entrar' && (
+                <>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => switchTo('esqueci')}
+                  >
+                    Esqueci a senha
+                  </button>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => switchTo('criar')}
+                  >
+                    Criar conta
+                  </button>
+                </>
+              )}
+              {mode !== 'entrar' && (
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => switchTo('entrar')}
+                >
+                  Já tenho conta
+                </button>
+              )}
+            </div>
+            <Link className="login-privacy" to="/privacidade">
+              Privacidade
+            </Link>
+          </>
+        )}
+      </DoorCard>
+      {privacy && (
+        <Modal title="Privacidade" onClose={() => setPrivacy(false)}>
+          <div className="privacy-text">
+            <PrivacyText />
+          </div>
+        </Modal>
+      )}
     </main>
   )
 }
