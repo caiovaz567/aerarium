@@ -13,6 +13,7 @@ export function Line({
   name,
   detail,
   value,
+  under,
   tone = '',
   onOpen,
   check,
@@ -23,6 +24,8 @@ export function Line({
   readonly name: ReactNode
   readonly detail?: ReactNode
   readonly value?: string
+  /** Under the value: the card it is on (OnCard). */
+  readonly under?: ReactNode
   readonly tone?: '' | 'pos' | 'accent'
   readonly onOpen?: () => void
   readonly check?: {
@@ -40,7 +43,15 @@ export function Line({
         <b>{name}</b>
         {detail && <small>{detail}</small>}
       </span>
-      {value && <span className={`line-value ${tone}`.trim()}>{value}</span>}
+      {value &&
+        (under ? (
+          <span className="latest-end">
+            <span className={`line-value ${tone}`.trim()}>{value}</span>
+            {under}
+          </span>
+        ) : (
+          <span className={`line-value ${tone}`.trim()}>{value}</span>
+        ))}
     </>
   )
   return (
@@ -123,13 +134,13 @@ export function MonthSays({
 /** Lines under a small title; nothing without lines. */
 export function Section({
   title,
-  color,
+  mark,
   end,
   children,
 }: {
-  readonly title?: string
-  /** A dot of this color before the title: a category. */
-  readonly color?: string
+  readonly title?: string | undefined
+  /** Before the title: a category's icon. */
+  readonly mark?: ReactNode
   readonly end?: string | undefined
   readonly children: readonly ReactNode[]
 }) {
@@ -138,7 +149,7 @@ export function Section({
     <section className="lines" aria-label={title}>
       {title && (
         <h3>
-          {color && <i style={{ background: color }} aria-hidden="true" />}
+          {mark}
           {title}
           {end && <span>{end}</span>}
         </h3>
@@ -214,6 +225,7 @@ export function BankCard({
     </button>
   ) : (
     <div className={`bank-card${big ? ' big' : ''}`} style={style}>
+      <Lens tint={tint} />
       {content}
     </div>
   )

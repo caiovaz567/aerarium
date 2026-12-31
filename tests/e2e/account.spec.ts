@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { USED_BROWSER } from './looks'
 import { signedIn } from './session'
 
 // Ajustes, privacidade, sem internet. Nothing here writes data.
@@ -77,7 +78,7 @@ test('privacidade abre sem login e sem rolagem lateral', async ({
   browser,
 }, testInfo) => {
   const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
+    storageState: USED_BROWSER,
     viewport: test.info().project.use.viewport,
   })
   const page = await context.newPage()

@@ -289,22 +289,42 @@ export function AppShell() {
   const reviewing = review.open && finance.data && (
     <ReviewModal finance={finance.data} onClose={() => review.setOpen(false)} />
   )
+  const arrived =
+    review.pending === 1
+      ? '1 compra nova do banco'
+      : `${review.pending} compras novas do banco`
   const banners = (
     <>
-      {review.pending > 0 && inMonths && (
-        <button
-          type="button"
-          className="review-banner"
-          onClick={() => review.setOpen(true)}
-        >
-          <b>
-            {review.pending === 1
-              ? '1 compra nova do banco'
-              : `${review.pending} compras novas do banco`}
-          </b>
-          <span>Conferir</span>
-        </button>
-      )}
+      {review.pending > 0 &&
+        inMonths &&
+        (glass ? (
+          <section
+            className="glass wallet-pane look-tip one"
+            aria-label="Chegou do banco"
+          >
+            <Lens />
+            <p>
+              <b>{arrived}</b>
+              Falta dizer de quem é cada uma.
+            </p>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => review.setOpen(true)}
+            >
+              Conferir
+            </button>
+          </section>
+        ) : (
+          <button
+            type="button"
+            className="review-banner"
+            onClick={() => review.setOpen(true)}
+          >
+            <b>{arrived}</b>
+            <span>Conferir</span>
+          </button>
+        ))}
       {inMonths && <InvitationBanner />}
     </>
   )

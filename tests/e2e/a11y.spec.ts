@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { E2E } from './fixture'
+import { USED_BROWSER } from './looks'
 import { signedIn } from './session'
 
 // Automatic WCAG 2.1 AA check (contrast, names,
@@ -85,7 +86,7 @@ test('só com o teclado: pular pro conteúdo, lançar e fechar', async ({
 
 test('acessibilidade: login', async ({ browser }) => {
   const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
+    storageState: USED_BROWSER,
     colorScheme: test.info().project.use.colorScheme,
   })
   const page = await context.newPage()

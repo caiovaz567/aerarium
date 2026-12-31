@@ -96,6 +96,14 @@ const server = await createServer({
           children:
             "crypto.randomUUID ??= () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16))",
         },
+        // `?antes`: as a phone that used the app before the glass looks, to see
+        // what it finds on opening the new version.
+        {
+          tag: 'script',
+          injectTo: 'head-prepend',
+          children:
+            "if (location.search.includes('antes')) { localStorage.removeItem('aerarium.visual'); localStorage.setItem('aerarium.tema', localStorage.getItem('aerarium.tema') ?? 'system'); history.replaceState(null, '', location.pathname) }",
+        },
         // How smooth it scrolls on the phone itself: numbers only, written in
         // this terminal and nowhere else.
         {

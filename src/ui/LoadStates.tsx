@@ -2,7 +2,7 @@ import { EmptyState } from './EmptyState'
 
 export function Loading() {
   return (
-    <div aria-busy="true" aria-label="Carregando">
+    <div role="status" aria-busy="true" aria-label="Carregando">
       <div className="skel" />
       <div className="skel" />
     </div>

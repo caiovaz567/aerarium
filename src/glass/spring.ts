@@ -114,3 +114,29 @@ export function followHeight(node: HTMLElement | null) {
     running?.cancel()
   }
 }
+
+/**
+ * A block of the page goes away for good: it fades while what is below comes up
+ * into its place, then calls back.
+ */
+export function fold(node: HTMLElement | null, done: () => void) {
+  if (!node || still()) return done()
+  const height = node.offsetHeight
+  const gap = parseFloat(getComputedStyle(node.parentElement!).rowGap) || 0
+  wakeLens(600)
+  node.style.overflow = 'clip'
+  node
+    .animate(
+      [
+        { height: `${height}px`, opacity: 1 },
+        { opacity: 0, offset: 0.5 },
+        { height: 0, paddingBlock: 0, marginBlock: `0 -${gap}px`, opacity: 0 },
+      ],
+      {
+        duration: 420,
+        easing: 'cubic-bezier(0.45, 0, 0.15, 1)',
+        fill: 'forwards',
+      },
+    )
+    .finished.then(done, done)
+}

@@ -24,7 +24,14 @@ function RequireAuth() {
   const auth = useAuth()
   const location = useLocation()
   if (auth.status === 'loading')
-    return <div className="splash" aria-busy="true" aria-label="Carregando" />
+    return (
+      <div
+        className="splash"
+        role="status"
+        aria-busy="true"
+        aria-label="Carregando"
+      />
+    )
   if (auth.status === 'signed-out')
     return (
       <Navigate

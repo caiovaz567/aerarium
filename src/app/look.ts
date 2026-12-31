@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { readTheme } from './theme'
 
 /**
- * How the app looks, picked per device in Ajustes. "atual" is the app as it
- * always was; the glass ones open Meses as the wallet (features/carteira).
+ * How the app looks, picked per device in Ajustes. "atual" ("Antigo" on the
+ * screen) is the app as it was before; the glass ones open Meses as the wallet (features/carteira).
  */
 export type Look =
   'atual' | 'paisagem' | 'cristal' | 'grafite' | 'ambar' | 'cidade'
@@ -15,11 +15,10 @@ export const LOOKS: readonly {
   readonly name: string
   readonly detail: string
 }[] = [
-  { key: 'atual', name: 'Atual', detail: 'O app como sempre foi' },
   {
     key: 'paisagem',
     name: 'Paisagem',
-    detail: 'Colina e rio de dia, pôr do sol no escuro',
+    detail: 'Colina e rio, de dia e à luz da lua',
   },
   {
     key: 'cristal',
@@ -41,6 +40,7 @@ export const LOOKS: readonly {
     name: 'Cidade',
     detail: 'Prédios de dia, janelas acesas de noite',
   },
+  { key: 'atual', name: 'Antigo', detail: 'O app como era antes' },
 ]
 
 const KEY = 'aerarium.visual'
@@ -62,13 +62,15 @@ export function readLook(): Look {
   return 'atual'
 }
 
-/** What the app looks like to whoever opens it for the first time. */
+/** What the app looks like until the person picks another. */
 const FIRST_LOOK: Look = 'paisagem'
+/** Still to be told that the look is new (LookTip.tsx). */
+const TIP = 'aerarium.visual.dica'
 
 /**
- * Settled once, when the app opens. A device that already used the app stays as
- * it always was until the person picks another look; a new one starts in glass,
- * from the login on.
+ * Settled once, when the app opens: everybody starts in Paisagem, from the
+ * login on. A device that already used the app is also told about it, and that
+ * the old look is still there.
  */
 export function settleLook() {
   try {
@@ -76,9 +78,25 @@ export function settleLook() {
     const used = Object.keys(localStorage).some((key) =>
       /^(aerarium\.|sb-)/.test(key),
     )
-    localStorage.setItem(KEY, used ? 'atual' : FIRST_LOOK)
+    localStorage.setItem(KEY, FIRST_LOOK)
+    if (used) localStorage.setItem(TIP, '1')
   } catch {
-    /* private mode: the app as it always was */
+    /* private mode: the app as it was before */
+  }
+}
+
+export function hasLookTip() {
+  try {
+    return localStorage.getItem(TIP) !== null
+  } catch {
+    return false
+  }
+}
+export function dropLookTip() {
+  try {
+    localStorage.removeItem(TIP)
+  } catch {
+    /* private mode: there was none */
   }
 }
 
@@ -117,6 +135,8 @@ window.addEventListener(LOOK_EVENT, () => applyLook())
 
 export function saveLook(look: Look) {
   unsaved = null
+  // Whoever picks a look already knows there are others.
+  dropLookTip()
   try {
     localStorage.setItem(KEY, look)
   } catch {

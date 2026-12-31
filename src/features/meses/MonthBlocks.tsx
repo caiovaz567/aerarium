@@ -1,3 +1,4 @@
+import { useLook } from '../../app/look'
 import { useState } from 'react'
 import { CASH, isBankKey, paidFromName } from '../../domain/banks'
 import { BankLogo } from '../../ui/BankLogo'
@@ -104,6 +105,7 @@ export function CarryHintRow({
   readonly hint: CarryHint | null
   readonly onUse: (hint: CarryHint) => void
 }) {
+  const { glass } = useLook()
   // "Não usar" hides the hint until the month before closes with another value.
   const [kept, setKept] = useState(readKept)
   if (!carryHint || kept[carryHint.income.id] === carryHint.available)
@@ -117,6 +119,33 @@ export function CarryHintRow({
       /* private mode: hidden until the page reloads */
     }
   }
+  if (glass)
+    // Which of the two is right, each button with its own value.
+    return (
+      <section className="ask-tile" aria-label="Sobra do mês passado">
+        <p>
+          <b>{monthName(carryHint.previous)} mudou depois</b>
+          Agora sobra {formatMoney(carryHint.available)}, e aqui está{' '}
+          {formatMoney(carryHint.income.amount)}. Qual vale?
+        </p>
+        <div>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => keep(carryHint)}
+          >
+            Deixar {formatMoney(carryHint.income.amount)}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => onUseCarry(carryHint)}
+          >
+            Usar {formatMoney(carryHint.available)}
+          </button>
+        </div>
+      </section>
+    )
   return (
     <div className="hint">
       <span>

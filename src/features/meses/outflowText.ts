@@ -16,20 +16,28 @@ export function isFreshFromBank(
   )
 }
 
-/** What each piece is called in the list, and where it comes from. */
+/**
+ * What each piece is called in the list, and where it comes from. `kind` is
+ * the same without the card, for where the card is shown by its logo.
+ */
 export function describeOutflow(finance: Finance, item: OutflowItem) {
   const card = finance.cards.find((row) => row.id === item.cardId)
   const onCard = card ? card.name : 'Fora do cartão'
   switch (item.source) {
     case 'bill': {
       const bill = finance.bills.find((row) => row.id === item.id)
-      return { title: bill?.description ?? 'Conta', detail: 'Conta' }
+      return {
+        title: bill?.description ?? 'Conta',
+        detail: 'Conta',
+        kind: 'conta',
+      }
     }
     case 'expense': {
       const expense = finance.expenses.find((row) => row.id === item.id)
       return {
         title: expense?.description ?? 'Gasto',
         detail: onCard,
+        kind: null,
         fresh: isFreshFromBank(expense),
         note: expense?.note ?? null,
       }
@@ -39,6 +47,7 @@ export function describeOutflow(finance: Finance, item: OutflowItem) {
       return {
         title: plan?.description ?? 'Parcela',
         detail: `parcela ${item.number}/${plan?.totalInstallments} · ${onCard}`,
+        kind: `parcela ${item.number}/${plan?.totalInstallments}`,
       }
     }
     case 'subscription': {
@@ -48,12 +57,14 @@ export function describeOutflow(finance: Finance, item: OutflowItem) {
       return {
         title: subscription?.name ?? 'Assinatura',
         detail: `assinatura · ${onCard}`,
+        kind: 'assinatura',
       }
     }
     case 'other':
       return {
         title: `Fatura ${card?.name ?? ''}`.trim(),
         detail: 'sem detalhe',
+        kind: 'sem detalhe',
       }
   }
 }

@@ -19,23 +19,19 @@ import { CardChartBlock } from '../cartoes/CardChartBlock'
 import { InvoiceStatementModal } from '../cartoes/InvoiceStatementModal'
 import { OtherModal } from '../cartoes/OtherModal'
 import { useEditor } from '../editar/editorContext'
+import { CategoryBadge } from '../../ui/CategoryBadge'
 import { useToast } from '../../ui/toastContext'
 import { describeOutflow } from '../meses/outflowText'
 import { BankCard, Line, Section } from './parts'
 import { itemDay, personCards, type WalletItem } from './walletView'
 
-const TABS = [
+/** What an invoice is made of, in the order it is listed. */
+const KINDS = [
   ['compras', 'Compras'],
   ['parcelas', 'Parcelas'],
   ['assinaturas', 'Assinaturas'],
-  ['historico', 'Histórico'],
 ] as const
-type Tab = (typeof TABS)[number][0]
-const NOTHING = {
-  compras: 'Nenhuma compra',
-  parcelas: 'Nenhuma parcela',
-  assinaturas: 'Nenhuma assinatura',
-} as const
+type Kind = (typeof KINDS)[number][0]
 
 /** Whose part of the invoice is listed: the owner's or a person's key. */
 const ME = 'me'
@@ -51,9 +47,9 @@ interface Entry {
 }
 
 /**
- * One card's month in the wallet. Two choices sort everything: whose part
- * (the owner's or each person's) and what kind (purchases by category,
- * installments, subscriptions, or the months before and after).
+ * One card's month in the wallet: whose part (the owner's or each person's) and
+ * everything in it, one kind after the other, or the months before and after.
+ * The total of each kind is on top, and picking one leaves only that.
  */
 export function CardPage({
   card,
@@ -80,7 +76,8 @@ export function CardPage({
   const run = useFinanceOp()
   const toast = useToast()
   const [picked, setPicked] = useState<string>(ME)
-  const [asked, setAsked] = useState<Tab | null>(null)
+  const [history, setHistory] = useState(false)
+  const [asked, setAsked] = useState<Kind | null>(null)
   const [dialog, setDialog] = useState<
     'bank' | 'other' | 'total' | 'statement' | null
   >(null)
@@ -149,55 +146,53 @@ export function CardPage({
           },
         ]
       : []
-  const entries: Record<Exclude<Tab, 'historico'>, readonly Entry[]> = who ===
-  ME
-    ? {
-        compras: purchaseDays(card.id, month, finance)
-          .flatMap((day) => day.items)
-          .filter(isOwners)
-          .map((item) => ({
-            key: item.id,
-            name: item.description,
-            detail: [shortDate(item.spentOn), item.note]
-              .filter(Boolean)
-              .join(' · '),
-            amount: item.amount,
-            categoryId: item.categoryId ?? null,
-            onOpen: () => onExpense(item),
-          })),
-        parcelas: finance.plans
-          .filter((plan) => plan.cardId === card.id && isOwners(plan))
-          .flatMap((plan) => planLine(plan, month, finance) ?? [])
-          .map((line) => ({
-            key: line.plan.id,
-            name: line.plan.description,
-            detail: `parcela ${line.number} de ${line.totalInstallments}`,
-            amount: line.amount,
-            categoryId: line.plan.categoryId ?? null,
-            onOpen: () => editor.plan(line.plan.id),
-          })),
-        assinaturas: finance.subscriptions
-          .filter((item) => item.cardId === card.id && chargedIn(item, month))
-          .map((item) => ({
-            key: item.id,
-            name: item.name,
-            detail: `dia ${item.chargeDay}`,
-            amount: item.amount,
-            categoryId: item.categoryId ?? null,
-            onOpen: () => editor.subscription(item.id),
-          })),
-      }
-    : theirs(who)
-  const purchases = [...entries.compras, ...rest]
-  const tab: Tab =
-    asked ??
-    (purchases.some((item) => item.amount > 0)
-      ? 'compras'
-      : entries.parcelas.length
-        ? 'parcelas'
-        : entries.assinaturas.length
-          ? 'assinaturas'
-          : 'compras')
+  const entries: Record<Kind, readonly Entry[]> =
+    who === ME
+      ? {
+          compras: purchaseDays(card.id, month, finance)
+            .flatMap((day) => day.items)
+            .filter(isOwners)
+            .map((item) => ({
+              key: item.id,
+              name: item.description,
+              detail: [shortDate(item.spentOn), item.note]
+                .filter(Boolean)
+                .join(' · '),
+              amount: item.amount,
+              categoryId: item.categoryId ?? null,
+              onOpen: () => onExpense(item),
+            })),
+          parcelas: finance.plans
+            .filter((plan) => plan.cardId === card.id && isOwners(plan))
+            .flatMap((plan) => planLine(plan, month, finance) ?? [])
+            .map((line) => ({
+              key: line.plan.id,
+              name: line.plan.description,
+              detail: `parcela ${line.number} de ${line.totalInstallments}`,
+              amount: line.amount,
+              categoryId: line.plan.categoryId ?? null,
+              onOpen: () => editor.plan(line.plan.id),
+            })),
+          assinaturas: finance.subscriptions
+            .filter((item) => item.cardId === card.id && chargedIn(item, month))
+            .map((item) => ({
+              key: item.id,
+              name: item.name,
+              detail: `dia ${item.chargeDay}`,
+              amount: item.amount,
+              categoryId: item.categoryId ?? null,
+              onOpen: () => editor.subscription(item.id),
+            })),
+        }
+      : theirs(who)
+  const kinds = KINDS.map(([key, name]) => {
+    const items =
+      key === 'compras' ? [...entries.compras, ...rest] : entries[key]
+    return { key, name, items, total: total(items) }
+  }).filter((kind) => kind.items.length)
+  // The kind picked may have left the invoice, or this person has none of it.
+  const only =
+    kinds.length > 1 ? kinds.find((kind) => kind.key === asked) : null
   const editsBank = Boolean(
     invoice && other && bankFillsOther(invoice.month, finance),
   )
@@ -342,23 +337,23 @@ export function CardPage({
         </div>
       </div>
       <div className="split-main">
-        <div
-          className="segmented invoice-tabs"
-          role="group"
-          aria-label="O que tem na fatura"
-        >
-          {TABS.map(([key, name]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={tab === key}
-              onClick={() => setAsked(key)}
-            >
-              {name}
-            </button>
-          ))}
+        <div className="segmented" role="group" aria-label="O que ver">
+          <button
+            type="button"
+            aria-pressed={!history}
+            onClick={() => setHistory(false)}
+          >
+            Fatura
+          </button>
+          <button
+            type="button"
+            aria-pressed={history}
+            onClick={() => setHistory(true)}
+          >
+            Histórico
+          </button>
         </div>
-        {tab === 'historico' ? (
+        {history ? (
           <CardChartBlock
             card={card}
             finance={finance}
@@ -374,13 +369,53 @@ export function CardPage({
             }
           />
         ) : (
-          <Entries
-            key={`${who}-${tab}`}
-            finance={finance}
-            entries={tab === 'compras' ? purchases : entries[tab]}
-            byCategory={tab === 'compras'}
-            empty={`${NOTHING[tab]} ${person ? `de ${person.name} ` : ''}nessa fatura.`}
-          />
+          <>
+            {kinds.length > 1 && (
+              <div
+                className="invoice-kinds"
+                role="group"
+                aria-label="O que tem na fatura"
+              >
+                {kinds.map((kind) => (
+                  <button
+                    key={kind.key}
+                    type="button"
+                    aria-pressed={only?.key === kind.key}
+                    onClick={() =>
+                      setAsked(only?.key === kind.key ? null : kind.key)
+                    }
+                  >
+                    {kind.name}
+                    <b>{formatMoney(kind.total)}</b>
+                  </button>
+                ))}
+              </div>
+            )}
+            {!kinds.length && (
+              <p className="page-note">
+                Nada {person ? `de ${person.name} ` : ''}nessa fatura.
+              </p>
+            )}
+            {(only ? [only] : kinds).map((kind) => (
+              <section
+                key={kind.key}
+                className="invoice-kind"
+                aria-label={kind.name}
+              >
+                {/* Alone, or picked above, its name is already there. */}
+                {!only && kinds.length > 1 && (
+                  <h3>
+                    {kind.name} <span>{formatMoney(kind.total)}</span>
+                  </h3>
+                )}
+                <Entries
+                  finance={finance}
+                  entries={kind.items}
+                  byCategory={kind.key === 'compras'}
+                />
+              </section>
+            ))}
+          </>
         )}
       </div>
       {dialog === 'statement' && invoice && (
@@ -417,19 +452,19 @@ export function CardPage({
   )
 }
 
-/** The lines of a tab, with their total; purchases go under their category. */
+const total = (list: readonly Entry[]) =>
+  sumMoney(list.map((item) => item.amount))
+
+/** The lines of a kind; purchases go under their category. */
 function Entries({
   finance,
   entries,
   byCategory,
-  empty,
 }: {
   readonly finance: Finance
   readonly entries: readonly Entry[]
   readonly byCategory: boolean
-  readonly empty: string
 }) {
-  if (!entries.length) return <p className="page-note">{empty}</p>
   const line = (item: Entry) => (
     <Line
       key={item.key}
@@ -439,54 +474,36 @@ function Entries({
       onOpen={item.onOpen}
     />
   )
-  const total = (list: readonly Entry[]) =>
-    sumMoney(list.map((item) => item.amount))
-  if (!byCategory)
-    return (
-      <Section
-        {...(entries.length > 1
-          ? { title: 'Total', end: formatMoney(total(entries)) }
-          : {})}
-      >
-        {entries.map(line)}
-      </Section>
-    )
+  if (!byCategory) return <Section>{entries.map(line)}</Section>
   const known = finance.categories
     .map((category) => ({
-      key: category.id,
-      name: category.name,
-      color: category.color,
+      category,
       items: entries.filter((item) => item.categoryId === category.id),
     }))
     .filter((group) => group.items.length)
     .sort((a, b) => total(b.items) - total(a.items))
   const loose = entries.filter(
-    (item) => !known.some((group) => group.key === item.categoryId),
+    (item) => !known.some((group) => group.category.id === item.categoryId),
   )
+  // One purchase alone already says its value.
+  const end = (items: readonly Entry[]) =>
+    items.length > 1 ? formatMoney(total(items)) : undefined
   return (
     <>
-      {known.map((group) => (
+      {known.map(({ category, items }) => (
         <Section
-          key={group.key}
-          title={group.name}
-          color={group.color}
-          // One purchase alone already says it.
-          end={
-            group.items.length > 1 ? formatMoney(total(group.items)) : undefined
-          }
+          key={category.id}
+          title={category.name}
+          mark={<CategoryBadge category={category} shape="round" />}
+          end={end(items)}
         >
-          {group.items.map(line)}
+          {items.map(line)}
         </Section>
       ))}
       <Section
-        title={
-          known.length
-            ? 'Sem categoria'
-            : loose.length > 1
-              ? 'Total'
-              : undefined
-        }
-        end={loose.length > 1 ? formatMoney(total(loose)) : undefined}
+        title={known.length ? 'Sem categoria' : undefined}
+        mark={<CategoryBadge category={null} shape="round" />}
+        end={end(loose)}
       >
         {loose.map(line)}
       </Section>

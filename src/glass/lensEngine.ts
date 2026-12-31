@@ -39,7 +39,8 @@ const SKY_TINT: Partial<Record<Scene, Rgba>> = {
 /** Color the glass gives to what is behind it, and how much: only a touch. */
 const TINT: Record<Scene, Rgba> = {
   'paisagem-light': [0.01, 0.07, 0.11, 0.47],
-  'paisagem-dark': [0.03, 0.02, 0.05, 0.3],
+  // The same place at night: glass a little lighter than so dark a sky.
+  'paisagem-dark': [0.1, 0.17, 0.3, 0.32],
   'cristal-light': [1, 1, 1, 0.2],
   'cristal-dark': [0.01, 0.025, 0.07, 0.28],
   'grafite-light': [1, 1, 1, 0.38],

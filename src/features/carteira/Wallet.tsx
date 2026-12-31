@@ -40,6 +40,7 @@ import { usePlanActions } from '../cartao/planActions'
 import { SubscriptionsPage } from '../assinaturas/SubscriptionsPage'
 import { SharedOwed } from '../compartilhado/SharedOwed'
 import { WalletTop } from './WalletTop'
+import { LookTip } from '../../app/LookTip'
 import { useEditor } from '../editar/editorContext'
 import { CarryHintRow } from '../meses/MonthBlocks'
 import { MonthNav } from '../meses/MonthNav'
@@ -182,12 +183,8 @@ export function Wallet({
     .filter((item) => item.active)
     .sort((a, b) => a.chargeDay - b.chargeDay)
   const monthly = sumMoney(active.map((item) => item.amount))
-  // The biggest invoice on top; the paid ones close the stack.
-  const byTotal = [...view.cards].sort((a, b) => b.total - a.total)
-  const stacked = [
-    ...byTotal.filter((item) => !item.invoice.paid),
-    ...byTotal.filter((item) => item.invoice.paid),
-  ]
+  // The biggest invoice on top; paying one never takes it from its place.
+  const stacked = [...view.cards].sort((a, b) => b.total - a.total)
   // A new card has no invoice yet: it is still there, to open and to edit.
   const idle = finance.cards.filter(
     (card) => !view.cards.some((item) => item.card.id === card.id),
@@ -522,6 +519,8 @@ export function Wallet({
   const top = (
     <>
       <WalletTop onSettings={close} />
+      <LookTip />
+      <InvitationBanner />
       <div className="wallet-top">{monthNav}</div>
     </>
   )
@@ -698,14 +697,12 @@ export function Wallet({
           onOpen={() => setStack([{ at: 'gastos' }])}
         />
       </section>
-
-      <InvitationBanner />
     </>
   )
   return (
     <div className={wide ? 'desk' : 'wallet-home'} ref={home}>
       <h2 className="visually-hidden">Carteira</h2>
-      {!wide && top}
+      {wide ? <LookTip /> : top}
       {wide ? (
         <Desk
           finance={finance}

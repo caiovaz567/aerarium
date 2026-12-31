@@ -29,12 +29,14 @@ export function BlockLens() {
 
 function Piece({ tint }: { readonly tint?: string | undefined }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const colored = tint !== undefined
   useEffect(() => {
     const node = canvas.current!
-    // A block inside a dialog (the chart of an invoice) has no glass of its own.
-    if (node.parentElement?.parentElement?.closest('.modal')) return
+    // A block inside a dialog (the chart of an invoice) has no glass of its
+    // own. A bank card does: its color tells it from the dialog's glass.
+    if (!colored && node.parentElement?.parentElement?.closest('.modal')) return
     return addPiece(node)
-  }, [])
+  }, [colored])
   useEffect(() => wakeLens(), [tint])
   return (
     <canvas ref={canvas} className="lens" data-tint={tint} aria-hidden="true" />

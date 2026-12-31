@@ -8,6 +8,7 @@ import {
   buildTimeline,
   dayLabel,
   instantToSaoPaulo,
+  latestOutflows,
   categoryChanges,
   matchesFilter,
   monthTimeline,
@@ -258,5 +259,17 @@ describe('ordem dentro do dia', () => {
       'd',
       'a',
     ])
+  })
+})
+
+describe('últimas compras', () => {
+  it('junta os meses, do dia mais novo pro mais velho, sem o que não tem dia', () => {
+    const days = latestOutflows([aug, sep], september())
+    const dates = days.map((day) => day.day)
+    expect(dates).toEqual([...dates].sort().reverse())
+    const ids = days.flatMap((day) => day.items.map((item) => item.id))
+    expect(ids.some((id) => id.includes('uber'))).toBe(true)
+    expect(ids.some((id) => id.includes('sem-dia'))).toBe(false)
+    expect(latestOutflows([], september())).toEqual([])
   })
 })

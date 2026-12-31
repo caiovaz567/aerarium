@@ -16,6 +16,7 @@ import { CardIcon, ChevronDownIcon } from '../../ui/icons'
 import { categoryName, percent } from './categoryName'
 import { GlassRing } from './GlassRing'
 import { describeOutflow } from './outflowText'
+import { Payment } from './Payment'
 import { SpendingDonut } from './SpendingDonut'
 
 /**
@@ -151,13 +152,19 @@ export function SpendingList({
                           <button type="button" onClick={() => onOpen(item)}>
                             {text.title}
                             <small>
-                              {['note' in text && text.note, text.detail]
+                              {[
+                                'note' in text && text.note,
+                                glass ? text.kind : text.detail,
+                              ]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </small>
                           </button>
                           <span className="value">
                             {formatMoney(item.amount)}
+                            {glass && item.source !== 'other' && (
+                              <Payment finance={finance} item={item} />
+                            )}
                           </span>
                         </li>
                       )

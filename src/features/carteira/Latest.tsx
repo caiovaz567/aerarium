@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Finance } from '../../data/finance'
 import { today } from '../../data/useFinance'
-import { CASH, isBankKey, paidFromName } from '../../domain/banks'
 import { normalizeText, type OutflowItem } from '../../domain/categories'
 import { formatMoney } from '../../domain/money'
 import {
@@ -10,11 +9,10 @@ import {
   timeLabel,
   type TimedItem,
 } from '../../domain/timeline'
-import { BankLogo } from '../../ui/BankLogo'
-import { CardArt } from '../../ui/CardArt'
 import { CategoryBadge } from '../../ui/CategoryBadge'
-import { WalletIcon } from '../../ui/icons'
 import { describeOutflow } from '../meses/outflowText'
+import { Payment } from '../meses/Payment'
+import { paymentOf } from '../meses/paymentOf'
 
 const PAGE = 60
 
@@ -27,46 +25,6 @@ function useLatest(finance: Finance) {
     ])
     return latestOutflows([...months], finance)
   }, [finance])
-}
-
-/** How it was paid: the card, a bank account (Pix or debit) or cash. */
-function paymentOf(finance: Finance, item: OutflowItem) {
-  const card = finance.cards.find((row) => row.id === item.cardId)
-  if (card)
-    return {
-      name: card.name,
-      bank: '',
-      logo: <CardArt card={card} size="xs" />,
-    }
-  const from = finance.bills.find((row) => row.id === item.id)?.paidFrom
-  if (isBankKey(from))
-    return {
-      name: 'Pix ou débito',
-      bank: paidFromName(from) ?? '',
-      logo: <BankLogo bank={from} />,
-    }
-  return {
-    name: from === CASH ? 'Dinheiro' : 'Sem cartão',
-    bank: '',
-    logo: <WalletIcon />,
-  }
-}
-
-function Payment({
-  finance,
-  item,
-}: {
-  readonly finance: Finance
-  readonly item: OutflowItem
-}) {
-  const { name, bank, logo } = paymentOf(finance, item)
-  return (
-    <span className="latest-pay">
-      {logo}
-      {name}
-      {bank && <span className="visually-hidden"> {bank}</span>}
-    </span>
-  )
 }
 
 function LatestRow({

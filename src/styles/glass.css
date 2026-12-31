@@ -86,11 +86,11 @@
   --on-scene: var(--ink);
   --on-scene-pos: var(--pos);
   --scene-veil: linear-gradient(transparent, transparent);
-  --solid: #211e2a;
-  --glass: rgb(8 5 13 / 30%);
-  --accent: #ffd0a3;
-  --accent-ink: #2a1405;
-  --go: linear-gradient(180deg, #c04c17, #a03a0a);
+  --solid: #0d1a30;
+  --glass: rgb(17 30 54 / 52%);
+  --accent: #a9d6ff;
+  --accent-ink: #06203f;
+  --go: linear-gradient(180deg, #2467d6, #174fb8);
 }
 :root[data-look='grafite'] {
   --glass-filter: blur(12px) saturate(1.2) brightness(1.2);
@@ -327,8 +327,8 @@
   --edge-low: rgb(48 86 17);
 }
 :root[data-look='paisagem'][data-shade='dark'] {
-  --edge-top: rgb(23 9 32);
-  --edge-low: rgb(12 6 15);
+  --edge-top: rgb(2 14 34);
+  --edge-low: rgb(9 30 10);
 }
 :root[data-look='cristal'][data-shade='light'] {
   --edge-top: rgb(213 228 244);

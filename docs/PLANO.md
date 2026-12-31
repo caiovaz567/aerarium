@@ -14,7 +14,7 @@ Com o Open Finance, o uso principal deixa de ser **lançar** e passa a ser **rev
 - [x] Banco (Pluggy) no MCP: `status_pluggy`, `fatura_banco` e `sincronizar_pluggy`, com testes locais em 25/12/2026, branch `feat/mcp-pluggy`.
 - [x] Dono testou o banco no MCP no desenvolvimento e aprovou. Publicado em 25/12/2026.
 - [x] Dono testou `criar_mes`, `criar_parcelado`, `converter_em_parcelado` e editar ou remover parcelado no desenvolvimento e aprovou. Publicado em 25/12/2026.
-- [ ] Dono testa os visuais de vidro e a Carteira no local (`npm run local`, Ajustes → Visual) e num iPhone de verdade. Feito em 30/12/2026, branch `feat/carteira-visuais`, ainda não publicado. O padrão segue sendo o Atual.
+- [x] Visuais de vidro e Carteira testados pelo dono no iPhone, com os dados dele no desenvolvimento, e publicados em 31/12/2026. Paisagem é o padrão pra todos, com uma dica pra quem já usava.
 - [ ] Dono confere Acesso por IA localmente. Validar na nuvem de desenvolvimento quando estiver disponível e aprovar a publicação conforme [guia MCP](MCP.md).
 
 - [x] Dono roda no desenvolvimento: `npm run supabase -- db push` (migration `20260928000100_expense_note.sql`) e `npm run db:test`. Depois: `npm run e2e`. (29/09/2026)

@@ -25,6 +25,7 @@ import { SharedEntry } from '../compartilhado/SharedEntry'
 import { SharedOwed } from '../compartilhado/SharedOwed'
 import { InvitationBanner } from '../pessoas/InvitationBanner'
 import { WalletTop } from '../carteira/WalletTop'
+import { LookTip } from '../../app/LookTip'
 import { Lens } from '../../glass/Lens'
 import { LoadError, Loading } from '../../ui/LoadStates'
 import { useToast } from '../../ui/toastContext'
@@ -153,6 +154,7 @@ export function MonthsPage({
       <div className={wide ? 'desk desk-start' : 'wallet-home'}>
         <h2 className="visually-hidden">Carteira</h2>
         {!wide && <WalletTop />}
+        <LookTip />
         {!wide && <InvitationBanner />}
         <SharedOwed />
         <section className="glass wallet-pane wallet-start">

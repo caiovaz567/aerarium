@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { Finance, PlanRow } from '../../data/finance'
-import { cardColor } from '../../domain/cardColor'
+import type { Card, Finance, PlanRow } from '../../data/finance'
 import { cents, formatMoney, sumMoney } from '../../domain/money'
 import { addMonths, monthShort, type Month } from '../../domain/months'
 import { isOwners, OTHER } from '../../domain/people'
@@ -8,6 +7,8 @@ import { AddButton } from '../../ui/controls'
 import { cardsView, shortDate, type PlanLine } from '../cartao/cardView'
 import { BigMoney } from './BigMoney'
 import { ownPlans } from './walletView'
+import { CardArt } from '../../ui/CardArt'
+import { OnCard } from '../meses/Payment'
 import { Line, Section } from './parts'
 
 /** "5 de 10", in the square that leads the line. */
@@ -48,7 +49,7 @@ export function PlansPage({
   const [settled, setSettled] = useState(false)
   const view = cardsView(finance, month)
   const { lines: mine, total, left } = ownPlans(finance, month)
-  const row = (line: PlanLine, card?: string) => (
+  const row = (line: PlanLine, on?: Card | 'loose') => (
     <Line
       key={line.plan.id}
       mark={<InstallmentMark line={line} />}
@@ -57,11 +58,12 @@ export function PlansPage({
         line.number === line.totalInstallments
           ? 'última'
           : `até ${monthShort(addMonths(month, line.totalInstallments - line.number))}`,
-        card,
+        on === 'loose' && 'fora dos cartões',
       ]
         .filter(Boolean)
         .join(' · ')}
       value={formatMoney(line.amount)}
+      under={on && on !== 'loose' && <OnCard card={on} />}
       onOpen={() => onOpen(line.plan)}
       onDelete={onDelete && (() => onDelete(line.plan))}
     />
@@ -71,11 +73,11 @@ export function PlansPage({
     ...view.blocks.flatMap((block) =>
       block.plans
         .filter((line) => isTheirs(line.plan))
-        .map((line) => row(line, block.card.name)),
+        .map((line) => row(line, block.card)),
     ),
     ...view.loose
       .filter((line) => isTheirs(line.plan))
-      .map((line) => row(line, 'fora dos cartões')),
+      .map((line) => row(line, 'loose')),
   ]
   const people = [
     ...(finance.otherPerson
@@ -109,7 +111,7 @@ export function PlansPage({
           <Section
             key={card.id}
             title={card.name}
-            color={cardColor(card)}
+            mark={<CardArt card={card} size="xs" />}
             end={
               lines.length > 1
                 ? formatMoney(sumMoney(lines.map((line) => line.amount)))
@@ -135,11 +137,11 @@ export function PlansPage({
               detail={[
                 settledOn ? `quitada em ${shortDate(settledOn)}` : 'quitada',
                 `${paidCount} de ${paidCount}`,
-                card?.name,
               ]
                 .filter(Boolean)
                 .join(' · ')}
               value={formatMoney(plan.installmentAmount)}
+              under={card && <OnCard card={card} />}
               onOpen={() => onOpen(plan)}
             />
           ))}

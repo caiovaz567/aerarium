@@ -1,6 +1,7 @@
 import { useLook } from '../../app/look'
 import { BigMoney } from '../carteira/BigMoney'
 import { Line, Section } from '../carteira/parts'
+import { OnCard } from '../meses/Payment'
 import { PageColumns } from '../../ui/PageColumns'
 import { editOps } from '../../data/editOps'
 import type { SubscriptionRow } from '../../data/finance'
@@ -32,8 +33,9 @@ export function SubscriptionsPage() {
     item.startedOn && item.startedOn > today()
       ? `começa em ${dateBR(item.startedOn)}`
       : null
-  const cardName = (item: SubscriptionRow) =>
-    finance.cards.find((card) => card.id === item.cardId)?.name
+  const cardOf = (item: SubscriptionRow) =>
+    finance.cards.find((card) => card.id === item.cardId)
+  const cardName = (item: SubscriptionRow) => cardOf(item)?.name
 
   const remove = (item: SubscriptionRow) => {
     run(editOps.removeSubscription(item))
@@ -52,26 +54,29 @@ export function SubscriptionsPage() {
           <p>{formatMoney(cents(total * 12))} por ano</p>
         </div>
         <Section>
-          {list.map((item) => (
-            <Line
-              key={item.id}
-              mark={
-                <>
-                  <small>dia</small>
-                  <b>{item.chargeDay}</b>
-                </>
-              }
-              name={item.name}
-              detail={
-                [starts(item), cardName(item), item.note]
-                  .filter(Boolean)
-                  .join(' · ') || undefined
-              }
-              value={formatMoney(item.amount)}
-              onOpen={() => editor.subscription(item.id)}
-              onDelete={() => remove(item)}
-            />
-          ))}
+          {list.map((item) => {
+            const card = cardOf(item)
+            return (
+              <Line
+                key={item.id}
+                mark={
+                  <>
+                    <small>dia</small>
+                    <b>{item.chargeDay}</b>
+                  </>
+                }
+                name={item.name}
+                detail={
+                  [starts(item), item.note].filter(Boolean).join(' · ') ||
+                  undefined
+                }
+                value={formatMoney(item.amount)}
+                under={card && <OnCard card={card} />}
+                onOpen={() => editor.subscription(item.id)}
+                onDelete={() => remove(item)}
+              />
+            )
+          })}
         </Section>
         {!list.length && <p className="page-note">Nenhuma assinatura ainda.</p>}
         <AddButton onClick={() => editor.subscription(null)}>

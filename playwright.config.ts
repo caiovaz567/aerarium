@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { existsSync } from 'node:fs'
+import { USED_BROWSER } from './tests/e2e/looks'
 
 // E2E_EMAIL and E2E_PASSWORD come from .env.local (npm run e2e:user).
 if (existsSync('.env.local')) process.loadEnvFile('.env.local')
@@ -19,6 +20,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://127.0.0.1:5173',
+    storageState: USED_BROWSER,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -71,6 +73,7 @@ export default defineConfig({
     {
       // Changes data, so it runs alone after the layout checks.
       name: 'fluxo',
+      workers: 1,
       testMatch: FLOW,
       dependencies: [
         'iphone-light',

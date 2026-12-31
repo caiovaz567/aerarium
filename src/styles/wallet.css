@@ -115,9 +115,6 @@
 [data-scene='paisagem'] > .look-phone {
   --button: #2b62d9;
 }
-[data-scene='paisagem'] > .look-phone[data-shade='dark'] {
-  --button: #c9551c;
-}
 [data-scene='cristal'] > .look-phone {
   --button: #1c55b8;
 }
@@ -584,10 +581,6 @@ button.bank-card:active {
 .invoice-who > div [aria-pressed='true'] {
   background: var(--pill);
   box-shadow: inset 0 0 0 1.5px var(--ink);
-}
-.invoice-tabs.segmented button {
-  padding-inline: 4px;
-  font-size: 14px;
 }
 /* One person, card by card */
 .person-card + .person-card {
@@ -1834,7 +1827,7 @@ button.bank-card:active {
   position: sticky;
 }
 .desk-page :not([data-lens]) > .lens,
-.modal :not(.modal) > .lens {
+.modal :not(.modal, .bank-card) > .lens {
   visibility: hidden;
 }
 
@@ -1846,11 +1839,13 @@ button.bank-card:active {
   margin-left: 8px;
 }
 
-/* The dot stays by the category's name; only a total goes to the far end */
-.lines > h3:has(> i) {
+/* The icon stays by the name; only a total goes to the far end */
+.lines > h3:has(> :is(.cat-badge, .card-art, .bank-logo)) {
   justify-content: flex-start;
+  gap: 9px;
+  align-items: center;
 }
-.lines > h3:has(> i) > span {
+.lines > h3:has(> :is(.cat-badge, .card-art, .bank-logo)) > span {
   margin-left: auto;
 }
 
@@ -2200,6 +2195,9 @@ button.bank-card:active {
   background: none;
   box-shadow: 0 -10px 24px -12px rgb(0 5 18 / 50%);
 }
+.bank-card.big[data-lens] {
+  box-shadow: 0 18px 30px -18px rgb(0 5 18 / 60%);
+}
 .desk-card[data-lens] {
   background: none;
   box-shadow: 0 20px 34px -20px rgb(0 5 18 / 70%);
@@ -2207,8 +2205,8 @@ button.bank-card:active {
 .desk-card.paid[data-lens] > button:not(.check) {
   background: rgb(10 16 24 / 40%);
 }
-/* In its dialog it lies on that glass: see-through, never a lens on a lens */
-.bank-card.big {
+/* In its dialog, until its lens is drawn (or where there is none) */
+.bank-card.big:not([data-lens]) {
   background:
     linear-gradient(160deg, rgb(255 255 255 / 20%), transparent 42%),
     linear-gradient(transparent 70%, rgb(255 255 255 / 7%)),
@@ -2219,7 +2217,7 @@ button.bank-card:active {
     0 18px 30px -18px rgb(0 5 18 / 60%);
 }
 [data-shade='light']:not([data-look='paisagem'], [data-look='cidade'])
-  .bank-card.big {
+  .bank-card.big:not([data-lens]) {
   background:
     linear-gradient(160deg, rgb(255 255 255 / 20%), transparent 42%), var(--cc);
 }
@@ -3622,4 +3620,212 @@ a.row-button {
   -webkit-backdrop-filter: var(--glass-filter);
   box-shadow: inset 0 0 0 1px var(--rim);
   color: var(--ink);
+}
+
+/* Told once to whoever already used the app: this look is new */
+.look-tip {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 18px;
+}
+.look-tip p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.look-tip b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+.look-tip > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.look-tip .btn {
+  margin: 0;
+}
+@media (min-width: 1100px) {
+  .look-tip {
+    grid-template-columns: 1fr minmax(0, 320px);
+    align-items: center;
+  }
+}
+
+/* In a category, each purchase has its card under the value too */
+[data-look] .spending-items .value {
+  display: grid;
+  gap: 5px;
+  justify-items: end;
+}
+[data-look] .spending-items small:empty {
+  display: none;
+}
+/* The cards to pick from start where the lists do, and slide to the edge */
+[data-look] .modal .card-filter {
+  margin-inline: -20px;
+  padding-inline: 20px;
+  scroll-padding-inline: 20px;
+}
+
+/*
+ * What an invoice is made of: the three totals side by side, and under them
+ * everything, one kind after the other. Picking a total leaves only that kind.
+ */
+.invoice-kinds {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.invoice-kinds button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 60px;
+  padding: 9px 4px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--tile);
+  color: var(--ink);
+  font-size: 13.5px;
+  text-align: center;
+}
+.invoice-kinds b {
+  display: block;
+  margin-top: 2px;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.invoice-kinds [aria-pressed='true'] {
+  background: var(--pill);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.invoice-kind > h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 22px 0 2px;
+  padding: 0 4px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.invoice-kind > h3 + .lines:not(:has(> h3)) {
+  margin-top: 10px;
+}
+.lines > h3 > :is(.cat-badge.round, .card-art, .bank-logo) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+.lines > h3 > .cat-badge.round svg {
+  width: 14px;
+  height: 14px;
+}
+/* The list keeps its distance from what is picked above it */
+:is(.segmented, .invoice-kinds) + .invoice-kind > .lines:first-child {
+  margin-top: 12px;
+}
+
+/* A question about what is in the list above: a block like it, two answers */
+.ask-tile {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0 4px;
+  padding: 15px 16px 16px;
+  border-radius: 20px;
+  background: var(--tile);
+}
+.ask-tile p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.ask-tile b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.ask-tile > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ask-tile .btn {
+  min-width: 0;
+  margin: 0;
+  padding-inline: 6px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+/* A long card name gives way before the purchase's own name does */
+.latest-pay > span:last-child {
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The words of the second tap need two lines in half the width */
+.look-tip .btn.armed {
+  padding-inline: 8px;
+  font-size: 13.5px;
+  line-height: 1.15;
+  white-space: normal;
+}
+/* With the question in it, the pane takes the height it needs */
+.desk-part:has(> .ask-tile) {
+  flex: none;
+  padding-block: 4px 14px;
+}
+.desk-part > .ask-tile {
+  display: grid;
+  min-height: 0;
+  margin: 0;
+}
+@media (min-width: 1100px) {
+  .look-tip.one {
+    grid-template-columns: 1fr 155px;
+  }
+}
+/* "Chegou do banco": each day is a block, like every list in a dialog */
+[data-look] .review-day h4 {
+  margin: 0;
+  padding: 14px 4px 8px;
+  border: 0;
+}
+[data-look] .review-day ul {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tile);
+}
+[data-look] .review-row {
+  padding: 13px 14px 14px;
+  border: 0;
+}
+[data-look] .review-row + .review-row {
+  border-top: 1px solid var(--line);
+}
+[data-look] .review-same .btn {
+  min-height: 42px;
+}
+/* The mine or theirs switch takes the row, big enough for a thumb */
+[data-look] .review-row .segmented.who {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  margin-top: 10px;
+}
+/* Notices of a computer, one under the other above the month */
+.desk-page > .look-tip {
+  margin-bottom: 16px;
 }

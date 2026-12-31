@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLook } from '../../app/look'
 import type { Finance } from '../../data/finance'
 import { today } from '../../data/useFinance'
 import type { OutflowItem } from '../../domain/categories'
@@ -17,15 +18,20 @@ import { CategoryBadge } from '../../ui/CategoryBadge'
 import { CheckButton } from '../../ui/controls'
 import { CardIcon, WalletIcon } from '../../ui/icons'
 import { describeOutflow } from './outflowText'
+import { Payment } from './Payment'
 
 /** Paid state of a row: true/false for bills and loose plans, null otherwise. */
 export type PaidOf = (item: OutflowItem) => boolean | null
 
-/** One outflow: category, name, time and card, value. Tapping opens it. */
+/**
+ * One outflow: category, name, time and card, value. Tapping opens it. In the
+ * glass looks the card is its logo and name, under the value.
+ */
 export function OutflowRow({
   finance,
   item,
   time,
+  sameCard = false,
   onOpen,
   paidOf,
   onPaid,
@@ -33,11 +39,17 @@ export function OutflowRow({
   readonly finance: Finance
   readonly item: OutflowItem
   readonly time: string | null
+  /** The whole list is of one card, chosen above: not said again. */
+  readonly sameCard?: boolean
   readonly onOpen: (item: OutflowItem) => void
   readonly paidOf?: PaidOf
   readonly onPaid?: (item: OutflowItem, paid: boolean) => void
 }) {
+  const { glass } = useLook()
   const text = describeOutflow(finance, item)
+  const detail = [time, glass ? text.kind : text.detail]
+    .filter(Boolean)
+    .join(' · ')
   const category =
     finance.categories.find((row) => row.id === item.categoryId) ?? null
   const paid = paidOf?.(item) ?? null
@@ -76,9 +88,16 @@ export function OutflowRow({
           {'note' in text && text.note && (
             <span className="timeline-note">{text.note}</span>
           )}
-          <small>{[time, text.detail].filter(Boolean).join(' · ')}</small>
+          {detail && <small>{detail}</small>}
         </span>
-        <span className="timeline-value">{formatMoney(item.amount)}</span>
+        {glass && !sameCard && item.source !== 'other' ? (
+          <span className="latest-end">
+            <span className="timeline-value">{formatMoney(item.amount)}</span>
+            <Payment finance={finance} item={item} />
+          </span>
+        ) : (
+          <span className="timeline-value">{formatMoney(item.amount)}</span>
+        )}
       </button>
     </li>
   )
@@ -191,6 +210,7 @@ export function TimelineView({
                 finance={finance}
                 item={item}
                 time={item.at ? timeLabel(item.at) : null}
+                sameCard={cardId !== null}
                 onOpen={onOpen}
                 paidOf={paidOf}
                 onPaid={onPaid}
@@ -215,6 +235,7 @@ export function TimelineView({
                 finance={finance}
                 item={item}
                 time={null}
+                sameCard={cardId !== null}
                 onOpen={onOpen}
                 paidOf={paidOf}
                 onPaid={onPaid}

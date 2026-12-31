@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useLook } from '../../app/look'
 import {
   answerInvitation,
   invitationsKey,
@@ -6,11 +7,13 @@ import {
 } from '../../data/people'
 import { useUserId } from '../../data/useFinance'
 import { sharedKey } from '../../data/useShared'
+import { Lens } from '../../glass/Lens'
 import { ArmedButton } from '../../ui/controls'
 import { useToast } from '../../ui/toastContext'
 
 /** The next invitation waiting for an answer, answered right here. */
 export function InvitationBanner() {
+  const { glass } = useLook()
   const userId = useUserId()
   const client = useQueryClient()
   const toast = useToast()
@@ -29,6 +32,28 @@ export function InvitationBanner() {
       )
   }
 
+  const decline = () => answer(false, 'Convite recusado')
+  const accept = () =>
+    answer(true, `Você aceitou o convite de ${invitation.fromName}`)
+  if (glass)
+    return (
+      <section className="glass wallet-pane look-tip" aria-label="Convite">
+        <Lens />
+        <p>
+          <b>{invitation.fromName} quer te adicionar</b>
+          Aceitando, você vê as compras que essa pessoa marcar como suas.
+        </p>
+        <div>
+          <ArmedButton className="btn ghost" onConfirm={decline}>
+            Recusar
+          </ArmedButton>
+          <button type="button" className="btn primary" onClick={accept}>
+            Aceitar
+          </button>
+        </div>
+      </section>
+    )
+
   return (
     <section className="invite-banner" aria-label="Convite">
       <p>
@@ -36,19 +61,10 @@ export function InvitationBanner() {
         compras que essa pessoa marcar como suas.
       </p>
       <div className="invite-actions">
-        <ArmedButton
-          className="link-button"
-          onConfirm={() => answer(false, 'Convite recusado')}
-        >
+        <ArmedButton className="link-button" onConfirm={decline}>
           Recusar
         </ArmedButton>
-        <button
-          type="button"
-          className="btn primary small"
-          onClick={() =>
-            answer(true, `Você aceitou o convite de ${invitation.fromName}`)
-          }
-        >
+        <button type="button" className="btn primary small" onClick={accept}>
           Aceitar
         </button>
       </div>
