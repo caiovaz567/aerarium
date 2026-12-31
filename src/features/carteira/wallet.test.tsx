@@ -262,6 +262,20 @@ describe('Carteira', () => {
     )
   })
 
+  it('parcelado escolhido antes do valor: digitar não derruba o app', () => {
+    open()
+    press('Lançar gasto ou entrada')
+    press('Parcelado', dialog())
+    // Typed one digit at a time: R$ 0,01 cannot be split in two.
+    for (const value of ['1', '12', '120', '12000']) {
+      fireEvent.change(screen.getByLabelText('Valor total da compra'), {
+        target: { value },
+      })
+      expect(dialog()).toBeInTheDocument()
+    }
+    expect(text(dialog())).toContain('2 de R$ 60,00')
+  })
+
   it('conta no Pix que ainda vai pagar entra em aberto', async () => {
     open()
     press('Lançar gasto ou entrada')

@@ -152,8 +152,11 @@ export function WalletLaunch({
     const read = value ? readMoney(value) : null
     return read && 'amount' in read && read.amount > 0 ? read.amount : null
   })()
-  const split =
-    kind === 'parcelado' && amount ? splitInstallments(amount, count) : null
+  // While the value is being typed it goes through a few cents, which cannot be
+  // split: nothing is said about the installments until it can.
+  const splitIn = (times: number) =>
+    amount && amount >= times ? splitInstallments(amount, times) : null
+  const split = kind === 'parcelado' ? splitIn(count) : null
 
   /** What would be written, or why it cannot be. */
   const build = (): Launch | string => {
@@ -292,12 +295,15 @@ export function WalletLaunch({
           mark={<LayersIcon />}
           label="Vezes"
           value={String(count)}
-          options={COUNTS.map((item) => [
-            String(item),
-            amount
-              ? `${item} de ${formatMoney(splitInstallments(amount, item).installmentAmount)}`
-              : `${item} vezes`,
-          ])}
+          options={COUNTS.map((item) => {
+            const each = splitIn(item)
+            return [
+              String(item),
+              each
+                ? `${item} de ${formatMoney(each.installmentAmount)}`
+                : `${item} vezes`,
+            ]
+          })}
           onChange={(next) => setCount(Number(next))}
         />
       )}
