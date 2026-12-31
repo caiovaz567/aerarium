@@ -1019,3 +1019,9 @@
     font-size: max(16px, 1em);
   }
 }
+
+/* Asking to be sure: its light red is for letters, and letters on it were lost */
+[data-look] .btn.danger.armed {
+  background: #b8233f;
+  color: #fff;
+}
