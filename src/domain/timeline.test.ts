@@ -14,6 +14,7 @@ import {
   monthTimeline,
   NO_CARD_FILTER,
   saoPauloToInstant,
+  timedItems,
   timeLabel,
   whenLabel,
   type TimelineData,
@@ -289,3 +290,25 @@ describe('dia e hora de uma compra', () => {
   })
 })
 const sepDay = isoDate('2026-09-03')
+
+describe('compra parcelada com dia e hora', () => {
+  const bought = (): TimelineData => ({
+    ...september(),
+    plans: [
+      {
+        ...plan({ id: 'novo', firstMonth: sep }),
+        occurredAt: '2026-09-20T16:45:00Z',
+      },
+    ],
+  })
+  it('a primeira parcela fica no dia da compra; as outras, com o mês', () => {
+    const first = timedItems(sep, bought())
+    expect(first.dated.find((item) => item.id === 'novo')).toMatchObject({
+      day: '2026-09-20',
+      number: 1,
+    })
+    expect(first.fixed.some((item) => item.id === 'novo')).toBe(false)
+    const second = timedItems(month('2026-10'), bought())
+    expect(second.dated.some((item) => item.id === 'novo')).toBe(false)
+  })
+})

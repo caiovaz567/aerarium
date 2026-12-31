@@ -2,8 +2,10 @@ import type { Card, Finance } from '../../data/finance'
 import { monthBalance, personBalance } from '../../domain/balance'
 import { monthOutflowItems, type OutflowItem } from '../../domain/categories'
 import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
-import { monthName, type Month } from '../../domain/months'
-import { isOwners, OTHER } from '../../domain/people'
+import { addMonths, monthName, type Month } from '../../domain/months'
+import type { OwedMonth } from '../../domain/owed'
+import { isOwners, OTHER, whoOf } from '../../domain/people'
+import { forecastFinance } from '../meses/forecast'
 import { cardsView } from '../cartao/cardView'
 import {
   buildTimeline,
@@ -59,6 +61,28 @@ export function walletPeople(
       cards: cardsOf(person.id),
     })),
   ]
+}
+
+/**
+ * Every month where someone has something, the ones ahead too: their
+ * installments go past the last month created, which is then worked out as if
+ * it had been. `asked` is always there.
+ */
+export function personMonths(finance: Finance, key: string, asked: Month) {
+  const ends = finance.plans
+    .filter((plan) => whoOf(plan) === key)
+    .map((plan) => addMonths(plan.firstMonth, plan.totalInstallments - 1))
+  const last = finance.months.at(-1)?.ref
+  const cap = last && addMonths(last, 24)
+  const far = [asked, ...ends].sort().at(-1)!
+  const ahead = forecastFinance(finance, cap && far > cap ? cap : far)
+  const months: OwedMonth[] = ahead.months.flatMap(({ ref }) => {
+    const person = walletPeople(ahead, ref).find((item) => item.key === key)
+    return person && (person.owed > 0 || ref === asked)
+      ? [{ ref, owed: person.owed, due: person.due }]
+      : []
+  })
+  return { finance: ahead, months }
 }
 
 export type WalletItem = OutflowItem | TimedItem

@@ -2,23 +2,22 @@ import { today } from '../../data/useFinance'
 import { whenLabel } from '../../domain/timeline'
 import { itemWhen } from '../meses/outflowText'
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 import type { Finance } from '../../data/finance'
 import type { SharedView } from '../../data/shared'
 import { formatMoney } from '../../domain/money'
 import { monthLabel, monthName, type Month } from '../../domain/months'
 import { OTHER } from '../../domain/people'
 import { PixLine } from './PixLine'
-import { Lens } from '../../glass/Lens'
-import { CardArt } from '../../ui/CardArt'
-import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons'
 import { BigMoney } from '../carteira/BigMoney'
+import { OwedMonths } from '../carteira/OwedMonths'
+import { PersonCards } from '../carteira/PersonCards'
 import { Line, Section } from '../carteira/parts'
 import { personCards, type WalletItem } from '../carteira/walletView'
 import { describeOutflow } from '../meses/outflowText'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
-import { sharedMonth } from './sharedFinance'
+import { sharedMonth, sharedOwed } from './sharedFinance'
 
 const VIEWS = [
   ['cartao', 'Por cartão'],
@@ -47,26 +46,10 @@ export function SharedGlass({
   readonly children?: ReactNode
 }) {
   const [shown, setShown] = useState<(typeof VIEWS)[number][0]>('cartao')
-  const refs = finance.months.map((item) => item.ref)
-  const at = refs.indexOf(ref)
+  const navigate = useNavigate()
   const { owed, paid, due } = sharedMonth(view, finance, ref)
   const { cards, loose, looseTotal } = personCards(finance, ref, OTHER)
   const name = monthName(ref).toLowerCase()
-  const step = (month: Month | undefined, label: string, icon: ReactNode) =>
-    month ? (
-      <Link
-        className="icon-button"
-        aria-label={label}
-        to={pathFor(month)}
-        replace
-      >
-        {icon}
-      </Link>
-    ) : (
-      <button type="button" className="icon-button" aria-label={label} disabled>
-        {icon}
-      </button>
-    )
   const row = (item: WalletItem, alone = false) => {
     const text = describeOutflow(finance, item)
     const category = finance.categories.find(
@@ -95,19 +78,11 @@ export function SharedGlass({
   return (
     <div className="split shared-split">
       <div className="split-side">
-        <div className="shared-month">
-          <b>{monthLabel(ref)}</b>
-          <div className="glass month-steps">
-            <Lens />
-            {step(refs[at - 1], 'Mês anterior', <ChevronLeftIcon />)}
-            {step(refs[at + 1], 'Próximo mês', <ChevronRightIcon />)}
-          </div>
-        </div>
         <div className="page-hero">
           <BigMoney value={due > 0 ? due : owed} />
           <p>
             {due > 0
-              ? `pra pagar ao ${view.ownerName}${paid > 0 ? `, já pagou ${formatMoney(paid)}` : ''}`
+              ? `${monthLabel(ref)}, pra pagar ao ${view.ownerName}${paid > 0 ? `. Já pagou ${formatMoney(paid)}` : ''}`
               : owed > 0
                 ? `Você já pagou ${name}`
                 : `Nada seu em ${name}`}
@@ -118,6 +93,11 @@ export function SharedGlass({
             {[<PixLine key="pix" view={view} />]}
           </Section>
         )}
+        <OwedMonths
+          months={sharedOwed(view, finance)}
+          picked={ref}
+          onPick={(month) => void navigate(pathFor(month), { replace: true })}
+        />
       </div>
       <div className="split-main">
         {owed > 0 && (
@@ -140,22 +120,12 @@ export function SharedGlass({
             </div>
             {shown === 'cartao' && (
               <>
-                {cards.map(({ card, items, total }) => (
-                  <section
-                    className="lines person-card"
-                    key={card.id}
-                    aria-label={`Suas compras no ${card.name}`}
-                  >
-                    <div className="person-card-head">
-                      <CardArt card={card} size="xs" />
-                      <h3>{card.name}</h3>
-                      <span className="line-value">{formatMoney(total)}</span>
-                    </div>
-                    <ul>
-                      {items.map((item) => row(item, items.length === 1))}
-                    </ul>
-                  </section>
-                ))}
+                <PersonCards
+                  key={ref}
+                  cards={cards}
+                  nameOf={({ card }) => `Suas compras no ${card.name}`}
+                  row={row}
+                />
                 <Section title="Fora dos cartões" end={formatMoney(looseTotal)}>
                   {loose.map((item) => row(item, loose.length === 1))}
                 </Section>

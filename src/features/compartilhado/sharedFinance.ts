@@ -11,6 +11,7 @@ import { monthOutflowItems } from '../../domain/categories'
 import { installmentSchedule } from '../../domain/installments'
 import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
 import { isoDate, monthName, type Month } from '../../domain/months'
+import type { OwedMonth } from '../../domain/owed'
 
 const monthId = (ref: Month) => `mes:${ref}`
 const invoiceId = (cardId: string, ref: Month) => `fatura:${cardId}:${ref}`
@@ -166,6 +167,18 @@ export function sharedDefaultMonth(
   const before = refs.filter((ref) => ref < today)
   return before.at(-1) ?? refs[0] ?? null
 }
+
+/** Every month of theirs, with what is left of each. */
+export const sharedOwed = (
+  view: SharedView,
+  finance: Finance,
+): readonly OwedMonth[] =>
+  finance.months
+    .map(({ ref }) => {
+      const { owed, due } = sharedMonth(view, finance, ref)
+      return { ref, owed, due }
+    })
+    .filter((item) => item.owed > 0)
 
 /** What is left to pay this month, in one line. */
 export function sharedLine(view: SharedView) {

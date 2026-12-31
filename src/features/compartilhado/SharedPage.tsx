@@ -1,3 +1,5 @@
+import { today } from '../../data/useFinance'
+import { monthToPay } from '../../domain/owed'
 import { PageColumns } from '../../ui/PageColumns'
 import { HeaderSlot } from '../../app/headerSlot'
 import { useWide } from '../../app/headerSlotContext'
@@ -26,7 +28,12 @@ import { MonthBar } from '../meses/MonthBar'
 import { OtherByType } from '../meses/OtherByType'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
-import { sharedDefaultMonth, sharedFinance, sharedMonth } from './sharedFinance'
+import {
+  sharedDefaultMonth,
+  sharedOwed,
+  sharedFinance,
+  sharedMonth,
+} from './sharedFinance'
 
 type View = 'tipo' | 'data' | 'categoria'
 const VIEWS: [View, string][] = [
@@ -98,7 +105,9 @@ function SharedMonths({
   const selected: Month | null =
     picked && refs.includes(picked)
       ? picked
-      : sharedDefaultMonth(view, finance, currentMonth())
+      : glass && refs.length
+        ? monthToPay(sharedOwed(view, finance), today())
+        : sharedDefaultMonth(view, finance, currentMonth())
   if (!selected)
     return (
       <EmptyState title="Nada por aqui ainda">

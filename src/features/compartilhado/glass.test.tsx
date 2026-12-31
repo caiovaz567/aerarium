@@ -75,17 +75,22 @@ const share = (...months: string[]) => ({
 describe('"Você deve", na home de quem usa os cartões', () => {
   const owed = () => screen.findByRole('region', { name: 'Você deve ao Caio' })
 
-  it('mostra o total, o Pix e cada mês em aberto até hoje', async () => {
+  it('o mês de hoje na frente; o que ficou, o que vem e a soma, menores', async () => {
     fake.current!.tableResults.shares = [share('2026-08', '2026-09', '2026-10')]
     const writeText = vi.fn(() => Promise.resolve())
     Object.assign(navigator, { clipboard: { writeText } })
     open('/meses/2026-09')
     const block = await owed()
-    expect(text(block)).toContain('R$ 100,00')
-    expect(within(block).getByText('Agosto')).toBeVisible()
-    expect(within(block).getByText('Setembro')).toBeVisible()
-    // October has not come yet.
-    expect(within(block).queryByText('Outubro')).toBeNull()
+    // Only September in the big letters, never the sum.
+    expect(text(within(block).getByRole('heading'))).toContain('em setembro')
+    expect(text(block.querySelector('.big-money')!)).toContain('R$ 50,00')
+    const rows = within(block).getAllByRole('listitem').map(text)
+    expect(rows).toEqual([
+      expect.stringContaining('caio@example.test'),
+      expect.stringMatching(/^Agosto.*ficou aberto.*50,00/),
+      expect.stringMatching(/^Outubro.*vem aí.*50,00/),
+    ])
+    expect(text(block)).toContain('Somando tudo R$ 150,00')
     fireEvent.click(within(block).getByRole('button', { name: /Copiar/ }))
     await settle()
     expect(writeText).toHaveBeenCalledWith('caio@example.test')

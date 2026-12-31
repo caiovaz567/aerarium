@@ -14,7 +14,7 @@ import {
   type ISODate,
   type Month,
 } from './months'
-import type { Bill, InvoiceExpense } from './types'
+import type { Bill, InvoiceExpense, InstallmentPlan } from './types'
 
 // The month's outflows by day and time, filters, and two short insights.
 // Everything is built on monthOutflowItems, so the list always adds up to the
@@ -92,6 +92,7 @@ export interface TimelineData extends CategoryData {
   readonly bills: readonly (Bill & WithTime)[]
   readonly expenses: readonly (InvoiceExpense &
     WithTime & { readonly spentOn?: ISODate })[]
+  readonly plans: readonly (InstallmentPlan & WithTime)[]
 }
 
 export interface TimedItem extends OutflowItem {
@@ -109,7 +110,7 @@ export interface TimelineDay {
 export interface Timeline {
   /** Newest first; inside a day, newest first, date-only last. */
   readonly days: readonly TimelineDay[]
-  /** No date: installments, subscriptions, invoices' undetailed part, old bills. */
+  /** No date: installments (but a new one's first), subscriptions, invoices' undetailed part, old bills. */
   readonly fixed: readonly OutflowItem[]
 }
 
@@ -133,6 +134,16 @@ export function timedItems(
     if (item.source === 'bill') {
       const at =
         data.bills.find((row) => row.id === item.id)!.occurredAt ?? null
+      if (at) {
+        dated.push({ ...item, day: dateInSaoPaulo(new Date(at)), at })
+        continue
+      }
+    }
+    // Bought like anything else: the first installment is on its day. The
+    // others only come with the month.
+    if (item.source === 'installment' && item.number === 1) {
+      const at =
+        data.plans.find((row) => row.id === item.id)!.occurredAt ?? null
       if (at) {
         dated.push({ ...item, day: dateInSaoPaulo(new Date(at)), at })
         continue

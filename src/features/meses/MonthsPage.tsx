@@ -364,8 +364,8 @@ export function MonthsPage({
       onClick: () => run(ops.removeIncome(income)),
     })
   }
-  const undoPaid = () => {
-    const back = paidBack(finance, selected)
+  const undoPaid = (ref: Month = selected) => {
+    const back = paidBack(finance, ref)
     for (const income of back) run(ops.removeIncome(income))
     toast(`${finance.otherPerson} pagou: desfeito`, {
       label: 'Refazer',
@@ -385,8 +385,11 @@ export function MonthsPage({
     })
   }
   const personLooked = finance.people?.find((item) => item.id === profile)
-  const undoPersonPaid = (person: { id: string; name: string }) => {
-    const back = paidBack(finance, selected, person.id)
+  const undoPersonPaid = (
+    person: { id: string; name: string },
+    ref: Month = selected,
+  ) => {
+    const back = paidBack(finance, ref, person.id)
     for (const income of back) run(ops.removeIncome(income))
     toast(`${person.name} pagou: desfeito`, {
       label: 'Refazer',
@@ -427,7 +430,7 @@ export function MonthsPage({
       owed={view.balance.otherOwed}
       due={view.balance.otherDue}
       onPaid={otherPaid}
-      onUndo={undoPaid}
+      onUndo={() => undoPaid()}
     />
   )
   const outflows = (
@@ -593,10 +596,10 @@ export function MonthsPage({
             onExpense: (id) => setDialog({ kind: 'expense', id }),
             onUseCarry: carryOver,
             onPersonPaid: personPaid,
-            onPersonUndo: (key) => {
+            onPersonUndo: (key, ref) => {
               const person = finance.people?.find((item) => item.id === key)
-              if (person) undoPersonPaid(person)
-              else undoPaid()
+              if (person) undoPersonPaid(person, ref)
+              else undoPaid(ref)
             },
             onCardUnpaid: cardUnpaid,
           }}
@@ -685,7 +688,7 @@ export function MonthsPage({
               due={view.balance.otherDue}
               onOpen={openOutflow}
               onPaid={otherPaid}
-              onUndo={undoPaid}
+              onUndo={() => undoPaid()}
               onCardUnpaid={forecast ? undefined : cardUnpaid}
             />
             {!forecast && <PersonOptions finance={finance} />}

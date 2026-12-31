@@ -50,7 +50,8 @@ export function describeOutflow(finance: Finance, item: OutflowItem) {
         title: plan?.description ?? 'Parcela',
         detail: `parcela ${item.number}/${plan?.totalInstallments} · ${onCard}`,
         kind: [
-          whenLabel(null, plan?.occurredAt, today()),
+          // On its own day, the day is already there.
+          !('day' in item) && whenLabel(null, plan?.occurredAt, today()),
           `parcela ${item.number}/${plan?.totalInstallments}`,
         ]
           .filter(Boolean)

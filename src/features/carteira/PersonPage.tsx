@@ -1,26 +1,28 @@
 import { today } from '../../data/useFinance'
 import { whenLabel } from '../../domain/timeline'
 import { itemWhen } from '../meses/outflowText'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Finance, IncomeRow } from '../../data/finance'
 import type { OutflowItem } from '../../domain/categories'
 import { formatMoney } from '../../domain/money'
-import type { Month } from '../../domain/months'
+import { monthLabel, type Month } from '../../domain/months'
 import { OTHER } from '../../domain/people'
-import { CardArt } from '../../ui/CardArt'
 import { CheckButton } from '../../ui/controls'
 import { cardPayback, paidIncome } from '../meses/paidBack'
 import { describeOutflow } from '../meses/outflowText'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
 import { BigMoney } from './BigMoney'
+import { OwedMonths } from './OwedMonths'
+import { PersonCards } from './PersonCards'
 import { Line, Section } from './parts'
 import {
   personSays,
   personCards,
+  personMonths,
   seenAs,
+  walletPeople,
   type WalletItem,
-  type WalletPerson,
 } from './walletView'
 
 const VIEWS = [
@@ -30,30 +32,41 @@ const VIEWS = [
 ] as const
 
 /**
- * One person's month: what they owe and what they bought on every card they
- * used, card by card. Each card can be marked as paid back on its own.
+ * What one person owes: the month asked for first, and every other one of
+ * theirs a tap away, without going back to the home. What they bought is on
+ * the cards they used; each can be marked as paid back on its own.
  */
 export function PersonPage({
-  finance,
-  month,
-  person,
-  forecast,
+  finance: saved,
+  month: asked,
+  who: key,
   onOpen,
   onPaid,
   onUndo,
   onCardUnpaid,
 }: {
+  /** What is saved; the months ahead are worked out here. */
   readonly finance: Finance
   readonly month: Month
-  readonly person: WalletPerson
-  readonly forecast: boolean
+  /** OTHER, or the person's id. */
+  readonly who: string
   readonly onOpen: (item: OutflowItem) => void
   readonly onPaid: (income: IncomeRow) => void
-  readonly onUndo: () => void
+  readonly onUndo: (month: Month) => void
   readonly onCardUnpaid: (incomes: readonly IncomeRow[]) => void
 }) {
   const [view, setView] = useState<(typeof VIEWS)[number][0]>('cartao')
-  const { key, name, owed, due } = person
+  const [month, setMonth] = useState(asked)
+  const { finance: ahead, months } = useMemo(
+    () => personMonths(saved, key, asked),
+    [saved, key, asked],
+  )
+  // A month not created yet is only for looking.
+  const forecast = !saved.months.some((item) => item.ref === month)
+  const finance = forecast ? ahead : saved
+  const person = walletPeople(finance, month).find((item) => item.key === key)
+  if (!person) return null
+  const { name, owed, due } = person
   const listed = key === OTHER ? undefined : { id: key, name }
   const { cards, loose, looseTotal, total } = personCards(finance, month, key)
   const payback = cardPayback(finance, month, listed)
@@ -80,7 +93,7 @@ export function PersonPage({
           .filter(Boolean)
           .join(' · ')}
         {...(alone ? {} : { value: formatMoney(item.amount) })}
-        onOpen={() => onOpen(item)}
+        {...(!forecast && { onOpen: () => onOpen(item) })}
       />
     )
   }
@@ -89,7 +102,11 @@ export function PersonPage({
       <div className="split-side">
         <div className="page-hero">
           <BigMoney value={due > 0 ? due : owed} />
-          <p>{personSays(person, cards, month)}</p>
+          <p>
+            {[monthLabel(month), personSays(person, cards, month)]
+              .filter(Boolean)
+              .join('. ')}
+          </p>
         </div>
         {!forecast && due > 0 && (
           <button
@@ -101,10 +118,15 @@ export function PersonPage({
           </button>
         )}
         {!forecast && owed > 0 && due === 0 && (
-          <button type="button" className="wide-action quiet" onClick={onUndo}>
+          <button
+            type="button"
+            className="wide-action quiet"
+            onClick={() => onUndo(month)}
+          >
             Desfazer o pagamento
           </button>
         )}
+        <OwedMonths months={months} picked={month} onPick={setMonth} />
       </div>
       <div className="split-main">
         {total > 0 && (
@@ -127,34 +149,28 @@ export function PersonPage({
             </div>
             {view === 'cartao' && (
               <>
-                {cards.map(({ card, items, total: part }) => (
-                  <section
-                    className="lines person-card"
-                    key={card.id}
-                    aria-label={`${name} no ${card.name}`}
-                  >
-                    <div className="person-card-head">
-                      <CardArt card={card} size="xs" />
-                      <h3>{card.name}</h3>
-                      <span className="line-value">{formatMoney(part)}</span>
-                      {!forecast && (
-                        <CheckButton
-                          checked={payback.isPaid(card.id, part)}
-                          label={`parte de ${name} no ${card.name}`}
-                          onChange={(paid) => {
-                            if (!paid)
-                              return onCardUnpaid(payback.undo(card.id))
-                            const income = payback.pay(card.id, part)
-                            if (income) onPaid(income)
-                          }}
-                        />
-                      )}
-                    </div>
-                    <ul>
-                      {items.map((item) => row(item, items.length === 1))}
-                    </ul>
-                  </section>
-                ))}
+                <PersonCards
+                  key={month}
+                  cards={cards}
+                  nameOf={({ card }) => `${name} no ${card.name}`}
+                  row={row}
+                  check={
+                    forecast
+                      ? undefined
+                      : ({ card, total: part }) => (
+                          <CheckButton
+                            checked={payback.isPaid(card.id, part)}
+                            label={`parte de ${name} no ${card.name}`}
+                            onChange={(paid) => {
+                              if (!paid)
+                                return onCardUnpaid(payback.undo(card.id))
+                              const income = payback.pay(card.id, part)
+                              if (income) onPaid(income)
+                            }}
+                          />
+                        )
+                  }
+                />
                 <Section title="Fora dos cartões" end={formatMoney(looseTotal)}>
                   {loose.map((item) => row(item, loose.length === 1))}
                 </Section>

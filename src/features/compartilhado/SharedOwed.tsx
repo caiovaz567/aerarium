@@ -1,17 +1,18 @@
+import { today } from '../../data/useFinance'
+import { monthToPay, owedAround, type OwedMonth } from '../../domain/owed'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { currentMonth } from '../../app/paths'
 import type { SharedView } from '../../data/shared'
 import { useSharedWithMe } from '../../data/useShared'
-import { formatMoney, sumMoney } from '../../domain/money'
-import { monthName, monthShort, type Month } from '../../domain/months'
+import { cents, formatMoney } from '../../domain/money'
+import { monthName, type Month } from '../../domain/months'
 import { Lens } from '../../glass/Lens'
 import { followHeight } from '../../glass/spring'
 import { CalendarIcon, PersonIcon } from '../../ui/icons'
 import { BigMoney } from '../carteira/BigMoney'
-import { joinNames } from '../carteira/walletView'
 import { PixLine } from './PixLine'
-import { sharedFinance, sharedMonth } from './sharedFinance'
+import { sharedFinance, sharedOwed } from './sharedFinance'
 
 const KEY = 'aerarium.devo.recolhido'
 
@@ -47,28 +48,48 @@ export function SharedOwed() {
 function OneOwner({ view }: { readonly view: SharedView }) {
   const pane = useRef<HTMLDivElement>(null)
   useEffect(() => followHeight(pane.current), [])
-  const today = currentMonth()
-  const finance = sharedFinance(view, today)
-  // Every month still open up to today, the oldest first.
-  const open = finance.months
-    .filter((item) => item.ref <= today)
-    .map((item) => ({ ref: item.ref, ...sharedMonth(view, finance, item.ref) }))
-    .filter((month) => month.due > 0)
-  const names = open.map((month) => `${view.ownerId}:${month.ref}`)
+  const finance = sharedFinance(view, currentMonth())
+  const months = sharedOwed(view, finance)
+  const lead = monthToPay(months, today())
+  const { before, after, total } = owedAround(months, lead)
+  const due = months.find((item) => item.ref === lead)?.due ?? cents(0)
+  // Coming months do not ask for anything yet: only these open it again.
+  const names = [...before.map((item) => item.ref), ...(due > 0 ? [lead] : [])]
+    .filter((ref) => ref <= currentMonth())
+    .map((ref) => `${view.ownerId}:${ref}`)
   const [away, setAway] = useState(readAway)
-  const folded = open.length > 0 && names.every((name) => away.includes(name))
+  const folded = names.length > 0 && names.every((name) => away.includes(name))
   const fold = (next: boolean) => {
     const others = away.filter((name) => !name.startsWith(`${view.ownerId}:`))
     const list = next ? [...others, ...names] : others
     setAway(list)
     saveAway(list)
   }
-  const due = sumMoney(open.map((month) => month.due))
   const title = `${due > 0 ? 'Você deve' : 'Tudo pago'} ao ${view.ownerName}`
   const see = (month?: Month) =>
     `/compartilhado?de=${view.ownerId}${month ? `&mes=${month}` : ''}`
 
-  if (folded || !open.length)
+  const row = (item: OwedMonth, says: string) => (
+    <li key={item.ref}>
+      <span className="day" aria-hidden="true">
+        <CalendarIcon />
+      </span>
+      <span className="line-text">
+        <b>{monthName(item.ref)}</b>
+        <small>{says}</small>
+      </span>
+      <span className="line-value">{formatMoney(item.due)}</span>
+      <Link
+        className="row-button"
+        aria-label={`Ver ${monthName(item.ref).toLowerCase()} do ${view.ownerName}`}
+        to={see(item.ref)}
+      >
+        Ver
+      </Link>
+    </li>
+  )
+
+  if (folded || due === 0)
     return (
       <section className="wallet-owed" aria-label={title}>
         <div className="glass wallet-pane" ref={pane}>
@@ -81,9 +102,9 @@ function OneOwner({ view }: { readonly view: SharedView }) {
               <span className="line-text">
                 <b>{due > 0 ? 'Você deve' : 'Tudo pago'}</b>
                 <small>
-                  ao {view.ownerName}
-                  {open.length > 0 &&
-                    `, ${joinNames(open.map(({ ref }) => monthShort(ref).slice(0, 3)))}`}
+                  {due > 0
+                    ? `${monthName(lead).toLowerCase()}, ao ${view.ownerName}`
+                    : `ao ${view.ownerName}`}
                 </small>
               </span>
               {due > 0 && (
@@ -115,7 +136,10 @@ function OneOwner({ view }: { readonly view: SharedView }) {
         <Lens />
         <div className="owed-lead owed-in" key="lead">
           <div className="owed-head">
-            <h3>{title}</h3>
+            <h3>
+              {title}
+              <small>em {monthName(lead).toLowerCase()}</small>
+            </h3>
             <button
               type="button"
               className="row-button"
@@ -132,34 +156,21 @@ function OneOwner({ view }: { readonly view: SharedView }) {
               <PixLine view={view} />
             </ul>
           )}
+          <Link className="wide-action quiet" to={see(lead)}>
+            Ver as compras de {monthName(lead).toLowerCase()}
+          </Link>
         </div>
-        <ul className="owed-in">
-          {open.map(({ ref, due: left, cards }) => (
-            <li key={ref}>
-              <span className="day" aria-hidden="true">
-                <CalendarIcon />
-              </span>
-              <span className="line-text">
-                <b>{monthName(ref)}</b>
-                <small>
-                  {cards.length > 1
-                    ? `em ${cards.length} cartões`
-                    : cards[0]
-                      ? `no ${cards[0].card.name}`
-                      : 'fora dos cartões'}
-                </small>
-              </span>
-              <span className="line-value">{formatMoney(left)}</span>
-              <Link
-                className="row-button"
-                aria-label={`Ver ${monthName(ref).toLowerCase()} do ${view.ownerName}`}
-                to={see(ref)}
-              >
-                Ver
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {before.length + after.length > 0 && (
+          <>
+            <ul className="owed-in">
+              {before.map((item) => row(item, 'ficou aberto'))}
+              {after.map((item) => row(item, 'vem aí'))}
+            </ul>
+            <p className="owed-total">
+              Somando tudo <b>{formatMoney(total)}</b>
+            </p>
+          </>
+        )}
       </div>
     </section>
   )

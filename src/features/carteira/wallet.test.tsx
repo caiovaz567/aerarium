@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveLook } from '../../app/look'
 import { financeKey } from '../../data/finance'
 import { cents } from '../../domain/money'
-import { isoDate } from '../../domain/months'
+import { isoDate, month } from '../../domain/months'
 import { fakeSupabase } from '../../test/fakeSupabase'
 import { renderApp as render, signedIn } from '../../test/renderApp'
 import { sharedFixture } from '../../test/sharedFixture'
@@ -155,6 +155,46 @@ describe('Carteira', () => {
     )
     press('Fechar', dialog())
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('no Te deve, os cartões abrem e fecham, e o mês troca ali mesmo', async () => {
+    const finance = sharedFixture()
+    const base = finance.plans[0]!
+    open('/meses/2026-09', {
+      ...finance,
+      plans: [
+        ...finance.plans,
+        {
+          ...base,
+          id: 'novo',
+          cardId: 'c1',
+          description: 'Superlar',
+          installmentAmount: cents(7499),
+          finalAdjustment: cents(0),
+          totalInstallments: 2,
+          firstMonth: month('2026-10'),
+          occurredAt: '2026-09-15T16:45:00Z',
+          forOther: true,
+          personId: null,
+        },
+      ],
+    })
+    press('Ver Pai')
+    const card = () =>
+      within(dialog()).getByRole('button', { name: /^Nubank Teste/ })
+    expect(card()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(card())
+    expect(card()).toHaveAttribute('aria-expanded', 'true')
+    // October was not even created: it is seen from here, with nothing saved.
+    const months = within(dialog()).getByRole('group', { name: 'Ver o mês' })
+    fireEvent.click(within(months).getByRole('button', { name: /^Outubro/ }))
+    expect(within(dialog()).getByText('Superlar')).toBeInTheDocument()
+    expect(text(dialog())).toContain('15 set, 13:45')
+    expect(
+      within(dialog()).queryByRole('button', { name: /pagou/ }),
+    ).not.toBeInTheDocument()
+    await settle()
+    expect(writes()).toEqual([])
   })
 
   it('na fatura, escolhe de quem e o que ver', () => {

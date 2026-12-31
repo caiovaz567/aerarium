@@ -44,6 +44,7 @@ function LatestRow({
   const detail = [
     withDay && dayLabel(item.day, today()),
     item.at && timeLabel(item.at),
+    item.source === 'installment' && 'kind' in text && text.kind,
     !withDay && category?.name,
   ]
     .filter(Boolean)

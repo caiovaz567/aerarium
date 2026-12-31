@@ -83,7 +83,7 @@ export interface WalletActions {
   readonly onUseCarry: (hint: CarryHint) => void
   /** Someone sent money back: everything they owe, or one card. */
   readonly onPersonPaid: (income: IncomeRow) => void
-  readonly onPersonUndo: (key: string) => void
+  readonly onPersonUndo: (key: string, month?: Month) => void
   readonly onCardUnpaid: (incomes: readonly IncomeRow[]) => void
 }
 
@@ -207,9 +207,17 @@ export function Wallet({
     else if (item.cardId) go({ at: 'cartao', id: item.cardId })
   }
 
+  /** From a person's page, which goes through the months by itself. */
+  const openTheirs = (item: OutflowItem) => {
+    if (item.source === 'expense') actions.onExpense(item.id)
+    else if (item.source === 'installment') editor.plan(item.id)
+    else if (item.cardId) go({ at: 'cartao', id: item.cardId })
+  }
+
   /** From "Últimas compras": it may be of any month. */
   const openAny = (item: OutflowItem) => {
     if (item.source === 'expense') return actions.onExpense(item.id)
+    if (item.source === 'installment') return editor.plan(item.id)
     const bill = saved.bills.find((row) => row.id === item.id)
     if (bill) actions.onBill(bill)
   }
@@ -350,13 +358,12 @@ export function Wallet({
               body: (
                 <PersonPage
                   key={someone.key}
-                  finance={finance}
+                  finance={saved}
                   month={month}
-                  person={someone}
-                  forecast={forecast}
-                  onOpen={openItem}
+                  who={someone.key}
+                  onOpen={openTheirs}
                   onPaid={actions.onPersonPaid}
-                  onUndo={() => actions.onPersonUndo(someone.key)}
+                  onUndo={(ref) => actions.onPersonUndo(someone.key, ref)}
                   onCardUnpaid={actions.onCardUnpaid}
                 />
               ),
