@@ -9,6 +9,8 @@
   color-scheme: light;
   --bg: #f4f4f5;
   --surface: #ffffff;
+  /* Written over the ink or a signal color: never see-through, as --surface is in glass */
+  --paper: var(--surface);
   --surface-2: #ebebed;
   --ink: #11181c;
   --muted: #52525b;

@@ -4074,17 +4074,25 @@ a.row-button {
   flex: none;
   margin: 0 14px 0 -2px;
 }
+/*
+ * One piece with its card: the list always begins behind the card's curve, so
+ * its square corners are never seen, not even half open. Closed, what follows
+ * gets that height back.
+ */
+.person-card {
+  display: flow-root;
+}
 .unfold {
   display: grid;
   grid-template-rows: 0fr;
+  margin: -24px 0 24px;
 }
 .segmented + .person-card {
   margin-top: 16px;
 }
-/* One piece with its card: the list begins behind the card's curve */
 .unfold[data-open] {
   grid-template-rows: 1fr;
-  margin-top: -24px;
+  margin-bottom: 0;
 }
 .unfold > .lines {
   min-height: 0;
@@ -4100,7 +4108,7 @@ a.row-button {
   .unfold {
     transition:
       grid-template-rows 0.42s cubic-bezier(0.45, 0, 0.15, 1),
-      margin-top 0.42s cubic-bezier(0.45, 0, 0.15, 1);
+      margin-bottom 0.42s cubic-bezier(0.45, 0, 0.15, 1);
   }
 }
 .owed-months {

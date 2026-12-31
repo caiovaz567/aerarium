@@ -21,9 +21,7 @@ const CURVE = 24
 
 /** Hides what of each list has gone under its card, which stays on top. */
 const tuck = () => {
-  for (const head of document.querySelectorAll(
-    '.bank-card.person[data-open]',
-  )) {
+  for (const head of document.querySelectorAll('.bank-card.person')) {
     const list = head.nextElementSibling?.querySelector('ul')
     if (!list) continue
     const under =
@@ -114,6 +112,8 @@ export function PersonCards({
       while (box && box.scrollHeight <= box.clientHeight + 1)
         box = box.parentElement
       ;(box ?? document.documentElement).scrollTop -= passed
+      // Whole again before it folds, and for the next time it opens.
+      tuck()
     }
     setOpen((list) =>
       list.includes(key) ? list.filter((id) => id !== key) : [...list, key],

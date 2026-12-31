@@ -273,7 +273,7 @@
 .check[aria-pressed='true'] {
   border-color: var(--pos);
   background: var(--pos);
-  color: var(--surface);
+  color: var(--paper);
 }
 .check[aria-pressed='true'] svg {
   opacity: 1;
@@ -324,7 +324,7 @@
   border: 0;
   border-radius: 999px;
   background: var(--ink);
-  color: var(--bg);
+  color: var(--paper);
   font-size: 13px;
   font-weight: 600;
 }
@@ -765,7 +765,7 @@
 }
 .owed-block .btn.primary {
   background: var(--warn);
-  color: var(--bg);
+  color: var(--paper);
 }
 .owed-text {
   display: flex;

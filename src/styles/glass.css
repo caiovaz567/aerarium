@@ -10,6 +10,7 @@
   --scene-veil: linear-gradient(transparent, transparent);
   color-scheme: dark;
   --ink: #fff;
+  --paper: #0b2233;
   --muted: rgb(255 255 255 / 84%);
   --line: rgb(255 255 255 / 17%);
   --line-strong: rgb(255 255 255 / 40%);
@@ -64,6 +65,7 @@
   --glass-filter: blur(12px) saturate(1.3);
   color-scheme: dark;
   --ink: #fff;
+  --paper: #0b2233;
   --muted: rgb(255 255 255 / 84%);
   --line: rgb(255 255 255 / 17%);
   --line-strong: rgb(255 255 255 / 40%);
@@ -96,6 +98,7 @@
   --glass-filter: blur(12px) saturate(1.2) brightness(1.2);
   color-scheme: light;
   --ink: #12222e;
+  --paper: #fff;
   --muted: #1c2d38;
   --line: rgb(30 58 78 / 15%);
   --line-strong: rgb(30 58 78 / 46%);
@@ -125,6 +128,7 @@
   --glass-filter: blur(12px) saturate(1.3);
   color-scheme: dark;
   --ink: #fff;
+  --paper: #0b2233;
   --muted: rgb(255 255 255 / 84%);
   --line: rgb(255 255 255 / 17%);
   --line-strong: rgb(255 255 255 / 40%);
@@ -157,6 +161,7 @@
   --glass-filter: blur(12px) saturate(1.2) brightness(1.2);
   color-scheme: light;
   --ink: #161d2e;
+  --paper: #fff;
   --muted: #38415a;
   --line: rgb(40 55 95 / 15%);
   --line-strong: #8390b2;
@@ -187,6 +192,7 @@
   --scene-veil: linear-gradient(rgb(3 9 22 / 42%), rgb(3 9 22 / 42%));
   color-scheme: dark;
   --ink: #f6f7ff;
+  --paper: #0b2233;
   --muted: #c3c8e2;
   --line: rgb(205 215 255 / 16%);
   --line-strong: #8e99cc;
@@ -212,6 +218,7 @@
   --glass-filter: blur(12px) saturate(1.2) brightness(1.2);
   color-scheme: light;
   --ink: #28231e;
+  --paper: #fff;
   --muted: #4b4138;
   --line: rgb(104 76 40 / 16%);
   --line-strong: #a08a6c;
@@ -243,6 +250,7 @@
   --scene-veil: linear-gradient(rgb(6 5 4 / 42%), rgb(6 5 4 / 42%));
   color-scheme: dark;
   --ink: #f8f4ec;
+  --paper: #0b2233;
   --muted: #c9bfb0;
   --line: rgb(234 213 174 / 14%);
   --line-strong: #857562;
@@ -277,6 +285,7 @@
   --glass-filter: blur(12px) saturate(1.3);
   color-scheme: dark;
   --ink: #fff;
+  --paper: #0b2233;
   --muted: rgb(255 255 255 / 84%);
   --line: rgb(200 215 255 / 15%);
   --line-strong: rgb(200 215 255 / 38%);
