@@ -1,7 +1,48 @@
-import type { Finance, IncomeRow } from '../../data/finance'
+import type { BillRow, Finance, IncomeRow } from '../../data/finance'
 import { invoicePaidBack } from '../../domain/balance'
-import { cents, type Cents } from '../../domain/money'
+import { cents, sumMoney, type Cents } from '../../domain/money'
 import type { Month } from '../../domain/months'
+import { isOwners, OTHER, whoOf, type Who } from '../../domain/people'
+
+/** What settles a debt: money for the cards, and the Pix that came back. */
+export interface Payback {
+  readonly income: IncomeRow | null
+  readonly bills: readonly BillRow[]
+}
+
+const billsOf = (finance: Finance, month: Month, who: Who) =>
+  finance.bills.filter(
+    (item) => item.month === month && !isOwners(item) && whoOf(item) === who,
+  )
+
+/** "Pai pagou tudo": all that is due in the month, cards and Pix. */
+export function payAll(
+  finance: Finance,
+  month: Month,
+  due: Cents,
+  person?: { readonly id: string; readonly name: string },
+): Payback {
+  const bills = billsOf(finance, month, person?.id ?? OTHER).filter(
+    (item) => !item.paidBackOn,
+  )
+  const cards = cents(due - sumMoney(bills.map((item) => item.amount)))
+  return {
+    income: cards > 0 ? paidIncome(finance, month, cards, person) : null,
+    bills,
+  }
+}
+
+/** All that came back in the month, to undo it. */
+export const allBack = (
+  finance: Finance,
+  month: Month,
+  personId: string | null = null,
+) => ({
+  incomes: paidBack(finance, month, personId),
+  bills: billsOf(finance, month, personId ?? OTHER).filter(
+    (item) => item.paidBackOn,
+  ),
+})
 
 /** "Pai pagou": what is due, as an income that only settles their part. */
 export function paidIncome(

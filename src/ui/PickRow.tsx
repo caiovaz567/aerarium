@@ -238,7 +238,12 @@ export function PickWho({
   /** The other person's name ("Pai"), if any. */
   readonly other?: string | null | undefined
   readonly people?:
-    readonly { readonly id: string; readonly name: string }[] | undefined
+    | readonly {
+        readonly id: string
+        readonly name: string
+        readonly gone?: boolean
+      }[]
+    | undefined
   readonly value: Who
   readonly onChange: (who: Who) => void
 }) {
@@ -250,7 +255,10 @@ export function PickWho({
       options={[
         [ME, 'Meu'],
         ...(other ? [[OTHER, other] as const] : []),
-        ...people.map((item) => [item.id, item.name] as const),
+        // Whoever left the list is only offered where they already are.
+        ...people
+          .filter((item) => !item.gone || item.id === value)
+          .map((item) => [item.id, item.name] as const),
       ]}
       onChange={(next) => onChange(next as Who)}
     />

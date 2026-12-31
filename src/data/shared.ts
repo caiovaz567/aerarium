@@ -47,6 +47,16 @@ export interface SharedView {
     readonly categoryId: string | null
     readonly occurredAt: string | null
   }[]
+  /** What the owner paid for them by Pix or cash. */
+  readonly lent: readonly {
+    readonly id: string
+    readonly month: Month
+    readonly description: string
+    readonly amount: Cents
+    readonly occurredAt: string | null
+    readonly categoryId: string | null
+    readonly paidBackOn: ISODate | null
+  }[]
   /** Old months: their part of the bank's invoice that is not itemized. */
   readonly rests: readonly {
     readonly cardId: string
@@ -102,6 +112,15 @@ export function parseShared(raw: unknown): SharedView {
       firstMonth: month(text(row.firstMonth)),
       categoryId: orNull(row.categoryId),
       occurredAt: orNull(row.occurredAt),
+    })),
+    lent: list(view.lent).map((row) => ({
+      id: text(row.id),
+      month: month(text(row.month)),
+      description: text(row.description),
+      amount: fromDecimal(text(row.amount)),
+      occurredAt: orNull(row.occurredAt),
+      categoryId: orNull(row.categoryId),
+      paidBackOn: row.paidBackOn ? isoDate(text(row.paidBackOn)) : null,
     })),
     rests: list(view.rests).map((row) => ({
       cardId: text(row.cardId),

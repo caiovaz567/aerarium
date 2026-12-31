@@ -34,6 +34,7 @@ export function sharedFinance(view: SharedView, today?: Month): Finance {
     ...new Set<Month>([
       ...view.expenses.map((item) => item.month),
       ...view.rests.map((item) => item.month),
+      ...view.lent.map((item) => item.month),
       ...view.paidBack.map((item) => item.month),
       ...schedule.map(({ item }) => item.month),
     ]),
@@ -108,7 +109,20 @@ export function sharedFinance(view: SharedView, today?: Month): Finance {
     categories: view.categories,
     months: refs.map((ref) => ({ id: monthId(ref), ref })),
     incomes,
-    bills: [],
+    bills: view.lent.map((item, index) => ({
+      id: item.id,
+      monthId: monthId(item.month),
+      month: item.month,
+      description: item.description,
+      amount: item.amount,
+      paid: true,
+      paidOn: null,
+      sortOrder: index,
+      occurredAt: item.occurredAt,
+      categoryId: item.categoryId,
+      forOther: true,
+      paidBackOn: item.paidBackOn,
+    })),
     invoices,
     expenses,
     plans,
@@ -125,11 +139,15 @@ export function sharedFinance(view: SharedView, today?: Month): Finance {
 export function sharedMonth(view: SharedView, finance: Finance, ref: Month) {
   const items = monthOutflowItems(ref, finance)
   const owed = sumMoney(items.map((item) => item.amount))
-  const paid = sumMoney(
-    view.paidBack
+  // Money for the cards, and each Pix that came back.
+  const paid = sumMoney([
+    ...view.paidBack
       .filter((item) => item.month === ref)
       .map((item) => item.amount),
-  )
+    ...view.lent
+      .filter((item) => item.month === ref && item.paidBackOn)
+      .map((item) => item.amount),
+  ])
   const cards = view.cards.flatMap((card) => {
     const amount = sumMoney(
       items.filter((item) => item.cardId === card.id).map((i) => i.amount),

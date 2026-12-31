@@ -92,6 +92,12 @@ export interface Bill {
   readonly paidFrom?: string | null
   /** Automatic debit: the day it is paid by itself (null when off). */
   readonly autoDebitDay?: number | null
+  /** A Pix (or cash) the owner paid for the other person, to be sent back. */
+  readonly forOther?: boolean
+  /** The same for someone in the owner's list; never with forOther. */
+  readonly personId?: string | null
+  /** The day it was sent back; until then it is out of the owner's money. */
+  readonly paidBackOn?: ISODate | null
 }
 
 export interface InvoiceContext {

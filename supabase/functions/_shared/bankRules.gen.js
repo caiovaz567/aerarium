@@ -3192,9 +3192,15 @@ function setInvoicePaid(invoice, paid, date, context) {
 		payments: [...context.payments, ...added]
 	};
 }
+var OTHER = "other";
 var whoOf = (row) => row.personId ?? (row.forOther ? "other" : "me");
 /** Neither the other person's nor anyone else's. */
 var isOwners = (row) => !row.forOther && !row.personId;
+/**
+* A bill that is money gone from the owner: every one of theirs, and a Pix made
+* for someone while it has not been sent back.
+*/
+var isOut = (bill) => isOwners(bill) || !bill.paidBackOn;
 //#endregion
 //#region src/domain/categories.ts
 /** Lowercase, no accents, single spaces: "Almoço  iFood" → "almoco ifood". */
@@ -3766,7 +3772,10 @@ var billRecord = (row) => ({
 	category_id: row.categoryId ?? null,
 	occurred_at: row.occurredAt ?? null,
 	paid_from: row.paidFrom ?? null,
-	auto_debit_day: row.autoDebitDay ?? null
+	auto_debit_day: row.autoDebitDay ?? null,
+	for_other: row.forOther ?? false,
+	person_id: row.personId ?? null,
+	paid_back_on: row.paidBackOn ?? null
 });
 var invoiceRecord = (row) => ({
 	id: row.id,
@@ -3841,6 +3850,16 @@ var ops = {
 			})
 		};
 	},
+	/** A Pix made for someone came back (its day), or did not after all (null). */
+	billPaidBack(bill, paidBackOn) {
+		return {
+			run: () => ok(table("bills").update({ paid_back_on: paidBackOn }).eq("id", bill.id)),
+			apply: (f) => ({
+				...f,
+				bills: patch(f.bills, bill.id, { paidBackOn })
+			})
+		};
+	},
 	invoicePaid(invoice, paid, today) {
 		return {
 			run: () => ok(table("invoices").update({
@@ -3907,6 +3926,7 @@ var ops = {
 	},
 	updateBill(bill, changes, today) {
 		const paidOn = changes.paid ? bill.paidOn ?? today : null;
+		const owners = changes.forOther === false && !changes.personId;
 		return {
 			run: () => ok(table("bills").update({
 				description: changes.description,
@@ -3916,13 +3936,19 @@ var ops = {
 				...changes.categoryId !== void 0 && { category_id: changes.categoryId },
 				...changes.occurredAt !== void 0 && { occurred_at: changes.occurredAt },
 				...changes.paidFrom !== void 0 && { paid_from: changes.paidFrom },
-				...changes.autoDebitDay !== void 0 && { auto_debit_day: changes.autoDebitDay }
+				...changes.autoDebitDay !== void 0 && { auto_debit_day: changes.autoDebitDay },
+				...changes.forOther !== void 0 && {
+					for_other: changes.forOther,
+					person_id: changes.personId ?? null
+				},
+				...owners && { paid_back_on: null }
 			}).eq("id", bill.id)),
 			apply: (f) => ({
 				...f,
 				bills: patch(f.bills, bill.id, {
 					...changes,
-					paidOn
+					paidOn,
+					...owners && { paidBackOn: null }
 				})
 			})
 		};
@@ -4582,7 +4608,7 @@ async function loadFinance() {
 		select("categories", "id,name,color,icon,sort_order"),
 		select("months", "id,ref"),
 		select("incomes", "id,month_id,description,amount::text,kind,sort_order,person_id,invoice_id"),
-		select("bills", "id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from,auto_debit_day"),
+		select("bills", "id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from,auto_debit_day,for_other,person_id,paid_back_on"),
 		select("invoices", "id,card_id,month_id,other_amount::text,estimated,note,paid,paid_on,closed_total::text,bank_total::text,bank_total_manual::text,bank_total_reason"),
 		select("invoice_expenses", "id,invoice_id,description,amount::text,spent_on,category_id,occurred_at,external_id,note,for_other,person_id,created_at,reviewed_at"),
 		select("installment_plans", "id,card_id,description,installment_amount::text,final_adjustment::text,total_installments,first_month,note,category_id,external_key,for_other,person_id,reviewed_at,occurred_at"),
@@ -4591,7 +4617,7 @@ async function loadFinance() {
 		select("bank_accounts", "id,pluggy_account_id,item_id,name,number,card_id,credit_limit::text,available_limit::text,limit_at"),
 		select("bank_records", "external_id,amount::text,ref_id"),
 		select("user_settings", "other_person,due_next_month,other_bank_until,daily_email,bank_purchases"),
-		select("people", "id,name,created_at")
+		select("people", "id,name,created_at,archived_at")
 	]);
 	const monthRows = months.map((row) => ({
 		id: text(row.id),
@@ -4642,7 +4668,10 @@ async function loadFinance() {
 			categoryId: category(row.category_id),
 			occurredAt: instant(row.occurred_at),
 			paidFrom: row.paid_from ? text(row.paid_from) : null,
-			autoDebitDay: row.auto_debit_day ?? null
+			autoDebitDay: row.auto_debit_day ?? null,
+			forOther: row.for_other === true,
+			personId: row.person_id ?? null,
+			paidBackOn: date(row.paid_back_on)
 		})).sort((a, b) => a.sortOrder - b.sortOrder),
 		invoices: invoices.map((row) => ({
 			id: text(row.id),
@@ -4729,7 +4758,8 @@ async function loadFinance() {
 		otherPerson,
 		people: people.sort((a, b) => text(a.created_at).localeCompare(text(b.created_at))).map((row) => ({
 			id: text(row.id),
-			name: text(row.name)
+			name: text(row.name),
+			gone: Boolean(row.archived_at)
 		})),
 		dueNextMonth: settings[0]?.due_next_month === true,
 		dailyEmail: settings[0]?.daily_email === true,
@@ -5133,10 +5163,19 @@ var editOps = {
 };
 //#endregion
 //#region src/domain/balance.ts
+/** What someone owes of the Pix made for them in a month, and what of it is due. */
+function lentTo(target, data, who) {
+	const bills = data.bills.filter((item) => item.month === target && !isOwners(item) && whoOf(item) === who);
+	const sum = (list) => sumMoney(list.map((item) => nonNegative(item.amount)));
+	return {
+		owed: sum(bills),
+		due: sum(bills.filter((item) => !item.paidBackOn))
+	};
+}
 function monthBalance(target, data) {
 	month(target);
 	const incomes = sumMoney(data.incomes.filter((item) => item.month === target).filter((item) => item.kind !== "from_other").map((item) => item.kind === "carryover" ? cents(item.amount) : nonNegative(item.amount)));
-	const bills = data.bills.filter((item) => item.month === target).map((item) => ({
+	const bills = data.bills.filter((item) => item.month === target && isOut(item)).map((item) => ({
 		amount: nonNegative(item.amount),
 		paid: item.paid
 	}));
@@ -5153,9 +5192,10 @@ function monthBalance(target, data) {
 	const outflows = sumMoney(outgoings.map((item) => item.amount));
 	const otherOwed = sumMoney([...data.invoices.filter((item) => item.month === target).map((item) => invoiceTotals(item, data).otherShare), ...data.plans.filter((plan) => plan.cardId === null && plan.forOther).flatMap((plan) => installmentSchedule(plan, data.payments)).filter((item) => item.month === target).map((item) => item.amount)]);
 	const otherPaid = sumMoney(data.incomes.filter((item) => item.month === target && item.kind === "from_other" && !item.personId).map((item) => nonNegative(item.amount)));
+	const lent = lentTo(target, data, OTHER);
 	return {
-		otherOwed,
-		otherDue: cents(Math.max(0, otherOwed - otherPaid)),
+		otherOwed: sumMoney([otherOwed, lent.owed]),
+		otherDue: sumMoney([cents(Math.max(0, otherOwed - otherPaid)), lent.due]),
 		incomes,
 		outflows,
 		available: sumMoney([incomes, cents(-outflows)]),
@@ -5192,7 +5232,7 @@ function newMonthDraft(options, data) {
 	return {
 		month: target,
 		incomes,
-		bills: copy && previous ? data.bills.filter((item) => item.month === previous).map((item) => ({
+		bills: copy && previous ? data.bills.filter((item) => item.month === previous && isOwners(item)).map((item) => ({
 			month: target,
 			description: advanceCounter(item.description),
 			amount: item.amount,
@@ -5417,12 +5457,15 @@ function buildLaunch(finance, input, newId = () => crypto.randomUUID()) {
 			categoryId: input.categoryId ?? null,
 			occurredAt: debit ? null : occurredAt,
 			paidFrom: input.paidFrom ?? null,
-			autoDebitDay: debit ? input.autoDebitDay ?? null : null
+			autoDebitDay: debit ? input.autoDebitDay ?? null : null,
+			...!debit && input.forOther && { forOther: true },
+			...!debit && input.personId && { personId: input.personId }
 		};
+		const owes = isOwners(bill) ? null : bill.personId ? finance.people?.find((item) => item.id === bill.personId)?.name : finance.otherPerson;
 		return finish((snapshot) => ({
 			...snapshot,
 			bills: [...snapshot.bills, bill]
-		}), ops.restoreBill(bill), ops.removeBill(bill), debit ? `Débito automático de ${formatMoney(input.amount)} todo dia ${input.autoDebitDay}, a partir de ${where}` : `${formatMoney(input.amount)} lançado em ${where}${paid ? ", já como pago" : ", a pagar"}`);
+		}), ops.restoreBill(bill), ops.removeBill(bill), debit ? `Débito automático de ${formatMoney(input.amount)} todo dia ${input.autoDebitDay}, a partir de ${where}` : owes ? `${owes} te deve ${formatMoney(input.amount)} em ${where}` : `${formatMoney(input.amount)} lançado em ${where}${paid ? ", já como pago" : ", a pagar"}`);
 	}
 	const existing = [...finance.invoices, ...created?.invoices ?? []].find((item) => item.cardId === card.id && item.monthId === monthId);
 	const invoice = existing ?? {

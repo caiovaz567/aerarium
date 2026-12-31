@@ -117,8 +117,15 @@ export interface Finance {
    * Only for the Open Finance owner: who else uses the cards ("Pai").
    */
   readonly otherPerson?: string | null
-  /** Everyone else in the owner's list (Ajustes → Pessoas). */
-  readonly people?: readonly { readonly id: string; readonly name: string }[]
+  /**
+   * Everyone else in the owner's list (Ajustes → Pessoas). `gone`: paid it all
+   * and left the list; still who bought what is theirs in the past.
+   */
+  readonly people?: readonly {
+    readonly id: string
+    readonly name: string
+    readonly gone?: boolean
+  }[]
   /**
    * The owner's convention (user_settings.due_next_month): an invoice is the
    * month before it is due. Everyone else: due in its own month.
@@ -192,7 +199,7 @@ export async function loadFinance(): Promise<Finance> {
     ),
     select(
       'bills',
-      'id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from,auto_debit_day',
+      'id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from,auto_debit_day,for_other,person_id,paid_back_on',
     ),
     select(
       'invoices',
@@ -223,7 +230,7 @@ export async function loadFinance(): Promise<Finance> {
       'user_settings',
       'other_person,due_next_month,other_bank_until,daily_email,bank_purchases',
     ),
-    select('people', 'id,name,created_at'),
+    select('people', 'id,name,created_at,archived_at'),
   ])
   const monthRows = months
     .map((row) => ({ id: text(row.id), ref: monthOfDate(row.ref) }))
@@ -286,6 +293,9 @@ export async function loadFinance(): Promise<Finance> {
         occurredAt: instant(row.occurred_at),
         paidFrom: row.paid_from ? text(row.paid_from) : null,
         autoDebitDay: (row.auto_debit_day as number | null) ?? null,
+        forOther: row.for_other === true,
+        personId: (row.person_id as string | null) ?? null,
+        paidBackOn: date(row.paid_back_on),
       }))
       .sort((a, b) => a.sortOrder - b.sortOrder),
     invoices: invoices.map((row) => ({
@@ -377,7 +387,11 @@ export async function loadFinance(): Promise<Finance> {
     otherPerson,
     people: people
       .sort((a, b) => text(a.created_at).localeCompare(text(b.created_at)))
-      .map((row) => ({ id: text(row.id), name: text(row.name) })),
+      .map((row) => ({
+        id: text(row.id),
+        name: text(row.name),
+        gone: Boolean(row.archived_at),
+      })),
     dueNextMonth: settings[0]?.due_next_month === true,
     dailyEmail: settings[0]?.daily_email === true,
     bankPurchases: settings[0]?.bank_purchases !== false,

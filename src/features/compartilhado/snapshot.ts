@@ -15,6 +15,7 @@ export function shareData(finance: Finance, personId: string | null = null) {
     personId ? row.personId === personId : row.forOther === true
   const expenses = finance.expenses.filter(theirs)
   const plans = finance.plans.filter(theirs)
+  const lent = finance.bills.filter(theirs)
   const invoiceOf = new Map(finance.invoices.map((item) => [item.id, item]))
 
   const rests = (personId ? [] : finance.invoices).flatMap((invoice) => {
@@ -46,7 +47,7 @@ export function shareData(finance: Finance, personId: string | null = null) {
     ...rests.map((item) => item.cardId),
   ])
   const categoryIds = new Set(
-    [...expenses, ...plans].flatMap((item) => item.categoryId ?? []),
+    [...expenses, ...plans, ...lent].flatMap((item) => item.categoryId ?? []),
   )
 
   return {
@@ -88,6 +89,16 @@ export function shareData(finance: Finance, personId: string | null = null) {
       firstMonth: plan.firstMonth,
       categoryId: plan.categoryId ?? null,
       occurredAt: plan.occurredAt ?? null,
+    })),
+    // Each Pix made for them, and whether it came back.
+    lent: lent.map((bill) => ({
+      id: bill.id,
+      month: bill.month,
+      description: bill.description,
+      amount: toDecimal(bill.amount),
+      occurredAt: bill.occurredAt ?? null,
+      categoryId: bill.categoryId ?? null,
+      paidBackOn: bill.paidBackOn ?? null,
     })),
     rests,
     categories: finance.categories

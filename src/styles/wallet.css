@@ -3934,7 +3934,7 @@ a.row-button {
   color: var(--ink);
   text-align: left;
 }
-.owed-months button > span {
+.owed-months button > span:not(.owed-mark) {
   display: grid;
   font-size: 15px;
   font-weight: 600;
@@ -3954,7 +3954,21 @@ a.row-button {
   height: 18px;
   color: var(--pos);
 }
+.owed-months button {
+  position: relative;
+}
+.owed-months button:focus-visible {
+  outline-offset: -2px;
+}
+/* One mark that goes from month to month, over the others and under its text */
 .owed-months [aria-pressed='true'] {
+  z-index: 1;
+}
+.owed-mark {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 18px;
   background: var(--pill);
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
@@ -3995,9 +4009,8 @@ a.row-button {
   .owed-months button + button {
     border-top: 1px solid var(--line);
   }
-  .owed-months [aria-pressed='true'] {
+  .owed-mark {
     border-radius: 20px;
-    background: var(--pill);
   }
   .owed-months > p {
     margin: 12px 16px 0;
@@ -4024,6 +4037,7 @@ a.row-button {
 
 /* A person's cards, opened and closed one by one */
 .bank-card.person {
+  z-index: 1;
   align-items: center;
   height: 66px;
   padding: 0;
@@ -4064,19 +4078,29 @@ a.row-button {
   display: grid;
   grid-template-rows: 0fr;
 }
+.segmented + .person-card {
+  margin-top: 16px;
+}
+/* One piece with its card: the list begins behind the card's curve */
 .unfold[data-open] {
   grid-template-rows: 1fr;
+  margin-top: -24px;
 }
 .unfold > .lines {
   min-height: 0;
   overflow: hidden;
+  border-radius: 0 0 24px 24px;
 }
-.unfold > .lines > ul {
-  margin-top: 8px;
+[data-look] .person-card > .unfold > .lines > ul {
+  padding-top: 28px;
+  border-radius: 0;
+  clip-path: inset(var(--under, 0) 0 0);
 }
 @media (prefers-reduced-motion: no-preference) {
   .unfold {
-    transition: grid-template-rows 0.42s cubic-bezier(0.45, 0, 0.15, 1);
+    transition:
+      grid-template-rows 0.42s cubic-bezier(0.45, 0, 0.15, 1),
+      margin-top 0.42s cubic-bezier(0.45, 0, 0.15, 1);
   }
 }
 .owed-months {
@@ -4089,4 +4113,29 @@ a.row-button {
 }
 .wallet-owed .owed-head h3 {
   display: block;
+}
+
+/* The open one stays while its own list goes by, to be closed from anywhere */
+.bank-card.person[data-open] {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.card-art.loose {
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+}
+.card-art.loose svg {
+  width: 18px;
+  height: 18px;
+}
+@media (min-width: 1100px) {
+  .shared-pane .bank-card.person[data-open] {
+    top: 12px;
+  }
+}
+.page-hero + .wide-action {
+  margin-top: 14px;
 }

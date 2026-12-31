@@ -55,6 +55,15 @@ export async function addPerson(userId: string, name: string) {
   return id
 }
 
+/** Out of the list, with what they bought kept; they stop seeing the cards. */
+export async function archivePerson(id: string) {
+  const { error } = await supabase()
+    .from('people')
+    .update({ archived_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
+}
+
 /** False when purchases are still marked as this person's. */
 export async function removePerson(id: string) {
   const { error } = await supabase().from('people').delete().eq('id', id)

@@ -1,3 +1,5 @@
+import { isOwners, whoOf } from '../../domain/people'
+import type { Payback } from '../meses/paidBack'
 import { whenLabel } from '../../domain/timeline'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -82,7 +84,9 @@ export interface WalletActions {
   readonly onExpense: (id: string) => void
   readonly onUseCarry: (hint: CarryHint) => void
   /** Someone sent money back: everything they owe, or one card. */
-  readonly onPersonPaid: (income: IncomeRow) => void
+  readonly onPersonPaid: (back: Payback, name: string) => void
+  /** One Pix made for someone came back, or did not after all. */
+  readonly onBillBack: (bill: BillRow, back: boolean) => void
   readonly onPersonUndo: (key: string, month?: Month) => void
   readonly onCardUnpaid: (incomes: readonly IncomeRow[]) => void
 }
@@ -211,7 +215,10 @@ export function Wallet({
   const openTheirs = (item: OutflowItem) => {
     if (item.source === 'expense') actions.onExpense(item.id)
     else if (item.source === 'installment') editor.plan(item.id)
-    else if (item.cardId) go({ at: 'cartao', id: item.cardId })
+    else if (item.source === 'bill') {
+      const bill = saved.bills.find((row) => row.id === item.id)
+      if (bill) actions.onBill(bill)
+    } else if (item.cardId) go({ at: 'cartao', id: item.cardId })
   }
 
   /** From "Últimas compras": it may be of any month. */
@@ -253,6 +260,8 @@ export function Wallet({
     const category = finance.categories.find(
       (row) => row.id === item.categoryId,
     )
+    const nameOf = (row: BillRow) =>
+      people.find((person) => person.key === whoOf(row))?.name
     return (
       <Line
         key={item.id}
@@ -260,7 +269,11 @@ export function Wallet({
         detail={
           item.autoDebitDay
             ? `débito automático, dia ${item.autoDebitDay}`
-            : [whenLabel(null, item.occurredAt, today()), category?.name]
+            : [
+                whenLabel(null, item.occurredAt, today()),
+                !isOwners(item) && `pra ${nameOf(item)}`,
+                category?.name,
+              ]
                 .filter(Boolean)
                 .join(' · ') || undefined
         }
@@ -363,6 +376,7 @@ export function Wallet({
                   who={someone.key}
                   onOpen={openTheirs}
                   onPaid={actions.onPersonPaid}
+                  onBillBack={actions.onBillBack}
                   onUndo={(ref) => actions.onPersonUndo(someone.key, ref)}
                   onCardUnpaid={actions.onCardUnpaid}
                 />

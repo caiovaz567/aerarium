@@ -186,6 +186,28 @@ select pg_temp.expect_error($q$insert into public.incomes (month_id, description
 select pg_temp.expect_error($q$update public.user_settings set other_person = '   '$q$, '23514', 'Nome da outra pessoa nao e vazio');
 update public.invoice_expenses set reviewed_at = now() where for_other;
 select pg_temp.assert_true((select bool_and(reviewed_at is not null) from public.invoice_expenses where for_other), 'Gasto do banco guarda quando foi conferido');
+-- A Pix made for someone: out of the owner's money until it comes back.
+create temp table lent_before as select available, outflows from public.v_month_summary order by ref limit 1;
+insert into public.bills (month_id, description, amount, paid, paid_on, for_other) values ((select id from public.months order by ref limit 1), 'Pix do Pai', 100, true, '2031-01-02', true);
+select pg_temp.assert_true((select available = (select available - 100 from lent_before) from public.v_month_summary order by ref limit 1), 'Pix feito por outra pessoa sai do saldo');
+update public.bills set paid_back_on = '2031-01-09' where description = 'Pix do Pai';
+select pg_temp.assert_true((select available = (select available from lent_before) and outflows = (select outflows from lent_before) from public.v_month_summary order by ref limit 1), 'Pix devolvido volta pro saldo');
+select pg_temp.expect_error($q$update public.bills set for_other = false where description = 'Pix do Pai'$q$, '23514', 'Conta do dono nao tem devolucao');
+select pg_temp.expect_error($q$update public.bills set person_id = gen_random_uuid() where description = 'Pix do Pai'$q$, '23514', 'Pix e de uma pessoa so');
+delete from public.bills where description = 'Pix do Pai';
+-- Someone who paid it all leaves the list: the owner says only that.
+insert into public.people (id, name) values ('10000000-0000-4000-8000-0000000000e1', 'Quitou');
+select pg_temp.expect_error($q$update public.people set accepted = true where id = '10000000-0000-4000-8000-0000000000e1'$q$, '42501', 'Dono nao aceita por outra pessoa');
+reset role;
+update public.people set linked_user_id = '10000000-0000-4000-8000-000000000002', accepted = true where id = '10000000-0000-4000-8000-0000000000e1';
+insert into public.shares (owner_id, viewer_id, viewer_email, owner_name, person_id) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'b@example.test', 'A', '10000000-0000-4000-8000-0000000000e1');
+set local role authenticated;
+update public.people set archived_at = now() where id = '10000000-0000-4000-8000-0000000000e1';
+select pg_temp.assert_true((select linked_user_id is null and not accepted from public.people where id = '10000000-0000-4000-8000-0000000000e1') and not exists (select 1 from public.shares where person_id = '10000000-0000-4000-8000-0000000000e1'), 'Quem sai da lista para de ver');
+reset role;
+select pg_temp.assert_true(not exists (select 1 from private.my_people('10000000-0000-4000-8000-000000000001') where id = '10000000-0000-4000-8000-0000000000e1'), 'Quem saiu nao aparece na lista');
+set local role authenticated;
+delete from public.people where id = '10000000-0000-4000-8000-0000000000e1';
 -- Sharing with the other person's account: only the Edge Function creates it.
 select pg_temp.expect_error($q$insert into public.shares (owner_id, viewer_id, viewer_email, owner_name) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'b@example.test', 'A')$q$, '42501', 'App nao cria compartilhamento sozinho');
 reset role;
@@ -271,6 +293,7 @@ update public.installment_plans set removed_at = now() where person_id = '100000
 select pg_temp.assert_true((select people_share = 10 and calculated_total = 10 from public.v_invoice_totals where invoice_id = '10000000-0000-4000-8000-0000000000f4'), 'Parcelado removido sai da fatura');
 update public.installment_plans set removed_at = null where person_id = '10000000-0000-4000-8000-0000000000f1';
 select pg_temp.expect_error($q$delete from public.people where id = '10000000-0000-4000-8000-0000000000f1'; set constraints all immediate$q$, '23503', 'Pessoa com compras nao sai da lista');
+insert into public.bills (user_id, month_id, description, amount, person_id) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-0000000000f3', 'Pix da pessoa', 10, '10000000-0000-4000-8000-0000000000f1');
 delete from auth.users where id = '10000000-0000-4000-8000-000000000001';
 -- What a commit would check: the test itself rolls back.
 set constraints all immediate;

@@ -2,20 +2,20 @@ import { today } from '../../data/useFinance'
 import { whenLabel } from '../../domain/timeline'
 import { itemWhen } from '../meses/outflowText'
 import { useMemo, useState } from 'react'
-import type { Finance, IncomeRow } from '../../data/finance'
+import type { BillRow, Finance, IncomeRow } from '../../data/finance'
 import type { OutflowItem } from '../../domain/categories'
 import { formatMoney } from '../../domain/money'
 import { monthLabel, type Month } from '../../domain/months'
 import { OTHER } from '../../domain/people'
 import { CheckButton } from '../../ui/controls'
-import { cardPayback, paidIncome } from '../meses/paidBack'
+import { cardPayback, payAll, type Payback } from '../meses/paidBack'
 import { describeOutflow } from '../meses/outflowText'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
 import { BigMoney } from './BigMoney'
 import { OwedMonths } from './OwedMonths'
 import { PersonCards } from './PersonCards'
-import { Line, Section } from './parts'
+import { Line } from './parts'
 import {
   personSays,
   personCards,
@@ -26,7 +26,7 @@ import {
 } from './walletView'
 
 const VIEWS = [
-  ['cartao', 'Por cartão'],
+  ['cartao', 'Onde'],
   ['dia', 'Por dia'],
   ['categoria', 'Categoria'],
 ] as const
@@ -42,6 +42,7 @@ export function PersonPage({
   who: key,
   onOpen,
   onPaid,
+  onBillBack,
   onUndo,
   onCardUnpaid,
 }: {
@@ -51,7 +52,9 @@ export function PersonPage({
   /** OTHER, or the person's id. */
   readonly who: string
   readonly onOpen: (item: OutflowItem) => void
-  readonly onPaid: (income: IncomeRow) => void
+  readonly onPaid: (back: Payback, name: string) => void
+  /** One Pix came back, or did not after all. */
+  readonly onBillBack: (bill: BillRow, back: boolean) => void
   readonly onUndo: (month: Month) => void
   readonly onCardUnpaid: (incomes: readonly IncomeRow[]) => void
 }) {
@@ -79,6 +82,11 @@ export function PersonPage({
       item.source === 'installment'
         ? finance.plans.find((entry) => entry.id === item.id)
         : undefined
+    // A Pix made for them: marked by itself when it comes back.
+    const bill =
+      item.source === 'bill'
+        ? finance.bills.find((entry) => entry.id === item.id)
+        : undefined
     return (
       <Line
         key={`${item.source}-${item.id}`}
@@ -92,7 +100,15 @@ export function PersonPage({
         ]
           .filter(Boolean)
           .join(' · ')}
-        {...(alone ? {} : { value: formatMoney(item.amount) })}
+        {...(alone && !bill ? {} : { value: formatMoney(item.amount) })}
+        {...(bill &&
+          !forecast && {
+            check: {
+              label: `${text.title}, ${formatMoney(item.amount)}`,
+              paid: Boolean(bill.paidBackOn),
+              onChange: (back: boolean) => onBillBack(bill, back),
+            },
+          })}
         {...(!forecast && { onOpen: () => onOpen(item) })}
       />
     )
@@ -112,9 +128,10 @@ export function PersonPage({
           <button
             type="button"
             className="wide-action"
-            onClick={() => onPaid(paidIncome(finance, month, due, listed))}
+            onClick={() => onPaid(payAll(finance, month, due, listed), name)}
           >
-            {name} pagou{cards.length > 1 ? ' tudo' : ''}
+            {name} pagou
+            {cards.length + (loose.length ? 1 : 0) > 1 ? ' tudo' : ''}
           </button>
         )}
         {!forecast && owed > 0 && due === 0 && (
@@ -152,6 +169,7 @@ export function PersonPage({
                 <PersonCards
                   key={month}
                   cards={cards}
+                  loose={{ items: loose, total: looseTotal }}
                   nameOf={({ card }) => `${name} no ${card.name}`}
                   row={row}
                   check={
@@ -165,15 +183,12 @@ export function PersonPage({
                               if (!paid)
                                 return onCardUnpaid(payback.undo(card.id))
                               const income = payback.pay(card.id, part)
-                              if (income) onPaid(income)
+                              if (income) onPaid({ income, bills: [] }, name)
                             }}
                           />
                         )
                   }
                 />
-                <Section title="Fora dos cartões" end={formatMoney(looseTotal)}>
-                  {loose.map((item) => row(item, loose.length === 1))}
-                </Section>
               </>
             )}
             {view === 'dia' && (

@@ -1,5 +1,5 @@
-import type { Finance, IncomeRow } from '../../data/finance'
-import { paidIncome } from './paidBack'
+import type { Finance } from '../../data/finance'
+import { payAll, type Payback } from './paidBack'
 import { formatMoney, type Cents } from '../../domain/money'
 import { monthName, type Month } from '../../domain/months'
 
@@ -24,7 +24,7 @@ export function OwedBlock({
   readonly due: Cents
   /** Someone in the list, instead of the other person. */
   readonly person?: { readonly id: string; readonly name: string }
-  readonly onPaid: (income: IncomeRow) => void
+  readonly onPaid: (back: Payback) => void
   readonly onUndo: () => void
 }) {
   const name = person?.name ?? finance.otherPerson!
@@ -58,7 +58,7 @@ export function OwedBlock({
         <button
           type="button"
           className="btn primary"
-          onClick={() => onPaid(paidIncome(finance, month, due, person))}
+          onClick={() => onPaid(payAll(finance, month, due, person))}
         >
           {name} pagou
         </button>

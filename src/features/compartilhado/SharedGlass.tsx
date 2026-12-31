@@ -20,7 +20,7 @@ import { TimelineView } from '../meses/TimelineView'
 import { sharedMonth, sharedOwed } from './sharedFinance'
 
 const VIEWS = [
-  ['cartao', 'Por cartão'],
+  ['cartao', 'Onde'],
   ['dia', 'Por dia'],
   ['categoria', 'Categoria'],
 ] as const
@@ -65,6 +65,9 @@ export function SharedGlass({
         name={text.title}
         detail={[
           itemWhen(finance, item),
+          item.source === 'bill' &&
+            finance.bills.find((entry) => entry.id === item.id)?.paidBackOn &&
+            'já devolveu',
           whenLabel(null, plan?.occurredAt, today()),
           plan && `parcela ${item.number} de ${plan.totalInstallments}`,
           category?.name,
@@ -123,12 +126,10 @@ export function SharedGlass({
                 <PersonCards
                   key={ref}
                   cards={cards}
+                  loose={{ items: loose, total: looseTotal }}
                   nameOf={({ card }) => `Suas compras no ${card.name}`}
                   row={row}
                 />
-                <Section title="Fora dos cartões" end={formatMoney(looseTotal)}>
-                  {loose.map((item) => row(item, loose.length === 1))}
-                </Section>
               </>
             )}
             {shown === 'dia' && (

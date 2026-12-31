@@ -59,8 +59,10 @@ export function walletPeople(
       name: person.name,
       ...personBalance(month, finance, person.id),
       cards: cardsOf(person.id),
+      gone: person.gone ?? false,
     })),
-  ]
+    // Whoever left the list is only in the months they were part of.
+  ].filter((person) => !('gone' in person && person.gone) || person.owed > 0)
 }
 
 /**
@@ -128,7 +130,7 @@ export function personSays(
     return `Já devolveu ${formatMoney(cents(owed - due))} de ${formatMoney(owed)}.`
   // The cards are listed right below.
   if (cards.length > 1) return ''
-  return cards.length ? '' : 'Em parcelas fora dos cartões.'
+  return cards.length ? '' : 'Fora dos cartões.'
 }
 
 /** "Pai", "Pai e Vini", "Pai, Vini e Ana". */

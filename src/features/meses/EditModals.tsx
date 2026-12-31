@@ -21,7 +21,7 @@ import { CategoryPicker } from '../../ui/CategoryPicker'
 import { WhenField } from '../../ui/WhenField'
 import { instantToSaoPaulo, saoPauloToInstant } from '../../domain/timeline'
 import { dayMonth, monthLabel, type Month } from '../../domain/months'
-import { whoFields, whoOf, type Who } from '../../domain/people'
+import { ME, whoFields, whoOf, type Who } from '../../domain/people'
 import { Modal } from '../../ui/Modal'
 import { readMoney } from './forms'
 
@@ -110,12 +110,18 @@ export function BillModal({
   bill,
   cards,
   categories,
+  otherPerson,
+  people,
   onClose,
   onSave,
   onDelete,
 }: {
   readonly bill: BillRow
   readonly categories: readonly Category[]
+  /** Who a Pix may have been made for; nobody, without them. */
+  readonly otherPerson?: string | null | undefined
+  readonly people?:
+    readonly { readonly id: string; readonly name: string }[] | undefined
   readonly onClose: () => void
   readonly onSave: (changes: {
     description: string
@@ -125,6 +131,8 @@ export function BillModal({
     occurredAt: string | null
     paidFrom: string | null
     autoDebitDay: number | null
+    forOther?: boolean
+    personId?: string | null
   }) => void
   readonly onDelete: () => void
   /** For "Saiu de": the banks of these cards come first. */
@@ -141,6 +149,7 @@ export function BillModal({
   const [value, setValue] = useState(formatMoneyInput(bill.amount))
   const [paid, setPaid] = useState(bill.paid)
   const [categoryId, setCategoryId] = useState(bill.categoryId ?? null)
+  const [who, setWho] = useState<Who>(whoOf(bill))
   const [auto, setAuto] = useState(Boolean(bill.autoDebitDay))
   const [autoDay, setAutoDay] = useState(String(bill.autoDebitDay ?? ''))
   const autoDayId = useId()
@@ -173,7 +182,8 @@ export function BillModal({
           categoryId,
           occurredAt,
           paidFrom,
-          autoDebitDay: auto ? day : null,
+          autoDebitDay: auto && who === ME ? day : null,
+          ...whoFields(who),
         })
       }}
     >
@@ -200,16 +210,26 @@ export function BillModal({
               value={categoryId}
               onChange={setCategoryId}
             />
+            {Boolean(otherPerson || people?.length) && (
+              <PickWho
+                other={otherPerson}
+                people={people}
+                value={who}
+                onChange={setWho}
+              />
+            )}
             <PickDate label="Quando" time value={when} onChange={setWhen} />
-            <PickDay
-              label="Débito automático"
-              value={auto ? autoDay : ''}
-              none="Não"
-              onChange={(next) => {
-                setAuto(next !== '')
-                setAutoDay(next)
-              }}
-            />
+            {who === ME && (
+              <PickDay
+                label="Débito automático"
+                value={auto ? autoDay : ''}
+                none="Não"
+                onChange={(next) => {
+                  setAuto(next !== '')
+                  setAutoDay(next)
+                }}
+              />
+            )}
           </PickList>
           {auto && (
             <p className="launch-hint">Fica paga sozinha no dia, todo mês.</p>

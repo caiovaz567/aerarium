@@ -144,7 +144,8 @@ export async function entries(
  from public.invoice_expenses e join public.invoices i on i.id=e.invoice_id and i.user_id=e.user_id
  where e.user_id=${user}
  union all
- select id,'conta',month_id,null,category_id,description,amount,paid,'eu',created_at,(occurred_at at time zone 'America/Sao_Paulo')::date,false,null,null,null,null,null
+ select id,'conta',month_id,null,category_id,description,amount,paid,
+ case when person_id is not null then 'outra_pessoa' when for_other then 'pai' else 'eu' end,created_at,(occurred_at at time zone 'America/Sao_Paulo')::date,false,null,null,null,null,null
  from public.bills where user_id=${user}
  union all
  select n.id,case n.kind when 'from_other' then 'repasse' when 'carryover' then 'sobra' else 'entrada' end,

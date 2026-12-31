@@ -1,72 +1,161 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import { cardColor, deepColor } from '../../domain/cardColor'
+import type { Cents } from '../../domain/money'
 import { formatMoney } from '../../domain/money'
 import { Lens } from '../../glass/Lens'
 import { CardArt } from '../../ui/CardArt'
-import type { PersonCard } from './walletView'
+import { WalletIcon } from '../../ui/icons'
+import type { PersonCard, WalletItem } from './walletView'
 
 const many = (count: number, one: string, more: string) =>
   count ? `${count} ${count === 1 ? one : more}` : null
 
+/** An open card and its list are one piece: the list begins behind its curve. */
+const CURVE = 24
+
+/** Hides what of each list has gone under its card, which stays on top. */
+const tuck = () => {
+  for (const head of document.querySelectorAll(
+    '.bank-card.person[data-open]',
+  )) {
+    const list = head.nextElementSibling?.querySelector('ul')
+    if (!list) continue
+    const under =
+      head.getBoundingClientRect().bottom -
+      CURVE -
+      list.getBoundingClientRect().top
+    list.style.setProperty('--under', `${Math.max(0, Math.round(under))}px`)
+  }
+}
+
+/** What was not on a card: a Pix made for them, an installment apart. */
+const LOOSE = 'fora'
+const LOOSE_COLOR = '#33476b'
+
 /**
- * What someone bought, card by card, like the cards of the home: each opens
- * and closes its own list. With one card there is nothing to choose: open.
+ * What someone owes, place by place, like the cards of the home: each opens
+ * and closes its own list, and stays on top while its list goes by. With one
+ * place there is nothing to choose: open.
  */
 export function PersonCards({
   cards,
+  loose,
   nameOf,
   row,
   check,
 }: {
   readonly cards: readonly PersonCard[]
+  readonly loose: {
+    readonly items: readonly WalletItem[]
+    readonly total: Cents
+  }
   /** What the card is here, read aloud: "Pai no Nubank". */
   readonly nameOf: (part: PersonCard) => string
-  readonly row: (item: PersonCard['items'][number], alone: boolean) => ReactNode
+  readonly row: (item: WalletItem, alone: boolean) => ReactNode
   /** Its paid circle, for who can mark it. */
   readonly check?: ((part: PersonCard) => ReactNode) | undefined
 }) {
   const [open, setOpen] = useState<readonly string[]>([])
-  const sorted = [...cards].sort((a, b) => b.total - a.total)
-  return sorted.map((part) => {
-    const { card, items, total } = part
-    const alone = cards.length === 1
-    const shown = alone || open.includes(card.id)
+  const byPix = loose.items.some((item) => item.source === 'bill')
+  const places = [
+    ...cards.map((part) => ({
+      key: part.card.id,
+      name: part.card.name,
+      said: nameOf(part),
+      tint: deepColor(cardColor(part.card)),
+      mark: <CardArt card={part.card} size="xs" />,
+      items: part.items,
+      total: part.total,
+      check: check?.(part),
+    })),
+    ...(loose.items.length
+      ? [
+          {
+            key: LOOSE,
+            name: byPix ? 'Pix e dinheiro' : 'Fora dos cartões',
+            said: byPix ? 'Por Pix ou dinheiro' : 'Fora dos cartões',
+            tint: LOOSE_COLOR,
+            mark: (
+              <span className="card-art xs loose" aria-hidden="true">
+                <WalletIcon />
+              </span>
+            ),
+            items: loose.items,
+            total: loose.total,
+            check: null,
+          },
+        ]
+      : []),
+  ].sort((a, b) => b.total - a.total)
+
+  useEffect(() => {
+    // Captured: who scrolls is the dialog, its right side or the page.
+    const on = { capture: true, passive: true }
+    window.addEventListener('scroll', tuck, on)
+    return () => window.removeEventListener('scroll', tuck, on)
+  }, [])
+
+  const toggle = (event: MouseEvent<HTMLElement>, key: string) => {
+    // Closed from the top of the screen, half way down its list: the list goes
+    // back to its start first, so the card does not move and what comes next
+    // comes up to it.
+    const place = event.currentTarget.closest('section')!
+    const head = place.firstElementChild!
+    const passed =
+      head.getBoundingClientRect().top - place.getBoundingClientRect().top
+    if (passed > 1) {
+      let box: HTMLElement | null = place.parentElement
+      while (box && box.scrollHeight <= box.clientHeight + 1)
+        box = box.parentElement
+      ;(box ?? document.documentElement).scrollTop -= passed
+    }
+    setOpen((list) =>
+      list.includes(key) ? list.filter((id) => id !== key) : [...list, key],
+    )
+  }
+
+  return places.map((place) => {
+    const { key, items } = place
+    const alone = places.length === 1
+    const shown = alone || open.includes(key)
     const plans = items.filter((item) => item.source === 'installment').length
-    const tint = deepColor(cardColor(card))
+    const pix = items.filter((item) => item.source === 'bill').length
     return (
-      <section className="person-card" key={card.id} aria-label={nameOf(part)}>
+      <section className="person-card" key={key} aria-label={place.said}>
         <div
           className="bank-card person"
-          style={{ '--cc': tint } as CSSProperties}
+          style={{ '--cc': place.tint } as CSSProperties}
+          data-open={shown || undefined}
         >
-          <Lens tint={tint} />
+          <Lens tint={place.tint} />
           <button
             type="button"
             aria-expanded={shown}
             disabled={alone}
-            onClick={() =>
-              setOpen((list) =>
-                shown
-                  ? list.filter((id) => id !== card.id)
-                  : [...list, card.id],
-              )
-            }
+            onClick={(event) => toggle(event, key)}
           >
-            <CardArt card={card} size="xs" />
+            {place.mark}
             <span className="bank-card-name">
-              <b>{card.name}</b>
+              <b>{place.name}</b>
               <small>
                 {[
-                  many(items.length - plans, 'compra', 'compras'),
+                  many(items.length - plans - pix, 'compra', 'compras'),
+                  many(pix, 'pagamento', 'pagamentos'),
                   many(plans, 'parcela', 'parcelas'),
                 ]
                   .filter(Boolean)
                   .join(' e ')}
               </small>
             </span>
-            <strong>{formatMoney(total)}</strong>
+            <strong>{formatMoney(place.total)}</strong>
           </button>
-          {check?.(part)}
+          {place.check}
         </div>
         <div className="unfold" data-open={shown || undefined}>
           <div className="lines" inert={!shown}>

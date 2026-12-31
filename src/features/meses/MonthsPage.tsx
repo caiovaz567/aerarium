@@ -35,7 +35,7 @@ import { expenseMonth, expenseMonths, saveExpense } from './expenseMove'
 import { IncomesBlock } from './MonthBlocks'
 import { OtherMonth } from './OtherMonth'
 import { OwedBlock } from './OwedBlock'
-import { paidBack } from './paidBack'
+import { allBack, type Payback } from './paidBack'
 import { PersonOptions } from '../pessoas/PersonOptions'
 import { useMonthEnter } from '../../ui/useMonthEnter'
 import { ProfileSwitch } from './ProfileSwitch'
@@ -357,23 +357,34 @@ export function MonthsPage({
       </section>
     )
   // "Pai pagou", in your view and in his: settles his part of the month.
-  const otherPaid = (income: IncomeRow) => {
-    run(ops.restoreIncome(income))
-    toast(`${income.description}: parte dele acertada`, {
+  const settle = ({ income, bills }: Payback, name: string, says: string) => {
+    if (income) run(ops.restoreIncome(income))
+    for (const bill of bills) run(ops.billPaidBack(bill, today()))
+    toast(`${income?.description ?? `${name} devolveu`}: ${says}`, {
       label: 'Desfazer',
-      onClick: () => run(ops.removeIncome(income)),
-    })
-  }
-  const undoPaid = (ref: Month = selected) => {
-    const back = paidBack(finance, ref)
-    for (const income of back) run(ops.removeIncome(income))
-    toast(`${finance.otherPerson} pagou: desfeito`, {
-      label: 'Refazer',
       onClick: () => {
-        for (const income of back) run(ops.restoreIncome(income))
+        if (income) run(ops.removeIncome(income))
+        for (const bill of bills) run(ops.billPaidBack(bill, null))
       },
     })
   }
+  const unsettle = (ref: Month, name: string, personId: string | null) => {
+    const back = allBack(finance, ref, personId)
+    for (const income of back.incomes) run(ops.removeIncome(income))
+    for (const bill of back.bills) run(ops.billPaidBack(bill, null))
+    toast(`${name} pagou: desfeito`, {
+      label: 'Refazer',
+      onClick: () => {
+        for (const income of back.incomes) run(ops.restoreIncome(income))
+        for (const bill of back.bills)
+          run(ops.billPaidBack(bill, bill.paidBackOn ?? today()))
+      },
+    })
+  }
+  const otherPaid = (back: Payback) =>
+    settle(back, finance.otherPerson!, 'parte dele acertada')
+  const undoPaid = (ref: Month = selected) =>
+    unsettle(ref, finance.otherPerson!, null)
   // Unmarks one card of the person: what came back for that invoice goes.
   const cardUnpaid = (incomes: readonly IncomeRow[]) => {
     for (const income of incomes) run(ops.removeIncome(income))
@@ -388,23 +399,9 @@ export function MonthsPage({
   const undoPersonPaid = (
     person: { id: string; name: string },
     ref: Month = selected,
-  ) => {
-    const back = paidBack(finance, ref, person.id)
-    for (const income of back) run(ops.removeIncome(income))
-    toast(`${person.name} pagou: desfeito`, {
-      label: 'Refazer',
-      onClick: () => {
-        for (const income of back) run(ops.restoreIncome(income))
-      },
-    })
-  }
-  const personPaid = (income: IncomeRow) => {
-    run(ops.restoreIncome(income))
-    toast(`${income.description}: parte acertada`, {
-      label: 'Desfazer',
-      onClick: () => run(ops.removeIncome(income)),
-    })
-  }
+  ) => unsettle(ref, person.name, person.id)
+  const personPaid = (back: Payback, name = 'Pessoa') =>
+    settle(back, name, 'parte acertada')
   // In your view: who in your list owes you this month.
   const peopleOwed = (finance.people ?? []).flatMap((person) => {
     const { owed, due } = personBalance(selected, shown, person.id)
@@ -492,6 +489,8 @@ export function MonthsPage({
           bill={bill}
           cards={finance.cards}
           categories={finance.categories}
+          otherPerson={finance.otherPerson}
+          people={finance.people}
           onClose={close}
           onDelete={() => deleteBill(bill)}
           onSave={(changes) => {
@@ -596,6 +595,17 @@ export function MonthsPage({
             onExpense: (id) => setDialog({ kind: 'expense', id }),
             onUseCarry: carryOver,
             onPersonPaid: personPaid,
+            onBillBack: (bill, back) => {
+              run(ops.billPaidBack(bill, back ? today() : null))
+              toast(
+                `${bill.description}: ${back ? 'devolvido' : 'ainda te devem'}`,
+                {
+                  label: 'Desfazer',
+                  onClick: () =>
+                    run(ops.billPaidBack(bill, bill.paidBackOn ?? null)),
+                },
+              )
+            },
             onPersonUndo: (key, ref) => {
               const person = finance.people?.find((item) => item.id === key)
               if (person) undoPersonPaid(person, ref)

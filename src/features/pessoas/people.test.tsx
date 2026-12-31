@@ -337,7 +337,7 @@ describe('quem usa seus cartões', () => {
     ])
   })
 
-  it('com compra marcada: avisa e não apaga nada', async () => {
+  it('ainda deve: diz quanto e de que mês, e não tira', async () => {
     answers.list = { people: [listed.people[0]] }
     const base = financeFixture()
     renderApp('/pessoas', undefined, {
@@ -359,8 +359,49 @@ describe('quem usa seus cartões', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Toca de novo pra confirmar' }),
     )
-    expect(await screen.findByText(/tem compras marcadas/)).toBeVisible()
+    expect(await screen.findByText(/^Prima ainda te deve R\$/)).toBeVisible()
     expect(fake.current!.calls).toEqual([])
+  })
+
+  it('já pagou tudo: sai da lista, e o que comprou continua lá', async () => {
+    answers.list = { people: [listed.people[0]] }
+    const base = financeFixture()
+    const bought = { ...base.expenses[0]!, id: 'da-prima', personId: 'p1' }
+    const invoice = base.invoices.find((item) => item.id === bought.invoiceId)!
+    renderApp('/pessoas', undefined, {
+      ...base,
+      otherPerson: null,
+      people: [{ id: 'p1', name: 'Prima' }],
+      expenses: [...base.expenses, bought],
+      incomes: [
+        ...base.incomes,
+        {
+          id: 'pagou',
+          monthId: invoice.monthId,
+          month: invoice.month,
+          description: 'Prima pagou',
+          amount: bought.amount,
+          kind: 'from_other',
+          personId: 'p1',
+          sortOrder: 9,
+        },
+      ],
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remover Prima' }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Toca de novo pra confirmar' }),
+    )
+    expect(await screen.findByText('Prima saiu da sua lista')).toBeVisible()
+    // Only a date on the person: no purchase and no payment is touched.
+    expect(fake.current!.calls).toEqual([
+      expect.objectContaining({
+        table: 'people',
+        op: 'update',
+        payload: { archived_at: expect.any(String) },
+      }),
+    ])
   })
 
   it('remover pede confirmação e volta pra lista', async () => {
@@ -727,7 +768,7 @@ describe('compras das pessoas da lista', () => {
     ).toHaveAttribute('href', '/pessoas')
   })
 
-  it('pessoa com compra marcada não sai da lista, e avisa', async () => {
+  it('compra que o app ainda não viu: sai da lista sem apagar', async () => {
     answers.list = {
       people: [{ id: 'vini', name: 'Vini', username: null, accepted: false }],
     }
@@ -744,7 +785,12 @@ describe('compras das pessoas da lista', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Toca de novo pra confirmar' }),
     )
-    expect(await screen.findByText(/tem compras marcadas/)).toBeVisible()
+    expect(await screen.findByText('Vini saiu da sua lista')).toBeVisible()
+    expect(fake.current!.calls.at(-1)).toMatchObject({
+      table: 'people',
+      op: 'update',
+      payload: { archived_at: expect.any(String) },
+    })
     localStorage.removeItem('aerarium.perfil')
   })
 })

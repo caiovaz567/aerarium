@@ -19,6 +19,13 @@ export const whoFields = (who: Who) => ({
 /** Neither the other person's nor anyone else's. */
 export const isOwners = (row: Owned) => !row.forOther && !row.personId
 
+/**
+ * A bill that is money gone from the owner: every one of theirs, and a Pix made
+ * for someone while it has not been sent back.
+ */
+export const isOut = (bill: Owned & { readonly paidBackOn?: string | null }) =>
+  isOwners(bill) || !bill.paidBackOn
+
 /** What the person typed, as usernames are stored: "@Caio " is "caio". */
 export const cleanUsername = (value: string) =>
   value.trim().replace(/^@+/, '').toLowerCase()

@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import type { Card, Finance, IncomeRow } from '../../data/finance'
+import type { Card, Finance } from '../../data/finance'
 import { today } from '../../data/useFinance'
 import { cardColor, deepColor } from '../../domain/cardColor'
 import type { OutflowItem } from '../../domain/categories'
@@ -20,7 +20,7 @@ import { IncomeIcon, LayersIcon, PlusIcon, RepeatIcon } from '../../ui/icons'
 import { cardInvoiceView } from '../cartao/cardView'
 import { SharedOwed } from '../compartilhado/SharedOwed'
 import { type CardOutflow, type monthView } from '../meses/monthView'
-import { paidIncome } from '../meses/paidBack'
+import { payAll, type Payback } from '../meses/paidBack'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
 import { BigMoney } from './BigMoney'
@@ -95,7 +95,7 @@ export function Desk({
   readonly onCardPaid: (item: CardOutflow, paid: boolean) => void
   readonly onNewCard: () => void
   readonly onPerson: (key: string) => void
-  readonly onPersonPaid: (income: IncomeRow) => void
+  readonly onPersonPaid: (back: Payback, name: string) => void
   readonly onPersonUndo: (key: string) => void
   readonly onItem: (item: OutflowItem) => void
 }) {
@@ -244,7 +244,7 @@ export function Desk({
                                     person.cards.map((card) => card.name),
                                   )
                                 : person.owed > 0
-                                  ? 'parcelas fora dos cartões'
+                                  ? 'fora dos cartões'
                                   : 'nada nesse mês'}
                         </small>
                       </span>
@@ -259,7 +259,7 @@ export function Desk({
                         aria-label={`${person.name} pagou`}
                         onClick={() =>
                           onPersonPaid(
-                            paidIncome(
+                            payAll(
                               finance,
                               month,
                               person.due,
@@ -267,6 +267,7 @@ export function Desk({
                                 ? undefined
                                 : { id: person.key, name: person.name },
                             ),
+                            person.name,
                           )
                         }
                       >

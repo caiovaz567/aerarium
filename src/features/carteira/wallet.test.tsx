@@ -197,6 +197,81 @@ describe('Carteira', () => {
     expect(writes()).toEqual([])
   })
 
+  it('Pix pro Pai: sai do saldo, fica no Te deve, e volta quando ele devolve', async () => {
+    open()
+    press('Lançar gasto ou entrada')
+    type('10000')
+    pick('Onde', 'none')
+    pick('De quem', 'other')
+    // It is already gone: nothing to ask about having paid it.
+    expect(
+      within(dialog()).queryByRole('checkbox', { name: /paguei/i }),
+    ).not.toBeInTheDocument()
+    expect(text(dialog())).toContain('Pai fica te devendo mais R$ 100,00')
+    expect(text(dialog())).toContain('setembro fica com R$ 4.126,83 até voltar')
+    press('Lançar', dialog())
+    await settle()
+    const month = () => screen.getByRole('region', { name: 'Resumo do mês' })
+    await waitFor(() => expect(text(month())).toContain('R$ 4.126,83'))
+    expect(writes().at(-1)).toMatchObject({
+      table: 'bills',
+      op: 'insert',
+      payload: { for_other: true, person_id: null, paid: true },
+    })
+    press('Ver Pai')
+    fireEvent.click(
+      within(dialog()).getByRole('button', { name: /^Pix e dinheiro/ }),
+    )
+    press(/^Marcar como pago: Gasto/, dialog())
+    await settle()
+    expect(writes().at(-1)).toMatchObject({
+      table: 'bills',
+      op: 'update',
+      payload: { paid_back_on: expect.stringMatching(/^\d{4}-/) },
+    })
+    press('Fechar', dialog())
+    await waitFor(() => expect(text(month())).toContain('R$ 4.226,83'))
+  })
+
+  it('"Pai pagou tudo" acerta os cartões e o Pix, e desfaz os dois', async () => {
+    const finance = sharedFixture()
+    const september = finance.months.find((item) => item.ref === '2026-09')!
+    open('/meses/2026-09', {
+      ...finance,
+      bills: [
+        ...finance.bills,
+        {
+          id: 'pix',
+          monthId: september.id,
+          month: september.ref,
+          description: 'Gás',
+          amount: cents(10000),
+          paid: true,
+          paidOn: null,
+          sortOrder: 9,
+          forOther: true,
+        },
+      ],
+    })
+    press('Ver Pai')
+    expect(text(dialog())).toContain('R$ 230,00')
+    press('Pai pagou tudo', dialog())
+    await settle()
+    const saved = () =>
+      writes().map((call) => [call.table, call.op, call.payload])
+    // R$ 130,00 for the cards, and the Pix marked by itself.
+    expect(saved()).toEqual([
+      ['incomes', 'insert', expect.objectContaining({ amount: '130.00' })],
+      ['bills', 'update', { paid_back_on: expect.any(String) }],
+    ])
+    press('Desfazer o pagamento', dialog())
+    await settle()
+    expect(saved().slice(2)).toEqual([
+      ['incomes', 'delete', undefined],
+      ['bills', 'update', { paid_back_on: null }],
+    ])
+  })
+
   it('na fatura, escolhe de quem e o que ver', () => {
     open()
     press(/^Nubank Teste/)
@@ -461,7 +536,7 @@ describe('as outras telas na Carteira', () => {
       )
       expect(dialog()).toHaveTextContent('Pai te deve')
       expect(
-        within(dialog()).getByRole('button', { name: 'Por cartão' }),
+        within(dialog()).getByRole('button', { name: 'Onde' }),
       ).toBeInTheDocument()
     })
 

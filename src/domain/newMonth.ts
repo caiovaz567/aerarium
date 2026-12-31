@@ -1,6 +1,7 @@
 import { monthBalance } from './balance'
 import { cents } from './money'
 import { addMonths, month, type Month } from './months'
+import { isOwners } from './people'
 import type { Bill, FinancialData, Income, Invoice } from './types'
 
 /** Only the first counter advances; 12/12 stays 12/12. */
@@ -55,7 +56,8 @@ export function newMonthDraft(options: NewMonthOptions, data: FinancialData) {
   const bills: Bill[] =
     copy && previous
       ? data.bills
-          .filter((item) => item.month === previous)
+          // A Pix made for someone happened once: it is not of every month.
+          .filter((item) => item.month === previous && isOwners(item))
           .map((item) => ({
             month: target,
             description: advanceCounter(item.description),

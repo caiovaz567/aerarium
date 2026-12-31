@@ -5,6 +5,7 @@ import { parseShared } from '../../data/shared'
 import { fakeSupabase } from '../../test/fakeSupabase'
 import { financeFixture } from '../../test/financeFixture'
 import { renderApp as render } from '../../test/renderApp'
+import { isoDate } from '../../domain/months'
 import { cents } from '../../domain/money'
 import { sharedFinance, sharedMonth } from './sharedFinance'
 import { canonical, shareData } from './snapshot'
@@ -112,6 +113,50 @@ describe('o que o dono mostra, do lado de quem usa os cartões', () => {
       pixKey: null,
       cards: [],
       paidBack: [],
+    })
+  })
+})
+
+describe('o Pix que o dono fez pro pai', () => {
+  it('vai na cópia, soma no que ele deve, e sai quando ele devolve', () => {
+    const base = financeFixture()
+    const september = base.months.find((item) => item.ref === '2026-09')!
+    const copy = (paidBackOn: ReturnType<typeof isoDate> | null) =>
+      shareData({
+        ...base,
+        otherPerson: 'Pai',
+        bills: [
+          ...base.bills,
+          {
+            id: 'pix',
+            monthId: september.id,
+            month: september.ref,
+            description: 'Gás',
+            amount: cents(11000),
+            paid: true,
+            paidOn: null,
+            sortOrder: 9,
+            forOther: true,
+            paidBackOn,
+          },
+        ],
+      })
+    // Only the Pix goes: the owner's own bills stay home.
+    expect(copy(null).lent).toEqual([
+      expect.objectContaining({ description: 'Gás', amount: '110.00' }),
+    ])
+    const month = (paidBackOn: ReturnType<typeof isoDate> | null) => {
+      const view = parseShared({
+        ...raw,
+        lent: copy(paidBackOn).lent,
+      })
+      return sharedMonth(view, sharedFinance(view), september.ref)
+    }
+    expect(month(null)).toMatchObject({ owed: 25995, paid: 2000, due: 23995 })
+    expect(month(isoDate('2026-09-12'))).toMatchObject({
+      owed: 25995,
+      paid: 13000,
+      due: 12995,
     })
   })
 })

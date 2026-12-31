@@ -64,6 +64,9 @@ const billRecord = (row: BillRow) => ({
   occurred_at: row.occurredAt ?? null,
   paid_from: row.paidFrom ?? null,
   auto_debit_day: row.autoDebitDay ?? null,
+  for_other: row.forOther ?? false,
+  person_id: row.personId ?? null,
+  paid_back_on: row.paidBackOn ?? null,
 })
 const invoiceRecord = (row: InvoiceRow) => ({
   id: row.id,
@@ -148,6 +151,17 @@ export const ops = {
         ...f,
         bills: patch(f.bills, bill.id, { paid, paidOn: paid ? today : null }),
       }),
+    }
+  },
+
+  /** A Pix made for someone came back (its day), or did not after all (null). */
+  billPaidBack(bill: BillRow, paidBackOn: ISODate | null): FinanceOp {
+    return {
+      run: () =>
+        ok(
+          table('bills').update({ paid_back_on: paidBackOn }).eq('id', bill.id),
+        ),
+      apply: (f) => ({ ...f, bills: patch(f.bills, bill.id, { paidBackOn }) }),
     }
   },
 
@@ -249,10 +263,14 @@ export const ops = {
       occurredAt?: string | null
       paidFrom?: string | null
       autoDebitDay?: number | null
+      forOther?: boolean
+      personId?: string | null
     },
     today: ISODate,
   ): FinanceOp {
     const paidOn = changes.paid ? (bill.paidOn ?? today) : null
+    // Nobody owes it any more: there is nothing to have come back.
+    const owners = changes.forOther === false && !changes.personId
     return {
       run: () =>
         ok(
@@ -274,12 +292,21 @@ export const ops = {
               ...(changes.autoDebitDay !== undefined && {
                 auto_debit_day: changes.autoDebitDay,
               }),
+              ...(changes.forOther !== undefined && {
+                for_other: changes.forOther,
+                person_id: changes.personId ?? null,
+              }),
+              ...(owners && { paid_back_on: null }),
             })
             .eq('id', bill.id),
         ),
       apply: (f) => ({
         ...f,
-        bills: patch(f.bills, bill.id, { ...changes, paidOn }),
+        bills: patch(f.bills, bill.id, {
+          ...changes,
+          paidOn,
+          ...(owners && { paidBackOn: null }),
+        }),
       }),
     }
   },

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Finance, IncomeRow } from '../../data/finance'
 import { monthOutflowItems, type OutflowItem } from '../../domain/categories'
 import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
-import { cardPayback, paidIncome } from './paidBack'
+import { cardPayback, payAll, type Payback } from './paidBack'
 import { monthName, type Month } from '../../domain/months'
 import { OtherByType } from './OtherByType'
 import { SpendingList } from './SpendingBlock'
@@ -40,7 +40,7 @@ export function OtherMonth({
   /** Someone in the list, instead of the other person. */
   readonly person?: { readonly id: string; readonly name: string }
   readonly onOpen: (item: OutflowItem) => void
-  readonly onPaid: (income: IncomeRow) => void
+  readonly onPaid: (back: Payback) => void
   readonly onUndo: () => void
   /** Unmarks one card: what was sent back for that invoice goes away. */
   readonly onCardUnpaid?: (incomes: readonly IncomeRow[]) => void
@@ -60,7 +60,7 @@ export function OtherMonth({
     onChange: (cardId: string, amount: number, paid: boolean) => {
       if (!paid) return onCardUnpaid(payback.undo(cardId))
       const income = payback.pay(cardId, amount)
-      if (income) onPaid(income)
+      if (income) onPaid({ income, bills: [] })
     },
   }
   return (
@@ -96,7 +96,7 @@ export function OtherMonth({
           <button
             type="button"
             className="btn primary self-start"
-            onClick={() => onPaid(paidIncome(finance, month, due, person))}
+            onClick={() => onPaid(payAll(finance, month, due, person))}
           >
             {name} pagou
           </button>

@@ -2,7 +2,7 @@ import { installmentSchedule } from './installments'
 import { invoiceTotals, peopleParts } from './invoices'
 import { cents, nonNegative, sumMoney } from './money'
 import { month, type Month } from './months'
-import { isOwners } from './people'
+import { isOut, isOwners, OTHER, whoOf, type Who } from './people'
 import type { FinancialData } from './types'
 
 /** What was sent back for one invoice: by the other person, or by someone in the list. */
@@ -23,6 +23,19 @@ export function invoicePaidBack(
   )
 }
 
+/** What someone owes of the Pix made for them in a month, and what of it is due. */
+export function lentTo(target: Month, data: FinancialData, who: Who) {
+  const bills = data.bills.filter(
+    (item) => item.month === target && !isOwners(item) && whoOf(item) === who,
+  )
+  const sum = (list: typeof bills) =>
+    sumMoney(list.map((item) => nonNegative(item.amount)))
+  return {
+    owed: sum(bills),
+    due: sum(bills.filter((item) => !item.paidBackOn)),
+  }
+}
+
 export function monthBalance(target: Month, data: FinancialData) {
   month(target)
   const incomes = sumMoney(
@@ -37,7 +50,8 @@ export function monthBalance(target: Month, data: FinancialData) {
       ),
   )
   const bills = data.bills
-    .filter((item) => item.month === target)
+    // A Pix for someone else is out of the owner's money until it comes back.
+    .filter((item) => item.month === target && isOut(item))
     .map((item) => ({ amount: nonNegative(item.amount), paid: item.paid }))
   const invoices = data.invoices
     .filter((item) => item.month === target)
@@ -72,9 +86,11 @@ export function monthBalance(target: Month, data: FinancialData) {
       )
       .map((item) => nonNegative(item.amount)),
   )
+  const lent = lentTo(target, data, OTHER)
   return {
-    otherOwed,
-    otherDue: cents(Math.max(0, otherOwed - otherPaid)),
+    otherOwed: sumMoney([otherOwed, lent.owed]),
+    // Each Pix says by itself whether it came back; the rest is a sum.
+    otherDue: sumMoney([cents(Math.max(0, otherOwed - otherPaid)), lent.due]),
     incomes,
     outflows,
     available: sumMoney([incomes, cents(-outflows)]),
@@ -114,5 +130,9 @@ export function personBalance(
       )
       .map((item) => nonNegative(item.amount)),
   )
-  return { owed, due: cents(Math.max(0, owed - paid)) }
+  const lent = lentTo(target, data, personId)
+  return {
+    owed: sumMoney([owed, lent.owed]),
+    due: sumMoney([cents(Math.max(0, owed - paid)), lent.due]),
+  }
 }

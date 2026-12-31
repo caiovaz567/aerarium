@@ -3,7 +3,7 @@ import { installmentSchedule } from './installments'
 import { invoiceTotals } from './invoices'
 import { cents, nonNegative, sumMoney, type Cents } from './money'
 import { month, type Month } from './months'
-import { isOwners } from './people'
+import { isOut, isOwners } from './people'
 import type {
   Bill,
   FinancialData,
@@ -366,7 +366,7 @@ export function monthOutflowItems(
   month(target)
   const items: OutflowItem[] = []
   const category = (value: string | null | undefined) => value ?? null
-  // Whose outflows these are; bills and subscriptions are the owner's.
+  // Whose outflows these are; subscriptions are the owner's.
   const asOther = data.viewAs === 'other'
   const asPerson = data.viewPerson ?? null
   const theirs = (row: { forOther?: boolean; personId?: string | null }) =>
@@ -376,7 +376,9 @@ export function monthOutflowItems(
         ? row.forOther === true
         : isOwners(row)
   for (const bill of data.bills.filter(
-    (item) => item.month === target && !asOther && !asPerson,
+    (item) =>
+      item.month === target &&
+      (asOther || asPerson ? theirs(item) : isOut(item)),
   ))
     items.push({
       source: 'bill',

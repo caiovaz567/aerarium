@@ -1,3 +1,4 @@
+import { isOwners } from '../../domain/people'
 import type {
   Card,
   ExpenseRow,
@@ -285,14 +286,23 @@ export function buildLaunch(
       occurredAt: debit ? null : occurredAt,
       paidFrom: input.paidFrom ?? null,
       autoDebitDay: debit ? (input.autoDebitDay ?? null) : null,
+      ...(!debit && input.forOther && { forOther: true }),
+      ...(!debit && input.personId && { personId: input.personId }),
     }
+    const owes = isOwners(bill)
+      ? null
+      : bill.personId
+        ? finance.people?.find((item) => item.id === bill.personId)?.name
+        : finance.otherPerson
     return finish(
       (snapshot) => ({ ...snapshot, bills: [...snapshot.bills, bill] }),
       ops.restoreBill(bill),
       ops.removeBill(bill),
       debit
         ? `Débito automático de ${formatMoney(input.amount)} todo dia ${input.autoDebitDay}, a partir de ${where}`
-        : `${formatMoney(input.amount)} lançado em ${where}${paid ? ', já como pago' : ', a pagar'}`,
+        : owes
+          ? `${owes} te deve ${formatMoney(input.amount)} em ${where}`
+          : `${formatMoney(input.amount)} lançado em ${where}${paid ? ', já como pago' : ', a pagar'}`,
     )
   }
 

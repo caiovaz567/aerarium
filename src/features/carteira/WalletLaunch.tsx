@@ -136,8 +136,10 @@ export function WalletLaunch({
     : suggestCategory(description, finance.categories, categoryHistory(finance))
   const category = finance.categories.find((item) => item.id === categoryId)
   const canMarkOther =
-    Boolean(finance.otherPerson || finance.people?.length) &&
-    (kind === 'parcelado' || (kind === 'gasto' && card !== null))
+    Boolean(
+      finance.otherPerson || finance.people?.some((item) => !item.gone),
+    ) &&
+    (kind === 'parcelado' || kind === 'gasto')
   const owner = canMarkOther ? who : ME
   const ownerName =
     owner === OTHER
@@ -194,7 +196,8 @@ export function WalletLaunch({
         installments: count,
         description,
         where: card?.id ?? NO_CARD,
-        paid,
+        // Made for someone, it is already gone: that is what they owe.
+        paid: paid || owner !== ME,
         month: target,
         today: day,
         categoryId: income ? null : categoryId,
@@ -226,6 +229,13 @@ export function WalletLaunch({
       return (
         <>
           {ownerName} fica te devendo mais <b>{formatMoney(each)}</b>
+          {kind === 'gasto' && !card && (
+            <>
+              , e {monthName(target).toLowerCase()} fica com{' '}
+              <b>{formatMoney(monthBalance(target, seen).available)}</b> até
+              voltar
+            </>
+          )}
         </>
       )
     return (
@@ -358,7 +368,7 @@ export function WalletLaunch({
           onChange={(next) => setPickedMonth(next as Month)}
         />
       )}
-      {kind === 'gasto' && !card && (
+      {kind === 'gasto' && !card && owner === ME && (
         <PickSwitch label="Já paguei" checked={paid} onChange={setPaid} />
       )}
     </PickList>

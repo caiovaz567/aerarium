@@ -14,10 +14,9 @@ export function ProfileSwitch({ finance }: { readonly finance: Finance }) {
     ...(finance.otherPerson
       ? ([['other', finance.otherPerson]] as [string, string][])
       : []),
-    ...(finance.people ?? []).map((item): [string, string] => [
-      item.id,
-      item.name,
-    ]),
+    ...(finance.people ?? [])
+      .filter((item) => !item.gone)
+      .map((item): [string, string] => [item.id, item.name]),
   ]
   return (
     <div

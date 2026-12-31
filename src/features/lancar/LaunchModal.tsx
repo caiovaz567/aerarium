@@ -101,7 +101,9 @@ export function LaunchModal({
   const target = pickedMonth ?? suggested
   // Card purchases and plans can be someone else's (a Pix bill cannot).
   const canMarkOther =
-    Boolean(finance.otherPerson || finance.people?.length) &&
+    Boolean(
+      finance.otherPerson || finance.people?.some((item) => !item.gone),
+    ) &&
     usesCard &&
     (where !== NO_CARD || kind === 'parcelado')
   const categoryId = pickedCategory

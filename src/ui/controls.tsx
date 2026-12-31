@@ -224,14 +224,20 @@ export function WhoField({
 }: {
   /** The other person's name ("Pai"), if any. */
   readonly other?: string | null
-  readonly people?: readonly { readonly id: string; readonly name: string }[]
+  readonly people?: readonly {
+    readonly id: string
+    readonly name: string
+    readonly gone?: boolean
+  }[]
   readonly value: Who
   readonly onChange: (who: Who) => void
 }) {
   const options: [Who, string][] = [
     [ME, 'Meu'],
     ...(other ? ([[OTHER, other]] as [Who, string][]) : []),
-    ...(people ?? []).map((item): [Who, string] => [item.id, item.name]),
+    ...(people ?? [])
+      .filter((item) => !item.gone || item.id === value)
+      .map((item): [Who, string] => [item.id, item.name]),
   ]
   return (
     <div className="field">

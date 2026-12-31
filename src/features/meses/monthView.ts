@@ -5,7 +5,7 @@ import {
   installmentStatus,
 } from '../../domain/installments'
 import { invoiceTotals, isEstimate, peopleParts } from '../../domain/invoices'
-import { isOwners } from '../../domain/people'
+import { isOwners, isOut } from '../../domain/people'
 import { cents, sumMoney, type Cents } from '../../domain/money'
 import { monthOutflowItems, type OutflowItem } from '../../domain/categories'
 import { addMonths, type Month } from '../../domain/months'
@@ -200,7 +200,10 @@ export function monthView(finance: Finance, ref: Month) {
       ]
     })
     .sort((a, b) => a.plan.description.localeCompare(b.plan.description))
-  const bills: BillRow[] = finance.bills.filter((item) => item.month === ref)
+  const bills: BillRow[] = finance.bills.filter(
+    // What came back is no outflow of the owner: it is in "Te deve".
+    (item) => item.month === ref && isOut(item),
+  )
 
   const flags = [
     ...cards.map((item) => item.invoice.paid),
