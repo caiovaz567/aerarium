@@ -6,7 +6,7 @@ Resumo do estado atual. Atualizar sempre que o app mudar.
 
 App pessoal de finanças, celular primeiro, instalável no iPhone (PWA). Responde: quanto entrou, saiu e sobra no mês; quanto vem em cada fatura e do que ela é feita; quais cobranças fixas existem; para onde foi o dinheiro.
 
-- Produção: https://aerarium-delta.vercel.app (push em `main` publica pela Vercel).
+- Produção: https://aerarium-delta.vercel.app (push em `main` publica pela Vercel; os outros ramos não são montados lá, `git.deploymentEnabled` em `vercel.json`).
 - Contas: e-mail e senha ou Google, e dá para conectar o Google a uma conta de e-mail (Ajustes). Cada pessoa vê só os próprios dados (RLS).
 - Hoje só o dono usa. Dados reais vieram do backup da primeira versão (v1), com `npm run import:backup`.
 
