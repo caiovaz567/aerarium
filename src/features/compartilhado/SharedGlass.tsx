@@ -1,3 +1,6 @@
+import { today } from '../../data/useFinance'
+import { whenLabel } from '../../domain/timeline'
+import { itemWhen } from '../meses/outflowText'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Finance } from '../../data/finance'
@@ -11,7 +14,7 @@ import { CardArt } from '../../ui/CardArt'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons'
 import { BigMoney } from '../carteira/BigMoney'
 import { Line, Section } from '../carteira/parts'
-import { itemDay, personCards, type WalletItem } from '../carteira/walletView'
+import { personCards, type WalletItem } from '../carteira/walletView'
 import { describeOutflow } from '../meses/outflowText'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
@@ -78,7 +81,8 @@ export function SharedGlass({
         key={`${item.source}-${item.id}`}
         name={text.title}
         detail={[
-          itemDay(item),
+          itemWhen(finance, item),
+          whenLabel(null, plan?.occurredAt, today()),
           plan && `parcela ${item.number} de ${plan.totalInstallments}`,
           category?.name,
         ]

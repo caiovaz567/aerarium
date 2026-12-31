@@ -15,7 +15,7 @@ import { CategoryBadge } from '../../ui/CategoryBadge'
 import { CardIcon, ChevronDownIcon } from '../../ui/icons'
 import { categoryName, percent } from './categoryName'
 import { GlassRing } from './GlassRing'
-import { describeOutflow } from './outflowText'
+import { describeOutflow, itemWhen } from './outflowText'
 import { Payment } from './Payment'
 import { SpendingDonut } from './SpendingDonut'
 
@@ -154,6 +154,7 @@ export function SpendingList({
                             <small>
                               {[
                                 'note' in text && text.note,
+                                glass && itemWhen(finance, item),
                                 glass ? text.kind : text.detail,
                               ]
                                 .filter(Boolean)

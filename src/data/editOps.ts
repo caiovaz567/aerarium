@@ -225,6 +225,7 @@ export const editOps = {
               category_id: plan.categoryId ?? null,
               for_other: plan.forOther ?? false,
               person_id: plan.personId ?? null,
+              occurred_at: plan.occurredAt ?? null,
             })
             .eq('id', plan.id),
         ),

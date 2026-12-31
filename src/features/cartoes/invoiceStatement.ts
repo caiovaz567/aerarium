@@ -19,6 +19,8 @@ export interface StatementRow {
   readonly detail: string
   readonly who: string
   readonly amount: Cents
+  /** When it was bought, for what has the time. */
+  readonly at?: string | null
 }
 
 /**
@@ -48,6 +50,7 @@ export function invoiceStatement(finance: Finance, invoice: InvoiceRow) {
       detail: '',
       who: nameOf(item),
       amount: item.amount,
+      at: item.occurredAt ?? null,
     }))
   const monthly: StatementRow[] = [
     ...finance.plans
@@ -62,6 +65,7 @@ export function invoiceStatement(finance: Finance, invoice: InvoiceRow) {
             detail: `parcela ${item.number}/${item.totalInstallments}`,
             who: nameOf(plan),
             amount: item.amount,
+            at: plan.occurredAt ?? null,
           })),
       ),
     ...finance.subscriptions

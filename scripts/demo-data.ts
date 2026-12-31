@@ -129,6 +129,7 @@ await ok(
       installment_amount: money(amount as number),
       total_installments: total,
       first_month: `${moved(first as string)}-01`,
+      occurred_at: `${moved(first as string)}-03T16:42:00-03:00`,
       category_id: category(cat as string),
     })),
   ),

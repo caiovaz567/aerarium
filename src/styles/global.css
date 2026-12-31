@@ -806,8 +806,8 @@ body.has-stuck .app-header.scrolled {
   inset: 0;
   /* The app stays visible behind, blurred. */
   background: var(--scrim);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   animation: fadein 0.18s ease-out;
 }
 .modal {

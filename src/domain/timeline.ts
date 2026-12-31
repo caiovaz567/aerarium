@@ -54,6 +54,19 @@ export function instantToSaoPaulo(instant: string | Date): string {
 export const timeLabel = (instant: string) =>
   instantToSaoPaulo(instant).slice(11)
 
+/** "4 dez, 14:20", or "4 dez" when only the day is known; a past year is said. */
+export function whenLabel(
+  day: ISODate | null | undefined,
+  at: string | null | undefined,
+  today: ISODate,
+): string | null {
+  const date = at ? dateInSaoPaulo(new Date(at)) : day
+  if (!date) return null
+  const year = date.slice(0, 4)
+  const written = `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]}${year === today.slice(0, 4) ? '' : ` ${year}`}`
+  return at ? `${written}, ${timeLabel(at)}` : written
+}
+
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 const MONTHS = 'jan fev mar abr mai jun jul ago set out nov dez'.split(' ')
 

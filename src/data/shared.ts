@@ -45,6 +45,7 @@ export interface SharedView {
     readonly totalInstallments: number
     readonly firstMonth: Month
     readonly categoryId: string | null
+    readonly occurredAt: string | null
   }[]
   /** Old months: their part of the bank's invoice that is not itemized. */
   readonly rests: readonly {
@@ -100,6 +101,7 @@ export function parseShared(raw: unknown): SharedView {
       totalInstallments: Number(row.totalInstallments),
       firstMonth: month(text(row.firstMonth)),
       categoryId: orNull(row.categoryId),
+      occurredAt: orNull(row.occurredAt),
     })),
     rests: list(view.rests).map((row) => ({
       cardId: text(row.cardId),

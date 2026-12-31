@@ -68,6 +68,8 @@ export type PlanRow = InstallmentPlan & {
   /** Open Finance: recognizes this purchase's next installments. */
   readonly externalKey?: string | null
   readonly reviewedAt?: string | null
+  /** When it was bought (ISO instant); older ones do not have it. */
+  readonly occurredAt?: string | null
 }
 /** A credit card account at the bank (Open Finance) and the card it feeds. */
 export interface BankAccountRow {
@@ -202,7 +204,7 @@ export async function loadFinance(): Promise<Finance> {
     ),
     select(
       'installment_plans',
-      'id,card_id,description,installment_amount::text,final_adjustment::text,total_installments,first_month,note,category_id,external_key,for_other,person_id,reviewed_at',
+      'id,card_id,description,installment_amount::text,final_adjustment::text,total_installments,first_month,note,category_id,external_key,for_other,person_id,reviewed_at,occurred_at',
     ),
     select(
       'installment_payments',
@@ -333,6 +335,7 @@ export async function loadFinance(): Promise<Finance> {
       forOther: row.for_other === true,
       personId: (row.person_id as string | null) ?? null,
       reviewedAt: instant(row.reviewed_at),
+      occurredAt: instant(row.occurred_at),
     })),
     payments: payments.map((row) => ({
       id: text(row.id),

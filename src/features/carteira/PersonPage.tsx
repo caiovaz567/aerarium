@@ -1,3 +1,6 @@
+import { today } from '../../data/useFinance'
+import { whenLabel } from '../../domain/timeline'
+import { itemWhen } from '../meses/outflowText'
 import { useState } from 'react'
 import type { Finance, IncomeRow } from '../../data/finance'
 import type { OutflowItem } from '../../domain/categories'
@@ -13,7 +16,6 @@ import { TimelineView } from '../meses/TimelineView'
 import { BigMoney } from './BigMoney'
 import { Line, Section } from './parts'
 import {
-  itemDay,
   personSays,
   personCards,
   seenAs,
@@ -69,7 +71,8 @@ export function PersonPage({
         key={`${item.source}-${item.id}`}
         name={text.title}
         detail={[
-          itemDay(item),
+          itemWhen(finance, item),
+          whenLabel(null, plan?.occurredAt, today()),
           plan && `parcela ${item.number} de ${plan.totalInstallments}`,
           item.source === 'other' ? 'o resto da fatura' : category?.name,
           'note' in text && text.note,

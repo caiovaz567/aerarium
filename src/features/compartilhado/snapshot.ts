@@ -87,6 +87,7 @@ export function shareData(finance: Finance, personId: string | null = null) {
       totalInstallments: plan.totalInstallments,
       firstMonth: plan.firstMonth,
       categoryId: plan.categoryId ?? null,
+      occurredAt: plan.occurredAt ?? null,
     })),
     rests,
     categories: finance.categories

@@ -1,3 +1,5 @@
+import { today } from '../../data/useFinance'
+import { whenLabel } from '../../domain/timeline'
 import { useState, type ReactNode } from 'react'
 import type { Card, Finance, PlanRow } from '../../data/finance'
 import { cents, formatMoney, sumMoney } from '../../domain/money'
@@ -55,6 +57,7 @@ export function PlansPage({
       mark={<InstallmentMark line={line} />}
       name={line.plan.description}
       detail={[
+        whenLabel(null, line.plan.occurredAt, today()),
         line.number === line.totalInstallments
           ? 'última'
           : `até ${monthShort(addMonths(month, line.totalInstallments - line.number))}`,

@@ -1,6 +1,8 @@
+import { whenLabel } from '../../domain/timeline'
+import { itemWhen } from '../meses/outflowText'
 import { useState } from 'react'
 import { ops } from '../../data/financeOps'
-import type { Card, ExpenseRow, Finance } from '../../data/finance'
+import type { Card, ExpenseRow, Finance, PlanRow } from '../../data/finance'
 import { today, useFinanceOp } from '../../data/useFinance'
 import type { OutflowItem } from '../../domain/categories'
 import { chargedIn } from '../../domain/cardDates'
@@ -9,12 +11,7 @@ import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
 import type { Month } from '../../domain/months'
 import { isOwners, OTHER } from '../../domain/people'
 import { BankTotalModal } from '../cartao/BankTotalModal'
-import {
-  cardInvoiceView,
-  planLine,
-  purchaseDays,
-  shortDate,
-} from '../cartao/cardView'
+import { cardInvoiceView, planLine, purchaseDays } from '../cartao/cardView'
 import { CardChartBlock } from '../cartoes/CardChartBlock'
 import { InvoiceStatementModal } from '../cartoes/InvoiceStatementModal'
 import { OtherModal } from '../cartoes/OtherModal'
@@ -23,7 +20,7 @@ import { CategoryBadge } from '../../ui/CategoryBadge'
 import { useToast } from '../../ui/toastContext'
 import { describeOutflow } from '../meses/outflowText'
 import { BankCard, Line, Section } from './parts'
-import { itemDay, personCards, type WalletItem } from './walletView'
+import { personCards, type WalletItem } from './walletView'
 
 /** What an invoice is made of, in the order it is listed. */
 const KINDS = [
@@ -32,6 +29,12 @@ const KINDS = [
   ['assinaturas', 'Assinaturas'],
 ] as const
 type Kind = (typeof KINDS)[number][0]
+
+/** "parcela 2 de 10 · 4 dez, 14:20". */
+const parcel = (number: number, count: number, plan: PlanRow) =>
+  [whenLabel(null, plan.occurredAt, today()), `parcela ${number} de ${count}`]
+    .filter(Boolean)
+    .join(' · ')
 
 /** Whose part of the invoice is listed: the owner's or a person's key. */
 const ME = 'me'
@@ -104,8 +107,8 @@ export function CardPage({
             name: describeOutflow(finance, item).title,
             detail:
               source === 'installment' && plan
-                ? `parcela ${item.number} de ${plan.totalInstallments}`
-                : (itemDay(item) ?? ''),
+                ? parcel(item.number!, plan.totalInstallments, plan)
+                : (itemWhen(finance, item) ?? ''),
             amount: item.amount,
             categoryId: item.categoryId ?? null,
             onOpen: () => onItem(item),
@@ -155,7 +158,10 @@ export function CardPage({
             .map((item) => ({
               key: item.id,
               name: item.description,
-              detail: [shortDate(item.spentOn), item.note]
+              detail: [
+                whenLabel(item.spentOn, item.occurredAt, today()),
+                item.note,
+              ]
                 .filter(Boolean)
                 .join(' · '),
               amount: item.amount,
@@ -168,7 +174,7 @@ export function CardPage({
             .map((line) => ({
               key: line.plan.id,
               name: line.plan.description,
-              detail: `parcela ${line.number} de ${line.totalInstallments}`,
+              detail: parcel(line.number, line.totalInstallments, line.plan),
               amount: line.amount,
               categoryId: line.plan.categoryId ?? null,
               onOpen: () => editor.plan(line.plan.id),

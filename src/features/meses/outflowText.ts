@@ -1,5 +1,7 @@
 import type { ExpenseRow, Finance } from '../../data/finance'
+import { today } from '../../data/useFinance'
 import type { OutflowItem } from '../../domain/categories'
+import { whenLabel } from '../../domain/timeline'
 
 /** How long a purchase that came from the bank shows "novo". */
 const FRESH_MS = 3 * 24 * 60 * 60 * 1000
@@ -47,7 +49,12 @@ export function describeOutflow(finance: Finance, item: OutflowItem) {
       return {
         title: plan?.description ?? 'Parcela',
         detail: `parcela ${item.number}/${plan?.totalInstallments} · ${onCard}`,
-        kind: `parcela ${item.number}/${plan?.totalInstallments}`,
+        kind: [
+          whenLabel(null, plan?.occurredAt, today()),
+          `parcela ${item.number}/${plan?.totalInstallments}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
       }
     }
     case 'subscription': {
@@ -67,4 +74,17 @@ export function describeOutflow(finance: Finance, item: OutflowItem) {
         kind: 'sem detalhe',
       }
   }
+}
+
+/** Day and time of a purchase or a bill; null for what has none. */
+export function itemWhen(finance: Finance, item: OutflowItem): string | null {
+  const row =
+    item.source === 'expense'
+      ? finance.expenses.find((entry) => entry.id === item.id)
+      : item.source === 'bill'
+        ? finance.bills.find((entry) => entry.id === item.id)
+        : undefined
+  return row
+    ? whenLabel('spentOn' in row ? row.spentOn : null, row.occurredAt, today())
+    : null
 }

@@ -1414,8 +1414,8 @@ button.bank-card:active {
   position: relative;
   isolation: isolate;
   background: var(--glass);
-  backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border-radius: 26px;
   box-shadow: var(--shadow);
 }
@@ -1682,8 +1682,8 @@ button.bank-card:active {
     padding: 24px 26px 28px;
     border-radius: 28px;
     background: var(--glass);
-    backdrop-filter: var(--glass-filter);
     -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
     box-shadow: var(--shadow);
   }
   .desk-page .settings:not(:has(.settings-layout)) .settings-title {
@@ -1705,8 +1705,8 @@ button.bank-card:active {
   .desk-page .settings-body {
     border-radius: 28px;
     background: var(--glass);
-    backdrop-filter: var(--glass-filter);
     -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
     box-shadow: var(--shadow);
   }
   .desk-page .settings-side {
@@ -1804,8 +1804,8 @@ button.bank-card:active {
   position: relative;
   border-radius: 28px;
   background: var(--glass);
-  backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 .desk-page section:has(> .settings-card.danger) > .settings-label {
   display: none;
@@ -1819,8 +1819,8 @@ button.bank-card:active {
   position: relative;
   isolation: isolate;
   background: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--lift);
 }
 .desk-page .settings-side[data-lens] {
@@ -3091,8 +3091,8 @@ button.bank-card:active {
   border: 0;
   border-radius: 26px;
   background: color-mix(in srgb, var(--solid) 80%, transparent);
-  backdrop-filter: blur(22px) saturate(1.5);
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
   box-shadow:
     inset 0 0 0 1px var(--rim),
     0 18px 44px rgb(0 5 18 / 42%);
@@ -3311,8 +3311,8 @@ button.bank-card:active {
   }
   :root[data-look] .glass[data-lens]:not(.modal) {
     background: var(--lens-tint, transparent);
-    backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
   }
   /* As much light as the lens gives to these pictures (LIGHT) */
   :root[data-look][data-shade='light']:is(
@@ -3320,12 +3320,12 @@ button.bank-card:active {
       [data-look='ambar']
     )
     .glass[data-lens]:not(.modal) {
-    backdrop-filter: blur(3px) brightness(1.02);
     -webkit-backdrop-filter: blur(3px) brightness(1.02);
+    backdrop-filter: blur(3px) brightness(1.02);
   }
   :root[data-look='grafite'][data-shade='light'] .glass[data-lens]:not(.modal) {
-    backdrop-filter: blur(3px) brightness(1.13);
     -webkit-backdrop-filter: blur(3px) brightness(1.13);
+    backdrop-filter: blur(3px) brightness(1.13);
   }
 }
 
@@ -3611,8 +3611,8 @@ a.row-button {
 /* Straight on the picture it needs the glass of the others to be read */
 .wallet-cards > .wide-action.quiet {
   background: var(--glass);
-  backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   box-shadow: inset 0 0 0 1px var(--rim);
   color: var(--ink);
 }
@@ -3834,8 +3834,8 @@ a.row-button {
 :is(.wallet-launch-pill, .app-toast).glass {
   --float: rgb(6 20 34 / 26%);
   background: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: 0 14px 30px -10px rgb(0 8 20 / 60%);
 }
 :is(.wallet-launch-pill, .app-toast).glass::before,
@@ -3850,8 +3850,8 @@ a.row-button {
 :is(.wallet-launch-pill, .app-toast).glass::before {
   background:
     linear-gradient(rgb(255 255 255 / 14%), transparent 45%), var(--float);
-  backdrop-filter: blur(7px) saturate(1.4);
   -webkit-backdrop-filter: blur(7px) saturate(1.4);
+  backdrop-filter: blur(7px) saturate(1.4);
 }
 :is(.wallet-launch-pill, .app-toast).glass::after {
   padding: 3px;
@@ -3859,8 +3859,8 @@ a.row-button {
     inset 0 1.5px 1px -0.5px rgb(255 255 255 / 85%),
     inset 0 -1.5px 1px -0.5px rgb(255 255 255 / 50%),
     inset 0 0 0 1px rgb(255 255 255 / 30%);
-  backdrop-filter: brightness(1.2);
   -webkit-backdrop-filter: brightness(1.2);
+  backdrop-filter: brightness(1.2);
   -webkit-mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
@@ -3884,4 +3884,27 @@ a.row-button {
   :is(.wallet-launch-pill, .app-toast).glass::after {
     display: none;
   }
+}
+
+/* The full invoice, in blocks like every list in a dialog */
+[data-look] .modal .statement-list {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tile);
+}
+[data-look] .modal .statement-list li {
+  padding-inline: 14px;
+  border: 0;
+}
+[data-look] .modal .statement-list li + li {
+  border-top: 1px solid var(--line);
+}
+[data-look] .modal .statement-label {
+  padding: 14px 4px 8px;
+  border: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }

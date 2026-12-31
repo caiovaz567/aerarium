@@ -1,3 +1,4 @@
+import { whenLabel } from '../../domain/timeline'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useWide } from '../../app/headerSlotContext'
@@ -220,11 +221,14 @@ export function Wallet({
           key={item.plan.id}
           mark={marked && <InstallmentMark line={item} />}
           name={item.plan.description}
-          detail={
+          detail={[
+            whenLabel(null, item.plan.occurredAt, today()),
             marked
               ? `até ${monthShort(addMonths(month, item.totalInstallments - item.number))}`
-              : `parcela ${item.number} de ${item.totalInstallments}`
-          }
+              : `parcela ${item.number} de ${item.totalInstallments}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           value={formatMoney(item.amount)}
           onOpen={forecast ? undefined : () => editor.plan(item.plan.id)}
           check={
@@ -248,7 +252,9 @@ export function Wallet({
         detail={
           item.autoDebitDay
             ? `débito automático, dia ${item.autoDebitDay}`
-            : category?.name
+            : [whenLabel(null, item.occurredAt, today()), category?.name]
+                .filter(Boolean)
+                .join(' · ') || undefined
         }
         value={formatMoney(item.amount)}
         onOpen={forecast ? undefined : () => actions.onBill(item)}

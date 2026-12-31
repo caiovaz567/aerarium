@@ -1,6 +1,9 @@
+import { useLook } from '../../app/look'
 import type { Card, Finance, InvoiceRow } from '../../data/finance'
+import { today } from '../../data/useFinance'
 import { cents, formatMoney } from '../../domain/money'
 import { dateBR, monthName } from '../../domain/months'
+import { timeLabel, whenLabel } from '../../domain/timeline'
 import { Modal } from '../../ui/Modal'
 import {
   invoiceStatement,
@@ -15,7 +18,15 @@ function Rows({
   readonly title: string
   readonly rows: readonly StatementRow[]
 }) {
+  const { glass } = useLook()
   if (!rows.length) return null
+  // The day is already in front of a purchase; an installment has only this.
+  const time = (row: StatementRow) =>
+    glass && row.at
+      ? row.date
+        ? timeLabel(row.at)
+        : whenLabel(null, row.at, today())
+      : null
   return (
     <section aria-label={title}>
       <h3 className="statement-label">
@@ -29,7 +40,9 @@ function Rows({
             </span>
             <span className="statement-text">
               <b>{row.description}</b>
-              <small>{[row.detail, row.who].filter(Boolean).join(' · ')}</small>
+              <small>
+                {[time(row), row.detail, row.who].filter(Boolean).join(' · ')}
+              </small>
             </span>
             <b className="statement-amount">{formatMoney(row.amount)}</b>
           </li>

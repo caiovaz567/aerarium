@@ -200,6 +200,7 @@ export function buildLaunch(
       firstMonth: input.month,
       note: null,
       categoryId: input.categoryId ?? null,
+      occurredAt,
       ...(input.forOther && { forOther: true }),
       ...(input.personId && { personId: input.personId }),
     }

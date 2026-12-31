@@ -15,6 +15,7 @@ import {
   NO_CARD_FILTER,
   saoPauloToInstant,
   timeLabel,
+  whenLabel,
   type TimelineData,
 } from './timeline'
 
@@ -273,3 +274,18 @@ describe('últimas compras', () => {
     expect(latestOutflows([], september())).toEqual([])
   })
 })
+
+describe('dia e hora de uma compra', () => {
+  const now = isoDate('2026-12-31')
+  it('com hora, só o dia, ou nada', () => {
+    expect(whenLabel(sepDay, '2026-12-04T17:20:00Z', now)).toBe('4 dez, 14:20')
+    expect(whenLabel(sepDay, null, now)).toBe('3 set')
+    expect(whenLabel(null, undefined, now)).toBeNull()
+  })
+  it('o dia é o de São Paulo, e outro ano aparece', () => {
+    expect(whenLabel(null, '2026-01-01T02:00:00Z', now)).toBe(
+      '31 dez 2025, 23:00',
+    )
+  })
+})
+const sepDay = isoDate('2026-09-03')

@@ -4102,7 +4102,8 @@ var ops = {
 					external_key: plan.externalKey ?? null,
 					for_other: plan.forOther ?? false,
 					person_id: plan.personId ?? null,
-					reviewed_at: plan.reviewedAt ?? null
+					reviewed_at: plan.reviewedAt ?? null,
+					occurred_at: plan.occurredAt ?? null
 				}));
 				if (payments.length) await ok(table("installment_payments").insert(payments.map((item) => ({
 					id: item.id,
@@ -4584,7 +4585,7 @@ async function loadFinance() {
 		select("bills", "id,month_id,description,amount::text,paid,paid_on,sort_order,category_id,occurred_at,paid_from,auto_debit_day"),
 		select("invoices", "id,card_id,month_id,other_amount::text,estimated,note,paid,paid_on,closed_total::text,bank_total::text,bank_total_manual::text,bank_total_reason"),
 		select("invoice_expenses", "id,invoice_id,description,amount::text,spent_on,category_id,occurred_at,external_id,note,for_other,person_id,created_at,reviewed_at"),
-		select("installment_plans", "id,card_id,description,installment_amount::text,final_adjustment::text,total_installments,first_month,note,category_id,external_key,for_other,person_id,reviewed_at"),
+		select("installment_plans", "id,card_id,description,installment_amount::text,final_adjustment::text,total_installments,first_month,note,category_id,external_key,for_other,person_id,reviewed_at,occurred_at"),
 		select("installment_payments", "id,plan_id,month,paid_on,source,invoice_id"),
 		select("subscriptions", "id,card_id,name,amount::text,charge_day,note,active,category_id,started_on,first_month"),
 		select("bank_accounts", "id,pluggy_account_id,item_id,name,number,card_id,credit_limit::text,available_limit::text,limit_at"),
@@ -4686,7 +4687,8 @@ async function loadFinance() {
 			externalKey: row.external_key ?? null,
 			forOther: row.for_other === true,
 			personId: row.person_id ?? null,
-			reviewedAt: instant(row.reviewed_at)
+			reviewedAt: instant(row.reviewed_at),
+			occurredAt: instant(row.occurred_at)
 		})),
 		payments: payments.map((row) => ({
 			id: text(row.id),
@@ -5094,7 +5096,8 @@ var editOps = {
 				note: plan.note,
 				category_id: plan.categoryId ?? null,
 				for_other: plan.forOther ?? false,
-				person_id: plan.personId ?? null
+				person_id: plan.personId ?? null,
+				occurred_at: plan.occurredAt ?? null
 			}).eq("id", plan.id)),
 			apply: (f) => ({
 				...f,
@@ -5348,6 +5351,7 @@ function buildLaunch(finance, input, newId = () => crypto.randomUUID()) {
 			firstMonth: input.month,
 			note: null,
 			categoryId: input.categoryId ?? null,
+			occurredAt,
 			...input.forOther && { forOther: true },
 			...input.personId && { personId: input.personId }
 		};

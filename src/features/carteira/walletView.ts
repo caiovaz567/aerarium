@@ -2,7 +2,7 @@ import type { Card, Finance } from '../../data/finance'
 import { monthBalance, personBalance } from '../../domain/balance'
 import { monthOutflowItems, type OutflowItem } from '../../domain/categories'
 import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
-import { dayMonth, monthName, type Month } from '../../domain/months'
+import { monthName, type Month } from '../../domain/months'
 import { isOwners, OTHER } from '../../domain/people'
 import { cardsView } from '../cartao/cardView'
 import {
@@ -90,10 +90,6 @@ export function personCards(finance: Finance, month: Month, key: string) {
   const loose = items.filter((item) => item.cardId === null)
   return { cards, loose, looseTotal: total(loose), total: total(items) }
 }
-
-/** "10/12", when the item has a day. */
-export const itemDay = (item: WalletItem) =>
-  'day' in item ? dayMonth(item.day) : null
 
 /** Where someone stands in the month, in one sentence. */
 export function personSays(

@@ -1,3 +1,4 @@
+import { instantToSaoPaulo, saoPauloToInstant } from '../../domain/timeline'
 import { useId, useState, type FormEvent } from 'react'
 import { CategoryPicker } from '../../ui/CategoryPicker'
 import { editOps, manualPayment } from '../../data/editOps'
@@ -69,6 +70,14 @@ export function PlanModal({
   )
   const [count, setCount] = useState(String(plan?.totalInstallments ?? ''))
   const [first, setFirst] = useState<Month>(plan?.firstMonth ?? now)
+  // Older ones have no day: empty until the person says it.
+  const [bought, setBought] = useState(() =>
+    plan
+      ? plan.occurredAt
+        ? instantToSaoPaulo(plan.occurredAt)
+        : ''
+      : instantToSaoPaulo(new Date()),
+  )
   const [error, setError] = useState('')
 
   // Live from the cache, so adding or removing a payment shows at once.
@@ -106,6 +115,7 @@ export function PlanModal({
       firstMonth: first,
       note: note.trim() || null,
       categoryId,
+      occurredAt: bought ? saoPauloToInstant(bought) : null,
       ...whoFields(who),
     }
     const next: PlanRow = {
@@ -209,6 +219,13 @@ export function PlanModal({
                     ),
                   ]}
                   onChange={setCount}
+                />
+                <PickDate
+                  label="Comprado em"
+                  time
+                  empty="Sem dia"
+                  value={bought}
+                  onChange={setBought}
                 />
                 <PickRow
                   mark={<FileIcon />}

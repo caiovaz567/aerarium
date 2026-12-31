@@ -77,3 +77,23 @@ test('service worker guarda só a casca e abre sem internet', async ({
   await expect(page.locator('.brand').first()).toBeVisible()
   await context.setOffline(false)
 })
+
+// The build once kept only the prefixed name, which only Safari reads: glass
+// without its blur everywhere else, seen by nobody until it was published.
+test('o desfoque do vidro vai com os dois nomes', async ({ page, request }) => {
+  await page.goto('/login')
+  const sheets = await page
+    .locator('link[rel="stylesheet"]')
+    .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href))
+  const css = (
+    await Promise.all(
+      sheets.map(async (href) => (await request.get(href)).text()),
+    )
+  ).join('')
+  const rules = [...css.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1]!)
+  const blurred = rules.filter((rule) => rule.includes('backdrop-filter:'))
+  expect(blurred.length).toBeGreaterThan(10)
+  expect(blurred.filter((rule) => !/(^|;)backdrop-filter:/.test(rule))).toEqual(
+    [],
+  )
+})

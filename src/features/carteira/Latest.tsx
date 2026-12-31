@@ -43,11 +43,11 @@ function LatestRow({
     finance.categories.find((row) => row.id === item.categoryId) ?? null
   const detail = [
     withDay && dayLabel(item.day, today()),
-    !withDay && item.at && timeLabel(item.at),
+    item.at && timeLabel(item.at),
     !withDay && category?.name,
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(withDay ? ', ' : ' · ')
   return (
     <li>
       <button

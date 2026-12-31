@@ -254,6 +254,8 @@ describe('Carteira', () => {
           payload: expect.objectContaining({
             installment_amount: '120.00',
             total_installments: 10,
+            // The day and time it was bought, like any purchase.
+            occurred_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
           }),
         }),
       ]),

@@ -195,7 +195,10 @@ export function WalletLaunch({
         month: target,
         today: day,
         categoryId: income ? null : categoryId,
-        occurredAt: kind === 'gasto' ? saoPauloToInstant(when) : null,
+        occurredAt:
+          kind === 'gasto' || kind === 'parcelado'
+            ? saoPauloToInstant(when)
+            : null,
         ...whoFields(owner),
         paidFrom:
           kind === 'debito' || (kind === 'gasto' && !card) ? paidFrom : null,
@@ -328,7 +331,7 @@ export function WalletLaunch({
           onChange={setWho}
         />
       )}
-      {kind === 'gasto' && (
+      {(kind === 'gasto' || kind === 'parcelado') && (
         <PickDate
           label="Quando"
           time

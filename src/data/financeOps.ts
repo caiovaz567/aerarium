@@ -519,6 +519,7 @@ export const ops = {
             for_other: plan.forOther ?? false,
             person_id: plan.personId ?? null,
             reviewed_at: plan.reviewedAt ?? null,
+            occurred_at: plan.occurredAt ?? null,
           }),
         )
         if (payments.length)
