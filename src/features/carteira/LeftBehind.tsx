@@ -36,15 +36,16 @@ export function LeftBehind({
   // One paid here stays folded in its place: it leaves, and comes back with
   // "Desfazer", by the same movement.
   const [seen, setSeen] = useState<readonly string[]>([])
+  const [first] = useState(() => left.map((item) => item.invoice.id))
   const fresh = left.filter((item) => !seen.includes(item.invoice.id))
   if (fresh.length) setSeen([...seen, ...fresh.map((item) => item.invoice.id)])
   const items = all.filter((item) => seen.includes(item.invoice.id))
   const count = left.length
-  const [shown, setShown] = useState(count > 0)
-  if (count > 0 && !shown) setShown(true)
   // The glass below is drawn again while it moves.
   useEffect(() => wakeLens(1900), [count])
-  if (!shown) return null
+  // With all paid it stays there, folded: one marked as not paid after all,
+  // even on another device, opens it again instead of popping up.
+  if (!all.length) return null
   const from = addMonths(month, -1)
   const name = monthName(from).toLowerCase()
   return (
@@ -53,9 +54,6 @@ export function LeftBehind({
       aria-label={`Ficou de ${name}`}
       data-gone={!count || undefined}
       inert={!count}
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget && !count) setShown(false)
-      }}
     >
       <div className="glass wallet-pane">
         <Lens />
@@ -74,6 +72,7 @@ export function LeftBehind({
                 key={invoice.id}
                 className="left-row"
                 data-gone={invoice.paid || undefined}
+                data-late={!first.includes(invoice.id) || undefined}
                 aria-hidden={invoice.paid || undefined}
                 inert={invoice.paid}
               >

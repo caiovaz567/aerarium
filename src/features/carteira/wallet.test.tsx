@@ -134,8 +134,7 @@ describe('Carteira', () => {
       expect(left()).not.toHaveAttribute('data-gone')
       press(/^Marcar como pago: fatura Nubank Teste de agosto/, left()!)
       await settle()
-      fireEvent.transitionEnd(left()!)
-      expect(left()).toBeNull()
+      expect(left()).toHaveAttribute('data-gone')
       unmount()
     })
 
@@ -154,7 +153,8 @@ describe('Carteira', () => {
       other.unmount()
       // All paid, and one with nothing in it: nothing to bring along.
       open('/meses/2026-09', { ...sharedFixture(), dueNextMonth: true })
-      expect(left()).toBeNull()
+      expect(left()).toHaveAttribute('data-gone')
+      expect(left()!.querySelector('.bank-card')).toBeNull()
     })
   })
 

@@ -4259,6 +4259,13 @@ a.row-button {
   .left-row[data-gone] {
     transition-delay: 0.5s;
   }
+  /* One that was not there when the page opened comes in the same way */
+  @starting-style {
+    .left-row[data-late] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
   .left-behind {
     transition:
       grid-template-rows 0.42s cubic-bezier(0.45, 0, 0.15, 1),
