@@ -3,6 +3,7 @@ import { today } from '../../data/useFinance'
 import { awayText } from '../../domain/cardDates'
 import { formatMoney, type Cents } from '../../domain/money'
 import type { ISODate } from '../../domain/months'
+import { Lens } from '../../glass/Lens'
 import { longDate } from '../cartao/cardView'
 
 /**
@@ -52,6 +53,7 @@ export function DueCard({
       style={{ '--cc': tint } as CSSProperties}
       role="listitem"
     >
+      <Lens tint={tint} />
       {onOpen ? (
         <button type="button" onClick={onOpen}>
           {face}

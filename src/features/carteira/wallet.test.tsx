@@ -124,11 +124,18 @@ describe('Carteira', () => {
       press(/^Marcar como pago: fatura Nubank Teste de agosto/, left()!)
       await settle()
       expect(writes()[0]).toMatchObject({ table: 'invoices', op: 'update' })
-      // Still there, marked, to be undone; the balance did not move.
-      expect(
-        within(left()!).getByRole('button', { name: /^Pago: fatura Nubank/ }),
-      ).toBeVisible()
+      // It leaves, and being the last one takes the block along; the balance
+      // did not move.
+      expect(left()).toHaveAttribute('data-gone')
       expect(summary()).toBe(before)
+      // "Desfazer" brings both back.
+      press('Desfazer')
+      await settle()
+      expect(left()).not.toHaveAttribute('data-gone')
+      press(/^Marcar como pago: fatura Nubank Teste de agosto/, left()!)
+      await settle()
+      fireEvent.transitionEnd(left()!)
+      expect(left()).toBeNull()
       unmount()
     })
 

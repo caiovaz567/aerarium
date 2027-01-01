@@ -4216,7 +4216,58 @@ a.row-button {
   font-weight: 600;
 }
 .left-behind .wallet-pane {
+  min-height: 0;
   overflow: clip;
+}
+/*
+ * Paid, a card shows its mark for a moment, fades and folds, and the ones
+ * below come up. After the last one the whole block goes the same way, with
+ * the room it had around it.
+ */
+.left-behind,
+.left-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+.left-row > div {
+  min-height: 0;
+  overflow: clip;
+  border-radius: 20px;
+}
+.left-row .bank-card {
+  margin-bottom: 8px;
+}
+.left-row[data-gone] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.left-behind[data-gone] {
+  grid-template-rows: 0fr;
+  margin-bottom: -18px;
+  opacity: 0;
+}
+.desk-owed > .left-behind[data-gone] {
+  margin-block: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .left-row {
+    transition:
+      grid-template-rows 0.42s cubic-bezier(0.45, 0, 0.15, 1),
+      opacity 0.3s ease-out;
+  }
+  .left-row[data-gone] {
+    transition-delay: 0.5s;
+  }
+  .left-behind {
+    transition:
+      grid-template-rows 0.42s cubic-bezier(0.45, 0, 0.15, 1),
+      margin 0.42s cubic-bezier(0.45, 0, 0.15, 1),
+      opacity 0.3s ease-out;
+  }
+  .left-behind[data-gone] {
+    transition-delay: 1.15s;
+  }
 }
 .left-cards {
   display: grid;
@@ -4316,6 +4367,10 @@ a.row-button {
 }
 .desk-owed > * + * {
   margin-top: 16px;
+}
+.left-behind .left-cards {
+  gap: 0;
+  padding-bottom: 0;
 }
 .card-art.loose {
   display: grid;

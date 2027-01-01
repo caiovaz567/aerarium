@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Finance } from '../../data/finance'
 import { today } from '../../data/useFinance'
 import { cardColor, deepColor } from '../../domain/cardColor'
 import { formatMoney, sumMoney } from '../../domain/money'
 import { addMonths, monthName, type Month } from '../../domain/months'
 import { Lens } from '../../glass/Lens'
-import { followHeight } from '../../glass/spring'
+import { wakeLens } from '../../glass/lensEngine'
 import { CardArt } from '../../ui/CardArt'
 import { CheckButton } from '../../ui/controls'
 import { cardInvoiceView } from '../cartao/cardView'
@@ -15,7 +15,8 @@ import { leftCards, type CardOutflow } from '../meses/monthView'
 /**
  * The month turned with cards still to pay: they come along, on top of the new
  * month, until they are paid. Only shown here: their money stays in the month
- * they are of, where the balance already counted it.
+ * they are of, where the balance already counted it. A card paid shows its mark
+ * and leaves; with the last one, the whole block does.
  */
 export function LeftBehind({
   finance,
@@ -29,22 +30,34 @@ export function LeftBehind({
   readonly onOpen: (cardId: string, month: Month) => void
   readonly onPaid: (item: CardOutflow, paid: boolean) => void
 }) {
-  const pane = useRef<HTMLDivElement>(null)
-  useEffect(() => followHeight(pane.current), [])
   const now = today()
   const all = leftCards(finance, month, now)
-  // Paid here, it holds still with its mark, to be undone; gone next time.
-  const [kept, setKept] = useState<readonly string[]>([])
-  const items = all.filter(
-    (item) => !item.invoice.paid || kept.includes(item.invoice.id),
-  )
-  if (!items.length) return null
+  const left = all.filter((item) => !item.invoice.paid)
+  // One paid here stays folded in its place: it leaves, and comes back with
+  // "Desfazer", by the same movement.
+  const [seen, setSeen] = useState<readonly string[]>([])
+  const fresh = left.filter((item) => !seen.includes(item.invoice.id))
+  if (fresh.length) setSeen([...seen, ...fresh.map((item) => item.invoice.id)])
+  const items = all.filter((item) => seen.includes(item.invoice.id))
+  const count = left.length
+  const [shown, setShown] = useState(count > 0)
+  if (count > 0 && !shown) setShown(true)
+  // The glass below is drawn again while it moves.
+  useEffect(() => wakeLens(1900), [count])
+  if (!shown) return null
   const from = addMonths(month, -1)
-  const left = items.filter((item) => !item.invoice.paid)
   const name = monthName(from).toLowerCase()
   return (
-    <section className="left-behind" aria-label={`Ficou de ${name}`}>
-      <div className="glass wallet-pane" ref={pane}>
+    <section
+      className="left-behind"
+      aria-label={`Ficou de ${name}`}
+      data-gone={!count || undefined}
+      inert={!count}
+      onTransitionEnd={(event) => {
+        if (event.target === event.currentTarget && !count) setShown(false)
+      }}
+    >
+      <div className="glass wallet-pane">
         <Lens />
         <h3>
           {left.length ? `Falta pagar de ${name}` : `Tudo pago de ${name}`}
@@ -57,28 +70,38 @@ export function LeftBehind({
             const { card, invoice } = item
             const { due } = cardInvoiceView(card, finance, from, now)
             return (
-              <DueCard
+              <div
                 key={invoice.id}
-                name={card.name}
-                tint={deepColor(cardColor(card))}
-                mark={<CardArt card={card} size="xs" />}
-                total={item.total}
-                due={due}
-                says={
-                  invoice.paid ? 'paga' : due ? undefined : `fatura de ${name}`
-                }
-                onOpen={() => onOpen(card.id, from)}
-                check={
-                  <CheckButton
-                    checked={invoice.paid}
-                    label={`fatura ${card.name} de ${name}`}
-                    onChange={(paid) => {
-                      setKept((list) => [...list, invoice.id])
-                      onPaid(item, paid)
-                    }}
+                className="left-row"
+                data-gone={invoice.paid || undefined}
+                aria-hidden={invoice.paid || undefined}
+                inert={invoice.paid}
+              >
+                <div>
+                  <DueCard
+                    name={card.name}
+                    tint={deepColor(cardColor(card))}
+                    mark={<CardArt card={card} size="xs" />}
+                    total={item.total}
+                    due={due}
+                    says={
+                      invoice.paid
+                        ? 'paga'
+                        : due
+                          ? undefined
+                          : `fatura de ${name}`
+                    }
+                    onOpen={() => onOpen(card.id, from)}
+                    check={
+                      <CheckButton
+                        checked={invoice.paid}
+                        label={`fatura ${card.name} de ${name}`}
+                        onChange={(paid) => onPaid(item, paid)}
+                      />
+                    }
                   />
-                }
-              />
+                </div>
+              </div>
             )
           })}
         </div>
