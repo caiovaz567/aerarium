@@ -4269,7 +4269,7 @@ a.row-button {
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.owed-others .month-tag {
+.wallet-owed .owed-others .month-tag {
   width: fit-content;
   margin-top: 8px;
   padding: 2px 9px;
