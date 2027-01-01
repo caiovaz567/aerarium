@@ -48,6 +48,7 @@ export function Desk({
   forecast,
   nav,
   main,
+  left,
   people,
   bills,
   plans,
@@ -71,6 +72,8 @@ export function Desk({
   /** The month's name and arrows. */
   readonly nav: ReactNode
   readonly main: { readonly label: string; readonly run: () => void } | null
+  /** Last month's cards still to pay. */
+  readonly left: ReactNode
   readonly people: readonly WalletPerson[]
   /** The list, already with what each line opens. */
   readonly bills: {
@@ -124,6 +127,7 @@ export function Desk({
         </div>
         <div className="desk-owed">
           <SharedOwed />
+          {left}
         </div>
       </section>
 

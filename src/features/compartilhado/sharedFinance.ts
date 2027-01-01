@@ -1,4 +1,5 @@
 import type {
+  Card,
   ExpenseRow,
   Finance,
   IncomeRow,
@@ -10,8 +11,15 @@ import type { SharedView } from '../../data/shared'
 import { monthOutflowItems } from '../../domain/categories'
 import { installmentSchedule } from '../../domain/installments'
 import { cents, formatMoney, sumMoney, type Cents } from '../../domain/money'
-import { isoDate, monthName, type Month } from '../../domain/months'
+import {
+  isoDate,
+  monthName,
+  type ISODate,
+  type Month,
+} from '../../domain/months'
 import type { OwedMonth } from '../../domain/owed'
+import { invoiceDates } from '../../domain/cardDates'
+import { cardPayback } from '../meses/paidBack'
 
 const monthId = (ref: Month) => `mes:${ref}`
 const invoiceId = (cardId: string, ref: Month) => `fatura:${cardId}:${ref}`
@@ -103,7 +111,8 @@ export function sharedFinance(view: SharedView, today?: Month): Finance {
       id: card.id,
       name: card.name,
       color: card.color,
-      closingDay: null,
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
       bank: card.bank,
       sortOrder: card.sortOrder,
     })),
@@ -131,6 +140,7 @@ export function sharedFinance(view: SharedView, today?: Month): Finance {
     subscriptions: [],
     bankAccounts: [],
     bankRecords: [],
+    dueNextMonth: view.dueNextMonth,
     otherPerson: view.ownerName,
     viewAs: 'other',
   }
@@ -165,6 +175,42 @@ export function sharedMonth(view: SharedView, finance: Finance, ref: Month) {
     cards,
     outside,
   }
+}
+
+export interface SharedDates {
+  readonly card: Card
+  readonly closes: ISODate | null
+  readonly due: ISODate | null
+  readonly paid: boolean
+}
+
+/** When each card they used closes and is due, and whether they paid it. */
+export function sharedDates(
+  view: SharedView,
+  finance: Finance,
+  ref: Month,
+): readonly SharedDates[] {
+  const { cards, due } = sharedMonth(view, finance, ref)
+  const payback = cardPayback(finance, ref)
+  return cards.map(({ card, amount }) => ({
+    card,
+    ...invoiceDates(card, ref, view.dueNextMonth),
+    paid: due === 0 || payback.isPaid(card.id, amount),
+  }))
+}
+
+/** The next day something has to be paid, and the cards due on it. */
+export function firstDue(
+  dates: readonly SharedDates[],
+): { readonly due: ISODate; readonly cards: readonly Card[] } | null {
+  const open = dates.filter((item) => item.due && !item.paid)
+  const due = open.map((item) => item.due!).sort()[0]
+  return due
+    ? {
+        due,
+        cards: open.filter((item) => item.due === due).map((item) => item.card),
+      }
+    : null
 }
 
 /**

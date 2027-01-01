@@ -53,6 +53,8 @@ export function shareData(finance: Finance, personId: string | null = null) {
   return {
     // The database only takes a person's copy when it says it is theirs.
     ...(personId && { forPerson: personId }),
+    // How the days of each card turn into dates.
+    dueNextMonth: finance.dueNextMonth ?? false,
     cards: finance.cards
       .filter((card) => cardIds.has(card.id))
       .map((card) => ({
@@ -60,6 +62,8 @@ export function shareData(finance: Finance, personId: string | null = null) {
         name: card.name,
         color: card.color,
         bank: card.bank ?? null,
+        closingDay: card.closingDay,
+        dueDay: card.dueDay ?? null,
         sortOrder: card.sortOrder,
       })),
     expenses: expenses.flatMap((item) => {

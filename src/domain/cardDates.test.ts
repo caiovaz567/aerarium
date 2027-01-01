@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  awayText,
   chargedIn,
   daysBetween,
   dueDate,
   dueText,
+  invoiceDates,
   invoiceMonthForCard,
   limitUse,
   movedSubscriptions,
@@ -11,7 +13,7 @@ import {
 } from './cardDates'
 import { fixedCardAmounts } from './invoices'
 import { cents } from './money'
-import { isoDate, month } from './months'
+import { addMonths, isoDate, month } from './months'
 
 describe('datas do cartão', () => {
   it('vencimento: no mês da fatura; na convenção do dono, no mês seguinte', () => {
@@ -29,6 +31,64 @@ describe('datas do cartão', () => {
     expect(dueText(today, today)).toBe('vence hoje')
     expect(dueText(isoDate('2026-09-28'), today)).toBe('venceu ontem')
     expect(dueText(isoDate('2026-09-26'), today)).toBe('venceu há 3 dias')
+  })
+
+  it('quanto falta, ou há quanto tempo foi', () => {
+    const today = isoDate('2027-01-01')
+    expect(awayText(isoDate('2027-01-10'), today)).toBe('em 9 dias')
+    expect(awayText(isoDate('2027-01-02'), today)).toBe('amanhã')
+    expect(awayText(today, today)).toBe('hoje')
+    expect(awayText(isoDate('2026-12-31'), today)).toBe('ontem')
+    expect(awayText(isoDate('2026-12-28'), today)).toBe('há 4 dias')
+  })
+
+  it('quando a fatura fecha e quando vence', () => {
+    const dates = (
+      closingDay: number | null,
+      dueDay: number | null,
+      next = true,
+    ) => invoiceDates({ closingDay, dueDay }, month('2026-12'), next)
+    // The owner's convention: due the month after, and it closes right before.
+    expect(dates(25, 4)).toEqual({ closes: '2026-12-25', due: '2027-01-04' })
+    expect(dates(3, 10)).toEqual({ closes: '2027-01-03', due: '2027-01-10' })
+    // Everyone else: due in its own month, unless it only closes after that.
+    expect(dates(3, 10, false)).toEqual({
+      closes: '2026-12-03',
+      due: '2026-12-10',
+    })
+    expect(dates(25, 4, false)).toEqual({
+      closes: '2026-12-25',
+      due: '2027-01-04',
+    })
+    // Only one of the days, or none.
+    expect(dates(25, null)).toEqual({ closes: '2026-12-25', due: null })
+    expect(dates(null, 4)).toEqual({ closes: null, due: '2027-01-04' })
+    expect(dates(null, null)).toEqual({ closes: null, due: null })
+  })
+
+  it('o fechamento mostrado é o que separa as compras, em qualquer combinação', () => {
+    for (const next of [true, false])
+      for (let closingDay = 1; closingDay <= 28; closingDay++)
+        for (const dueDay of [null, 1, 4, 10, 17, 28, 31]) {
+          const target = month('2026-12')
+          const card = { closingDay, dueDay }
+          const { closes, due } = invoiceDates(card, target, next)
+          // The closing day itself is already the next one.
+          expect(invoiceMonthForCard(closes!, card, next)).toBe(
+            addMonths(target, 1),
+          )
+          const before = new Date(
+            Date.parse(`${closes}T12:00:00Z`) - 86_400_000,
+          )
+          expect(
+            invoiceMonthForCard(
+              isoDate(before.toISOString().slice(0, 10)),
+              card,
+              next,
+            ),
+          ).toBe(target)
+          if (due) expect(due > closes!).toBe(true)
+        }
   })
 
   it('limite usado', () => {

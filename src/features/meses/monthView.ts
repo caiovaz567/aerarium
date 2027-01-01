@@ -8,7 +8,12 @@ import { invoiceTotals, isEstimate, peopleParts } from '../../domain/invoices'
 import { isOwners, isOut } from '../../domain/people'
 import { cents, sumMoney, type Cents } from '../../domain/money'
 import { monthOutflowItems, type OutflowItem } from '../../domain/categories'
-import { addMonths, type Month } from '../../domain/months'
+import {
+  addMonths,
+  monthOf,
+  type ISODate,
+  type Month,
+} from '../../domain/months'
 import { newMonthDraft } from '../../domain/newMonth'
 import type { MonthSnapshot } from '../../data/financeOps'
 import type {
@@ -237,6 +242,25 @@ export function monthView(finance: Finance, ref: Month) {
     },
     carryHint,
   }
+}
+
+/**
+ * In today's month, the invoices of the month before, the first due on top.
+ * Only where an invoice is due the month after its own (dueNextMonth): there
+ * the month always turns with them still to pay.
+ */
+export function leftCards(
+  finance: Finance,
+  ref: Month,
+  today: ISODate,
+): readonly CardOutflow[] {
+  if (!finance.dueNextMonth || ref !== monthOf(today)) return []
+  const day = (item: CardOutflow) => item.card.dueDay ?? 32
+  const used = (item: CardOutflow) =>
+    item.total > 0 || item.other > 0 || item.people.length > 0
+  return monthView(finance, addMonths(ref, -1))
+    .cards.filter(used)
+    .sort((a, b) => day(a) - day(b) || b.total - a.total)
 }
 
 /** Percentage for the bar and caption; null when nothing came in. */

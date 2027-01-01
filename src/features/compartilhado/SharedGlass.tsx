@@ -18,7 +18,8 @@ import { personCards, type WalletItem } from '../carteira/walletView'
 import { describeOutflow } from '../meses/outflowText'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
-import { sharedMonth, sharedOwed } from './sharedFinance'
+import { InvoiceDates } from './InvoiceDates'
+import { sharedDates, sharedMonth, sharedOwed } from './sharedFinance'
 
 const VIEWS = [
   ['cartao', 'Onde'],
@@ -50,6 +51,7 @@ export function SharedGlass({
   const navigate = useNavigate()
   const { owed, paid, due } = sharedMonth(view, finance, ref)
   const { cards, loose, looseTotal } = personCards(finance, ref, OTHER)
+  const dates = sharedDates(view, finance, ref)
   const name = monthName(ref).toLowerCase()
   // Seen here, marked only by the owner: a card, a Pix, or the whole month.
   const payback = cardPayback(finance, ref)
@@ -138,6 +140,11 @@ export function SharedGlass({
                   nameOf={({ card }) => `Suas compras no ${card.name}`}
                   row={row}
                   isPaid={isPaid}
+                  dates={(cardId) => (
+                    <InvoiceDates
+                      dates={dates.find((item) => item.card.id === cardId)}
+                    />
+                  )}
                 />
               </>
             )}

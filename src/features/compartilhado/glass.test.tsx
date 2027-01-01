@@ -97,6 +97,42 @@ describe('"Você deve", na home de quem usa os cartões', () => {
     expect(writeText).toHaveBeenCalledWith('caio@example.test')
   })
 
+  it('diz que cartão vence primeiro, e cada um quando fecha e vence', async () => {
+    const one = share('2026-09')
+    const card = one.data.cards[0]!
+    const row = {
+      ...one,
+      data: {
+        ...one.data,
+        dueNextMonth: false,
+        cards: [
+          { ...card, closingDay: 10, dueDay: 17 },
+          { ...card, id: 'c2', name: 'Inter', closingDay: 20, dueDay: 27 },
+        ],
+        expenses: [
+          one.data.expenses[0]!,
+          { ...one.data.expenses[0]!, id: 'x', cardId: 'c2' },
+        ],
+      },
+    }
+    fake.current!.tableResults.shares = [row]
+    open('/meses/2026-09')
+    const first = (await owed()).querySelector('.owed-first')!
+    expect(text(first)).toBe('NubankVence em 2 dias 17 de setembro')
+    fireEvent.click(screen.getByRole('link', { name: /^Ver as compras/ }))
+    const nubank = await screen.findByRole('region', {
+      name: 'Suas compras no Nubank',
+    })
+    expect(text(nubank)).toContain(
+      'Fechou há 5 dias 10 de setembro Vence em 2 dias 17 de setembro',
+    )
+    expect(
+      text(screen.getByRole('region', { name: 'Suas compras no Inter' })),
+    ).toContain(
+      'Fecha em 5 dias 20 de setembro Vence em 12 dias 27 de setembro',
+    )
+  })
+
   it('recolhe pra uma linha, lembra, e um mês novo abre de novo', async () => {
     fake.current!.tableResults.shares = [share('2026-08')]
     const first = open('/meses/2026-09')

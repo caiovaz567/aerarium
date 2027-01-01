@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveLook } from '../../app/look'
 import { financeKey } from '../../data/finance'
 import { cents } from '../../domain/money'
@@ -86,6 +86,69 @@ describe('Carteira', () => {
       ),
     })
     expect(order()).toEqual(['Nubank', 'Cartão'])
+  })
+
+  describe('o mês virou com cartão sem pagar', () => {
+    // September is today's month; August's invoice of the card is open again.
+    const turned = (own = true) => {
+      const base = sharedFixture()
+      return {
+        ...base,
+        ...(own && { dueNextMonth: true }),
+        cards: base.cards.map((card) => ({ ...card, dueDay: 18 })),
+        invoices: base.invoices.map((item) =>
+          item.month === '2026-08'
+            ? { ...item, paid: false, paidOn: null, closedTotal: null }
+            : item,
+        ),
+      }
+    }
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-09-15T12:00:00-03:00'))
+    })
+    afterEach(() => void vi.useRealTimers())
+    const left = () => screen.queryByRole('region', { name: 'Ficou de agosto' })
+    const summary = () =>
+      text(screen.getByRole('region', { name: 'Resumo do mês' }))
+
+    it('ele vem junto, sem mexer no saldo, e some depois de pago', async () => {
+      const first = open('/meses/2026-09')
+      const before = summary()
+      first.unmount()
+      const { unmount } = open('/meses/2026-09', turned())
+      expect(summary()).toBe(before)
+      expect(text(left())).toContain('Falta pagar de agosto')
+      expect(text(left())).toContain('vence em 3 dias')
+      expect(text(left())).toContain('18 de setembro')
+      press(/^Marcar como pago: fatura Nubank Teste de agosto/, left()!)
+      await settle()
+      expect(writes()[0]).toMatchObject({ table: 'invoices', op: 'update' })
+      // Still there, marked, to be undone; the balance did not move.
+      expect(
+        within(left()!).getByRole('button', { name: /^Pago: fatura Nubank/ }),
+      ).toBeVisible()
+      expect(summary()).toBe(before)
+      unmount()
+    })
+
+    it('tocar nele abre a fatura do mês dele', () => {
+      open('/meses/2026-09', turned())
+      press(/^Nubank Teste/, left()!)
+      expect(dialog()).toHaveAccessibleName('Fatura de agosto')
+    })
+
+    it('só no mês de hoje, e só pra quem conta a fatura assim', () => {
+      const ahead = open('/meses/2026-10', turned())
+      expect(left()).toBeNull()
+      ahead.unmount()
+      const other = open('/meses/2026-09', turned(false))
+      expect(left()).toBeNull()
+      other.unmount()
+      // All paid, and one with nothing in it: nothing to bring along.
+      open('/meses/2026-09', { ...sharedFixture(), dueNextMonth: true })
+      expect(left()).toBeNull()
+    })
   })
 
   it('sem outras pessoas, não fala em dívida', () => {

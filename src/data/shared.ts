@@ -20,11 +20,15 @@ export interface SharedView {
   readonly pixBank: string | null
   /** When the owner's app last saved this copy. */
   readonly savedAt: string | null
+  /** The owner counts an invoice as the month before it is due. */
+  readonly dueNextMonth: boolean
   readonly cards: readonly {
     readonly id: string
     readonly name: string
     readonly color: string | null
     readonly bank: string | null
+    readonly closingDay: number | null
+    readonly dueDay: number | null
     readonly sortOrder: number
   }[]
   readonly expenses: readonly {
@@ -77,6 +81,7 @@ export interface SharedView {
 type Raw = Record<string, unknown>
 const list = (value: unknown) => (Array.isArray(value) ? (value as Raw[]) : [])
 const text = (value: unknown) => String(value)
+const dayOrNull = (value: unknown) => (value == null ? null : Number(value))
 const orNull = (value: unknown) => (value == null ? null : String(value))
 
 /** The JSON from the database, checked into typed values. */
@@ -89,11 +94,15 @@ export function parseShared(raw: unknown): SharedView {
     pixKey: orNull(view.pixKey),
     pixBank: orNull(view.pixBank),
     savedAt: orNull(view.savedAt),
+    dueNextMonth: view.dueNextMonth === true,
     cards: list(view.cards).map((row) => ({
       id: text(row.id),
       name: text(row.name),
       color: orNull(row.color),
       bank: orNull(row.bank),
+      // A copy saved before they were sent has none.
+      closingDay: dayOrNull(row.closingDay),
+      dueDay: dayOrNull(row.dueDay),
       sortOrder: Number(row.sortOrder ?? 0),
     })),
     expenses: list(view.expenses).map((row) => ({

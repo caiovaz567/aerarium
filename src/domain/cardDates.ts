@@ -43,6 +43,14 @@ export function dueText(due: ISODate, today: ISODate): string {
   return `venceu há ${-days} dias`
 }
 
+/** "hoje", "amanhã", "em 9 dias", "ontem", "há 2 dias". */
+export function awayText(date: ISODate, today: ISODate): string {
+  const days = daysBetween(today, date)
+  if (days === 0) return 'hoje'
+  if (Math.abs(days) === 1) return days > 0 ? 'amanhã' : 'ontem'
+  return days > 0 ? `em ${days} dias` : `há ${-days} dias`
+}
+
 /** How much of the limit is in use, as money and as a share from 0 to 1. */
 export function limitUse(limit: Cents, available: Cents) {
   const used = cents(Math.max(0, limit - available))
@@ -72,6 +80,29 @@ export function invoiceMonthForCard(
 type CardDays = {
   readonly closingDay: number | null
   readonly dueDay?: number | null
+}
+
+/**
+ * The day the invoice of `target` closes, by the same rule that puts each
+ * purchase in it (invoiceMonthForCard), and the day it is due, always after.
+ */
+export function invoiceDates(
+  card: CardDays,
+  target: Month,
+  nextMonth = false,
+): { readonly closes: ISODate | null; readonly due: ISODate | null } {
+  const { closingDay, dueDay } = card
+  if (!closingDay)
+    return {
+      closes: null,
+      due: dueDay ? dueDate(target, dueDay, nextMonth) : null,
+    }
+  const last = dueDay ?? closingDay + 7
+  const together = last > closingDay && last <= 31
+  return {
+    closes: dueDate(target, closingDay, nextMonth && together),
+    due: dueDay ? dueDate(target, dueDay, nextMonth || !together) : null,
+  }
 }
 
 /**

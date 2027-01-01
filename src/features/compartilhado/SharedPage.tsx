@@ -5,6 +5,7 @@ import { HeaderSlot } from '../../app/headerSlot'
 import { useWide } from '../../app/headerSlotContext'
 import { useLook } from '../../app/look'
 import { Lens } from '../../glass/Lens'
+import { InvoiceDates } from './InvoiceDates'
 import { SharedGlass } from './SharedGlass'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
@@ -29,6 +30,7 @@ import { OtherByType } from '../meses/OtherByType'
 import { SpendingList } from '../meses/SpendingBlock'
 import { TimelineView } from '../meses/TimelineView'
 import {
+  sharedDates,
   sharedDefaultMonth,
   sharedOwed,
   sharedFinance,
@@ -115,6 +117,7 @@ function SharedMonths({
       </EmptyState>
     )
   const month = sharedMonth(view, finance, selected)
+  const dates = sharedDates(view, finance, selected)
   const pathFor = (ref: Month) =>
     `${base}${base.includes('?') ? '&' : '?'}mes=${ref}`
   if (glass)
@@ -199,6 +202,11 @@ function SharedMonths({
               month={selected}
               onOpen={nothing}
               empty="Nenhuma compra sua neste mês."
+              dates={(cardId) => (
+                <InvoiceDates
+                  dates={dates.find((item) => item.card.id === cardId)}
+                />
+              )}
             />
           )}
           {tab === 'data' && (

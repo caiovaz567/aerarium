@@ -7,7 +7,12 @@ import { financeFixture } from '../../test/financeFixture'
 import { renderApp as render } from '../../test/renderApp'
 import { isoDate } from '../../domain/months'
 import { cents } from '../../domain/money'
-import { sharedFinance, sharedMonth } from './sharedFinance'
+import {
+  firstDue,
+  sharedDates,
+  sharedFinance,
+  sharedMonth,
+} from './sharedFinance'
 import { canonical, shareData } from './snapshot'
 
 // Sharing the cards with the other person's own account (read only).
@@ -195,6 +200,70 @@ describe('a cópia que o dono grava', () => {
     expect(canonical({ b: 1, a: [{ d: null, c: 'x' }] })).toBe(
       canonical({ a: [{ c: 'x', d: null }], b: 1 }),
     )
+  })
+})
+
+describe('quando cada cartão fecha e vence, pra quem deve', () => {
+  const finance = (closingDay: number | null, dueDay: number | null) => {
+    const base = financeFixture()
+    return {
+      ...base,
+      otherPerson: 'Pai',
+      dueNextMonth: true,
+      cards: base.cards.map((card) => ({ ...card, closingDay, dueDay })),
+      expenses: base.expenses.map((item) => ({ ...item, forOther: true })),
+    }
+  }
+  const september = isoDate('2026-09-01').slice(0, 7)
+  const datesOf = (closingDay: number | null, dueDay: number | null) => {
+    const view = parseShared(shareData(finance(closingDay, dueDay)))
+    const seen = sharedFinance(view)
+    const ref = seen.months.find((item) => item.ref === september)!.ref
+    return sharedDates(view, seen, ref)
+  }
+
+  it('os dias vão na cópia, e mudar um muda a cópia', () => {
+    expect(datesOf(25, 4)[0]).toMatchObject({
+      closes: '2026-09-25',
+      due: '2026-10-04',
+      paid: false,
+    })
+    expect(datesOf(3, 10)[0]).toMatchObject({
+      closes: '2026-10-03',
+      due: '2026-10-10',
+    })
+    // A different copy is what makes the owner's app send it.
+    expect(canonical(shareData(finance(25, 4)))).not.toBe(
+      canonical(shareData(finance(25, 5))),
+    )
+  })
+
+  it('uma cópia antiga, sem os dias, não mostra data nenhuma', () => {
+    const view = parseShared(raw)
+    expect(view.dueNextMonth).toBe(false)
+    const seen = sharedFinance(view)
+    const dates = sharedDates(view, seen, seen.months[0]!.ref)
+    expect(dates[0]).toMatchObject({ closes: null, due: null })
+    expect(firstDue(dates)).toBeNull()
+  })
+
+  it('o primeiro a vencer, só entre os que falta pagar', () => {
+    const [one] = datesOf(25, 4)
+    const at = (id: string, due: string, paid = false) => ({
+      ...one!,
+      card: { ...one!.card, id },
+      due: isoDate(due),
+      paid,
+    })
+    const first = firstDue([
+      at('a', '2026-10-09'),
+      at('b', '2026-10-04'),
+      at('c', '2026-10-01', true),
+      at('d', '2026-10-04'),
+    ])
+    expect(first?.due).toBe('2026-10-04')
+    expect(first?.cards.map((card) => card.id)).toEqual(['b', 'd'])
+    expect(firstDue([at('a', '2026-10-09', true)])).toBeNull()
   })
 })
 

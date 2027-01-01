@@ -56,6 +56,7 @@ export function PersonCards({
   row,
   check,
   isPaid,
+  dates,
 }: {
   readonly cards: readonly PersonCard[]
   readonly loose: {
@@ -69,6 +70,8 @@ export function PersonCards({
   readonly check?: ((part: PersonCard) => ReactNode) | undefined
   /** What was already paid, for who can only see it; null is off the cards. */
   readonly isPaid?: (cardId: string | null, total: Cents) => boolean
+  /** When the card closes and is due, for who has to pay in time. */
+  readonly dates?: (cardId: string) => ReactNode
 }) {
   const [open, setOpen] = useState<readonly string[]>([])
   const byPix = loose.items.some((item) => item.source === 'bill')
@@ -83,6 +86,7 @@ export function PersonCards({
       total: part.total,
       check: check?.(part),
       paid: isPaid?.(part.card.id, part.total) ?? false,
+      dates: dates?.(part.card.id),
     })),
     ...(loose.items.length
       ? [
@@ -100,6 +104,7 @@ export function PersonCards({
             total: loose.total,
             check: null,
             paid: isPaid?.(null, loose.total) ?? false,
+            dates: null,
           },
         ]
       : []),
@@ -172,6 +177,7 @@ export function PersonCards({
                 {place.paid && <Paid />}
               </span>
             </span>
+            {place.dates}
           </button>
           {place.check}
         </div>

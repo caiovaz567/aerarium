@@ -376,6 +376,29 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+/* When a card closes and is due, for who owes on it */
+.invoice-dates {
+  display: grid;
+  grid-auto-columns: minmax(min-content, 1fr);
+  grid-auto-flow: column;
+  grid-column: 1 / -1;
+}
+.invoice-dates small,
+.invoice-dates b {
+  display: block;
+}
+.invoice-dates small {
+  font-size: 13px;
+}
+.invoice-dates b {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.card-body .invoice-dates {
+  margin-top: 8px;
+}
 /* A card's invoice opens what it holds, category by category. */
 .row.card-line {
   flex-wrap: wrap;

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Finance } from '../../data/finance'
 import type { OutflowItem } from '../../domain/categories'
 import { formatMoney, sumMoney } from '../../domain/money'
@@ -51,6 +51,7 @@ export function OtherByType({
   onOpen,
   empty,
   cardPaid,
+  dates,
 }: {
   /** Seen as the other person's (viewAs: 'other'). */
   readonly finance: Finance
@@ -63,6 +64,8 @@ export function OtherByType({
     readonly isPaid: (cardId: string, amount: number) => boolean
     readonly onChange: (cardId: string, amount: number, paid: boolean) => void
   }
+  /** When the card closes and is due, for who has to pay in time. */
+  readonly dates?: (cardId: string) => ReactNode
 }) {
   const [open, setOpen] = useState<string | null>(null)
   // Newest first, like "Por data"; what has no date (installments) after.
@@ -135,6 +138,7 @@ export function OtherByType({
                       <span className="card-name">{card.name}</span>
                       <span className="val">{formatMoney(total(mine))}</span>
                       <span className="card-sub">{cardParts(mine)}</span>
+                      {dates?.(card.id)}
                     </span>
                   </button>
                   {open === card.id && (

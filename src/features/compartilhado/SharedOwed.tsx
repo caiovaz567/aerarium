@@ -6,13 +6,22 @@ import { currentMonth } from '../../app/paths'
 import type { SharedView } from '../../data/shared'
 import { useSharedWithMe } from '../../data/useShared'
 import { cents, formatMoney } from '../../domain/money'
-import { monthName, type Month } from '../../domain/months'
+import { monthName, type ISODate, type Month } from '../../domain/months'
+import type { Card } from '../../data/finance'
+import { awayText } from '../../domain/cardDates'
+import { longDate } from '../cartao/cardView'
+import { CardArt } from '../../ui/CardArt'
 import { Lens } from '../../glass/Lens'
 import { followHeight } from '../../glass/spring'
 import { CalendarIcon, PersonIcon } from '../../ui/icons'
 import { BigMoney } from '../carteira/BigMoney'
 import { PixLine } from './PixLine'
-import { sharedFinance, sharedOwed } from './sharedFinance'
+import {
+  firstDue,
+  sharedDates,
+  sharedFinance,
+  sharedOwed,
+} from './sharedFinance'
 
 const KEY = 'aerarium.devo.recolhido'
 
@@ -45,6 +54,35 @@ export function SharedOwed() {
   return views.map((view) => <OneOwner key={view.ownerId} view={view} />)
 }
 
+/** Which cards have to be paid first, by their picture and name. */
+function FirstDue({
+  due,
+  cards,
+}: {
+  readonly due: ISODate
+  readonly cards: readonly Card[]
+}) {
+  const now = today()
+  const many = cards.length > 1
+  const verb =
+    due < now ? (many ? 'Venceram' : 'Venceu') : many ? 'Vencem' : 'Vence'
+  return (
+    <div className="owed-first">
+      <ul>
+        {cards.map((card) => (
+          <li key={card.id}>
+            <CardArt card={card} size="xs" />
+            <b>{card.name}</b>
+          </li>
+        ))}
+      </ul>
+      <p>
+        {verb} {awayText(due, now)} <b>{longDate(due)}</b>
+      </p>
+    </div>
+  )
+}
+
 function OneOwner({ view }: { readonly view: SharedView }) {
   const pane = useRef<HTMLDivElement>(null)
   useEffect(() => followHeight(pane.current), [])
@@ -53,6 +91,7 @@ function OneOwner({ view }: { readonly view: SharedView }) {
   const lead = monthToPay(months, today())
   const { before, after, total } = owedAround(months, lead)
   const due = months.find((item) => item.ref === lead)?.due ?? cents(0)
+  const first = firstDue(sharedDates(view, finance, lead))
   // Coming months do not ask for anything yet: only these open it again.
   const names = [...before.map((item) => item.ref), ...(due > 0 ? [lead] : [])]
     .filter((ref) => ref <= currentMonth())
@@ -151,14 +190,15 @@ function OneOwner({ view }: { readonly view: SharedView }) {
             </button>
           </div>
           <BigMoney value={due} />
+          {first && <FirstDue {...first} />}
+          <Link className="wide-action" to={see(lead)}>
+            Ver as compras de {monthName(lead).toLowerCase()}
+          </Link>
           {view.pixKey && (
             <ul className="owed-pix">
               <PixLine view={view} />
             </ul>
           )}
-          <Link className="wide-action quiet" to={see(lead)}>
-            Ver as compras de {monthName(lead).toLowerCase()}
-          </Link>
         </div>
         {before.length + after.length > 0 && (
           <>

@@ -47,11 +47,12 @@ import { LookTip } from '../../app/LookTip'
 import { useEditor } from '../editar/editorContext'
 import { CarryHintRow } from '../meses/MonthBlocks'
 import { MonthNav } from '../meses/MonthNav'
-import type {
-  CardOutflow,
-  CarryHint,
-  LooseOutflow,
-  monthView,
+import {
+  leftCards,
+  type CardOutflow,
+  type CarryHint,
+  type LooseOutflow,
+  type monthView,
 } from '../meses/monthView'
 import { categoryName, percent } from '../meses/categoryName'
 import { SpendingList } from '../meses/SpendingBlock'
@@ -61,6 +62,7 @@ import { BigMoney } from './BigMoney'
 import { CardPage } from './CardPage'
 import { Desk } from './Desk'
 import { LatestFew, LatestPage } from './Latest'
+import { LeftBehind } from './LeftBehind'
 import { BankCard, Line, MonthSays, Section, SteadyList, Tile } from './parts'
 import { PersonPage } from './PersonPage'
 import { InstallmentMark, PlansPage } from './PlansPage'
@@ -69,7 +71,12 @@ import { ownPlans, walletPeople } from './walletView'
 type Page =
   | { readonly at: 'contas' | 'entradas' | 'gastos' }
   | { readonly at: 'parcelas' | 'ultimas' | 'assinaturas' }
-  | { readonly at: 'cartao' | 'mais'; readonly id: string }
+  | {
+      readonly at: 'cartao' | 'mais'
+      readonly id: string
+      /** An earlier month's invoice, still to pay. */
+      readonly month?: Month
+    }
   | { readonly at: 'pessoa'; readonly id: string }
 
 export interface WalletActions {
@@ -451,23 +458,28 @@ export function Wallet({
         }
       case 'cartao': {
         const card = cardOf(page.id)
-        const outflow = outflowOf(page.id)
+        const ref = page.month ?? month
+        const outflow = page.month
+          ? leftCards(saved, month, today()).find(
+              (item) => item.card.id === page.id,
+            )
+          : outflowOf(page.id)
         return card
           ? {
-              title: `Fatura de ${low}`,
+              title: `Fatura de ${monthName(ref).toLowerCase()}`,
               body: (
                 <CardPage
                   key={card.id}
                   card={card}
-                  finance={finance}
-                  month={month}
-                  forecast={forecast}
-                  onItem={openItem}
+                  finance={page.month ? saved : finance}
+                  month={ref}
+                  forecast={forecast && !page.month}
+                  onItem={page.month ? openTheirs : openItem}
                   onPaid={(paid) =>
                     outflow && actions.onInvoicePaid(outflow, paid)
                   }
                   onExpense={(row: ExpenseRow) =>
-                    !forecast && actions.onExpense(row.id)
+                    (page.month || !forecast) && actions.onExpense(row.id)
                   }
                   onPerson={(id) => go({ at: 'pessoa', id })}
                   onMore={() => go({ at: 'mais', id: card.id })}
@@ -551,6 +563,15 @@ export function Wallet({
       <div className="wallet-top">{monthNav}</div>
     </>
   )
+  const left = (
+    <LeftBehind
+      key={month}
+      finance={saved}
+      month={month}
+      onOpen={(id, ref) => setStack([{ at: 'cartao', id, month: ref }])}
+      onPaid={actions.onInvoicePaid}
+    />
+  )
   const wallet = (
     <>
       <section className="wallet-hero" aria-label="Resumo do mês">
@@ -578,6 +599,7 @@ export function Wallet({
       )}
 
       <SharedOwed />
+      {left}
 
       <section className="wallet-cards" aria-label="Cartões">
         {stacked.map((item) => (
@@ -739,6 +761,7 @@ export function Wallet({
           forecast={forecast}
           nav={monthNav}
           main={main}
+          left={left}
           people={people}
           bills={{
             list: billList,
