@@ -8,10 +8,10 @@ import { renderApp as render } from '../../test/renderApp'
 import { isoDate } from '../../domain/months'
 import { cents } from '../../domain/money'
 import {
-  firstDue,
   sharedDates,
   sharedFinance,
   sharedMonth,
+  sharedOpen,
 } from './sharedFinance'
 import { canonical, shareData } from './snapshot'
 
@@ -244,26 +244,61 @@ describe('quando cada cartão fecha e vence, pra quem deve', () => {
     const seen = sharedFinance(view)
     const dates = sharedDates(view, seen, seen.months[0]!.ref)
     expect(dates[0]).toMatchObject({ closes: null, due: null })
-    expect(firstDue(dates)).toBeNull()
+    // Still listed, with how much.
+    expect(sharedOpen(view, seen, seen.months[0]!.ref)).toMatchObject([
+      { card: { id: 'c1' }, amount: 14995, due: null },
+    ])
   })
 
-  it('o primeiro a vencer, só entre os que falta pagar', () => {
-    const [one] = datesOf(25, 4)
-    const at = (id: string, due: string, paid = false) => ({
-      ...one!,
-      card: { ...one!.card, id },
-      due: isoDate(due),
-      paid,
+  it('o que falta pagar, um por um, o que vence primeiro em cima', () => {
+    const buy = (cardId: string, amount: string) => ({
+      ...raw.expenses[0]!,
+      id: cardId,
+      cardId,
+      amount,
     })
-    const first = firstDue([
-      at('a', '2026-10-09'),
-      at('b', '2026-10-04'),
-      at('c', '2026-10-01', true),
-      at('d', '2026-10-04'),
+    const card = (id: string, dueDay: number) => ({
+      ...raw.cards[0]!,
+      id,
+      name: id,
+      closingDay: 25,
+      dueDay,
+    })
+    const lent = (id: string, paidBackOn: string | null) => ({
+      id,
+      month: '2026-09',
+      description: id,
+      amount: '30.00',
+      occurredAt: null,
+      categoryId: null,
+      paidBackOn,
+    })
+    const view = parseShared({
+      ...raw,
+      dueNextMonth: true,
+      cards: [card('late', 9), card('soon', 4), card('paid', 1)],
+      expenses: [
+        buy('late', '10.00'),
+        buy('soon', '20.00'),
+        buy('paid', '5.00'),
+      ],
+      plans: [],
+      rests: [],
+      lent: [lent('gas', null), lent('farmacia', '2026-09-30')],
+      paidBack: [{ month: '2026-09', amount: '5.00', cardId: 'paid' }],
+    })
+    const seen = sharedFinance(view)
+    const ref = seen.months[0]!.ref
+    const open = sharedOpen(view, seen, ref)
+    expect(
+      open.map((item) => [item.card?.id ?? null, item.amount, item.due]),
+    ).toEqual([
+      ['soon', 2000, '2026-10-04'],
+      ['late', 1000, '2026-10-09'],
+      [null, 3000, null],
     ])
-    expect(first?.due).toBe('2026-10-04')
-    expect(first?.cards.map((card) => card.id)).toEqual(['b', 'd'])
-    expect(firstDue([at('a', '2026-10-09', true)])).toBeNull()
+    // What is listed is what is asked for.
+    expect(sharedMonth(view, seen, ref).due).toBe(6000)
   })
 })
 

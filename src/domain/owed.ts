@@ -30,6 +30,13 @@ export function monthToPay(
   return open.filter((ref) => ref < now).at(-1) ?? open[0] ?? now
 }
 
+/** Where a month of a debt stands, in two words. */
+export function monthStands({ ref, due }: OwedMonth, now: Month): string {
+  if (due === 0) return 'pago'
+  if (ref < now) return 'ficou aberto'
+  return ref === now ? 'esse mês' : 'vem aí'
+}
+
 /** Around the month that stands out: what was left behind and what is coming. */
 export function owedAround(months: readonly OwedMonth[], lead: Month) {
   const open = months.filter((item) => item.due > 0)

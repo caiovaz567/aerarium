@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { currentMonth } from '../../app/paths'
 import { formatMoney, sumMoney } from '../../domain/money'
 import { monthName, type Month } from '../../domain/months'
-import type { OwedMonth } from '../../domain/owed'
+import { monthStands, type OwedMonth } from '../../domain/owed'
 import { springFrom, still } from '../../glass/spring'
 import { CheckIcon } from '../../ui/icons'
 
@@ -93,14 +93,6 @@ export function OwedMonths({
   }, [picked])
   if (months.length < 2) return null
   const now = currentMonth()
-  const said = ({ ref, due }: OwedMonth) =>
-    due === 0
-      ? 'pago'
-      : ref < now
-        ? 'ficou aberto'
-        : ref === now
-          ? 'esse mês'
-          : 'vem aí'
   const total = sumMoney(months.map((item) => item.due))
   return (
     <section className="owed-months" aria-label="Meses">
@@ -123,7 +115,7 @@ export function OwedMonths({
               {monthName(item.ref)}
               {item.ref.slice(0, 4) !== now.slice(0, 4) &&
                 ` ${item.ref.slice(0, 4)}`}
-              <small>{said(item)}</small>
+              <small>{monthStands(item, now)}</small>
             </span>
             {item.due > 0 ? (
               <b>{formatMoney(item.due)}</b>

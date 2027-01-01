@@ -92,10 +92,11 @@ export function SharedGlass({
     <div className="split shared-split">
       <div className="split-side">
         <div className="page-hero">
+          <p className="page-month">{monthLabel(ref)}</p>
           <BigMoney value={due > 0 ? due : owed} />
           <p>
             {due > 0
-              ? `${monthLabel(ref)}, pra pagar ao ${view.ownerName}${paid > 0 ? `. Já pagou ${formatMoney(paid)}` : ''}`
+              ? `Pra pagar ao ${view.ownerName}${paid > 0 ? `. Já pagou ${formatMoney(paid)}` : ''}`
               : owed > 0
                 ? `Você já pagou ${name}`
                 : `Nada seu em ${name}`}

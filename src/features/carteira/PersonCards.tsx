@@ -10,7 +10,9 @@ import type { Cents } from '../../domain/money'
 import { formatMoney } from '../../domain/money'
 import { Lens } from '../../glass/Lens'
 import { CardArt } from '../../ui/CardArt'
-import { CheckIcon, WalletIcon } from '../../ui/icons'
+import { CheckIcon } from '../../ui/icons'
+import { LooseArt } from './LooseArt'
+import { LOOSE_COLOR } from './looseColor'
 import type { PersonCard, WalletItem } from './walletView'
 
 const many = (count: number, one: string, more: string) =>
@@ -42,7 +44,6 @@ export const Paid = () => (
 
 /** What was not on a card: a Pix made for them, an installment apart. */
 const LOOSE = 'fora'
-const LOOSE_COLOR = '#33476b'
 
 /**
  * What someone owes, place by place, like the cards of the home: each opens
@@ -95,11 +96,7 @@ export function PersonCards({
             name: byPix ? 'Pix e dinheiro' : 'Fora dos cartões',
             said: byPix ? 'Por Pix ou dinheiro' : 'Fora dos cartões',
             tint: LOOSE_COLOR,
-            mark: (
-              <span className="card-art xs loose" aria-hidden="true">
-                <WalletIcon />
-              </span>
-            ),
+            mark: <LooseArt />,
             items: loose.items,
             total: loose.total,
             check: null,

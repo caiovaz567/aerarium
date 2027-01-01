@@ -73,6 +73,7 @@ export function PersonPage({
   const listed = key === OTHER ? undefined : { id: key, name }
   const { cards, loose, looseTotal, total } = personCards(finance, month, key)
   const payback = cardPayback(finance, month, listed)
+  const says = personSays(person, cards, month)
   const row = (item: WalletItem, alone = false) => {
     const text = describeOutflow(finance, item)
     const category = finance.categories.find(
@@ -117,12 +118,9 @@ export function PersonPage({
     <div className="split">
       <div className="split-side">
         <div className="page-hero">
+          <p className="page-month">{monthLabel(month)}</p>
           <BigMoney value={due > 0 ? due : owed} />
-          <p>
-            {[monthLabel(month), personSays(person, cards, month)]
-              .filter(Boolean)
-              .join('. ')}
-          </p>
+          {says && <p>{says}</p>}
         </div>
         {!forecast && due > 0 && (
           <button

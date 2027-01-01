@@ -179,6 +179,7 @@ export function sharedMonth(view: SharedView, finance: Finance, ref: Month) {
 
 export interface SharedDates {
   readonly card: Card
+  readonly amount: Cents
   readonly closes: ISODate | null
   readonly due: ISODate | null
   readonly paid: boolean
@@ -194,23 +195,32 @@ export function sharedDates(
   const payback = cardPayback(finance, ref)
   return cards.map(({ card, amount }) => ({
     card,
+    amount,
     ...invoiceDates(card, ref, view.dueNextMonth),
     paid: due === 0 || payback.isPaid(card.id, amount),
   }))
 }
 
-/** The next day something has to be paid, and the cards due on it. */
-export function firstDue(
-  dates: readonly SharedDates[],
-): { readonly due: ISODate; readonly cards: readonly Card[] } | null {
-  const open = dates.filter((item) => item.due && !item.paid)
-  const due = open.map((item) => item.due!).sort()[0]
-  return due
-    ? {
-        due,
-        cards: open.filter((item) => item.due === due).map((item) => item.card),
-      }
-    : null
+/**
+ * What is still to be paid in the month, place by place, the first due on top:
+ * each card, then what was not on any (`card` null).
+ */
+export function sharedOpen(view: SharedView, finance: Finance, ref: Month) {
+  const day = (item: { readonly due: ISODate | null }) => item.due ?? '9999'
+  const cards = sharedDates(view, finance, ref)
+    .filter((item) => !item.paid)
+    .sort((a, b) => day(a).localeCompare(day(b)) || b.amount - a.amount)
+  const { due, outside } = sharedMonth(view, finance, ref)
+  const back = sumMoney(
+    view.lent
+      .filter((item) => item.month === ref && item.paidBackOn)
+      .map((item) => item.amount),
+  )
+  const loose = cents(outside - back)
+  return [
+    ...cards,
+    ...(due > 0 && loose > 0 ? [{ card: null, amount: loose, due: null }] : []),
+  ]
 }
 
 /**

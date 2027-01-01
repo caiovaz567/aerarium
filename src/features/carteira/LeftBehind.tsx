@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Finance } from '../../data/finance'
 import { today } from '../../data/useFinance'
 import { cardColor, deepColor } from '../../domain/cardColor'
-import { awayText } from '../../domain/cardDates'
 import { formatMoney, sumMoney } from '../../domain/money'
 import { addMonths, monthName, type Month } from '../../domain/months'
 import { Lens } from '../../glass/Lens'
 import { followHeight } from '../../glass/spring'
 import { CardArt } from '../../ui/CardArt'
 import { CheckButton } from '../../ui/controls'
-import { cardInvoiceView, longDate } from '../cartao/cardView'
+import { cardInvoiceView } from '../cartao/cardView'
+import { DueCard } from './DueCard'
 import { leftCards, type CardOutflow } from '../meses/monthView'
 
 /**
@@ -52,42 +52,33 @@ export function LeftBehind({
             <b>{formatMoney(sumMoney(left.map((item) => item.total)))}</b>
           )}
         </h3>
-        <div className="left-cards">
+        <div className="left-cards" role="list">
           {items.map((item) => {
             const { card, invoice } = item
             const { due } = cardInvoiceView(card, finance, from, now)
             return (
-              <div
+              <DueCard
                 key={invoice.id}
-                className="bank-card person"
-                style={{ '--cc': deepColor(cardColor(card)) } as CSSProperties}
-              >
-                <button type="button" onClick={() => onOpen(card.id, from)}>
-                  <CardArt card={card} size="xs" />
-                  <span className="bank-card-name">
-                    <b>{card.name}</b>
-                    <small>
-                      {invoice.paid
-                        ? 'paga'
-                        : due
-                          ? `${due < now ? 'venceu' : 'vence'} ${awayText(due, now)}`
-                          : `fatura de ${name}`}
-                    </small>
-                  </span>
-                  <span className="person-end">
-                    <strong>{formatMoney(item.total)}</strong>
-                    {due && <small>{longDate(due)}</small>}
-                  </span>
-                </button>
-                <CheckButton
-                  checked={invoice.paid}
-                  label={`fatura ${card.name} de ${name}`}
-                  onChange={(paid) => {
-                    setKept((list) => [...list, invoice.id])
-                    onPaid(item, paid)
-                  }}
-                />
-              </div>
+                name={card.name}
+                tint={deepColor(cardColor(card))}
+                mark={<CardArt card={card} size="xs" />}
+                total={item.total}
+                due={due}
+                says={
+                  invoice.paid ? 'paga' : due ? undefined : `fatura de ${name}`
+                }
+                onOpen={() => onOpen(card.id, from)}
+                check={
+                  <CheckButton
+                    checked={invoice.paid}
+                    label={`fatura ${card.name} de ${name}`}
+                    onChange={(paid) => {
+                      setKept((list) => [...list, invoice.id])
+                      onPaid(item, paid)
+                    }}
+                  />
+                }
+              />
             )
           })}
         </div>

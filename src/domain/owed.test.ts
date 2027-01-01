@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cents } from './money'
 import { isoDate, month } from './months'
-import { monthToPay, owedAround, type OwedMonth } from './owed'
+import { monthStands, monthToPay, owedAround, type OwedMonth } from './owed'
 
 const list = (...rows: [string, number][]): OwedMonth[] =>
   rows.map(([ref, due]) => ({
@@ -38,6 +38,17 @@ describe('o mês que aparece primeiro pra quem deve', () => {
       '2027-02',
     )
     expect(monthToPay([], today)).toBe('2026-12')
+  })
+
+  it('diz em que pé está cada mês', () => {
+    const says = open.map((item) => monthStands(item, month('2026-12')))
+    expect(says).toEqual([
+      'ficou aberto',
+      'pago',
+      'ficou aberto',
+      'esse mês',
+      'vem aí',
+    ])
   })
 
   it('separa o que ficou, o que vem e a soma', () => {

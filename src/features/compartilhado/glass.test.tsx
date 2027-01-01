@@ -83,12 +83,15 @@ describe('"Você deve", na home de quem usa os cartões', () => {
     open('/meses/2026-09')
     const block = await owed()
     // Only September in the big letters, never the sum.
-    expect(text(within(block).getByRole('heading'))).toContain('em setembro')
+    expect(text(within(block).getByRole('heading'))).toContain('Setembro')
     expect(text(block.querySelector('.big-money')!)).toContain('R$ 50,00')
     const rows = within(block).getAllByRole('listitem').map(text)
     expect(rows).toEqual([
+      expect.stringMatching(/^Nubank.*50,00/),
       expect.stringContaining('caio@example.test'),
-      expect.stringMatching(/^Agosto.*ficou aberto.*50,00/),
+      // Left behind: with its cards, one by one.
+      expect.stringMatching(/^Agosto.*ficou aberto.*50,00.*VerNubank/),
+      expect.stringMatching(/^Nubank.*50,00/),
       expect.stringMatching(/^Outubro.*vem aí.*50,00/),
     ])
     expect(text(block)).toContain('Somando tudo R$ 150,00')
@@ -97,7 +100,7 @@ describe('"Você deve", na home de quem usa os cartões', () => {
     expect(writeText).toHaveBeenCalledWith('caio@example.test')
   })
 
-  it('diz que cartão vence primeiro, e cada um quando fecha e vence', async () => {
+  it('lista cada cartão que falta pagar, e dentro quando fecha e vence', async () => {
     const one = share('2026-09')
     const card = one.data.cards[0]!
     const row = {
@@ -117,8 +120,13 @@ describe('"Você deve", na home de quem usa os cartões', () => {
     }
     fake.current!.tableResults.shares = [row]
     open('/meses/2026-09')
-    const first = (await owed()).querySelector('.owed-first')!
-    expect(text(first)).toBe('NubankVence em 2 dias 17 de setembro')
+    const list = within(await owed()).getByRole('list', {
+      name: 'Falta pagar de setembro',
+    })
+    expect(within(list).getAllByRole('listitem').map(text)).toEqual([
+      'Nubankvence em 2 diasR$ 50,0017 de setembro',
+      'Intervence em 12 diasR$ 50,0027 de setembro',
+    ])
     fireEvent.click(screen.getByRole('link', { name: /^Ver as compras/ }))
     const nubank = await screen.findByRole('region', {
       name: 'Suas compras no Nubank',
